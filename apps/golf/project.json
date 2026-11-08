@@ -1,0 +1,8 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "golf",
+  "sourceRoot": "apps/golf/src",
+  "projectType": "application",
+  "tags": ["scope:golf", "type:app", "app:golf"],
+  "targets": {}
+}

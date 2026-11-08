@@ -2646,6 +2646,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@golf/golf@workspace:apps/golf":
+  version: 0.0.0-use.local
+  resolution: "@golf/golf@workspace:apps/golf"
+  dependencies:
+    zod: "npm:^3.24.4"
+  languageName: unknown
+  linkType: soft
+
 "@golf/hub@workspace:apps/hub":
   version: 0.0.0-use.local
   resolution: "@golf/hub@workspace:apps/hub"

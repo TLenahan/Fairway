@@ -1,0 +1,13 @@
+#!/bin/bash
+# golf up | down | status | init — see handoff/GSPRO_CLOUD.md.
+# Symlink onto your PATH:  ln -s "$PWD/apps/golf/bin/golf" /usr/local/bin/golf
+set -euo pipefail
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE" # relative link target
+done
+REPO="$(cd -P "$(dirname "$SOURCE")/../../.." && pwd)"
+cd "$REPO"
+exec node -r @swc-node/register apps/golf/src/main.ts "$@"

@@ -20,6 +20,8 @@ import { GoProDriver, createGoProDriver } from './capture/gopro/driver';
 import { createFfmpegTrimmer } from './capture/gopro/trim';
 import { createCaptureRegistry } from './capture/requests';
 import { runDailyCoachRecap } from './coach/recap-runner';
+import { createGsproRelay, loadGsproSettings } from './gspro/config';
+import { attachRelayToMonitor } from './gspro/relay';
 import { createRecapTracker } from './recap-endpoint';
 import { startHubServer } from './server';
 import { createHubServices } from './services';
@@ -107,6 +109,22 @@ async function main(): Promise<void> {
     void monitor.connect(device.ip);
   });
   monitor.on('connection', (state) => console.log(`[mini] ${state}`));
+
+  // GSPro Open Connect relay (handoff/GSPRO_CLOUD.md): raw measured shots
+  // straight from the monitor — never Fairway's flight — to the GSPro VM.
+  const gsproSettings = loadGsproSettings(process.env, dataDir);
+  const gspro = gsproSettings
+    ? createGsproRelay(gsproSettings, {
+        tcp: createNodeTcpFactory(),
+        statusDir: dataDir,
+      })
+    : null;
+  if (gspro) {
+    attachRelayToMonitor(gspro, monitor);
+    gspro.start();
+  } else {
+    console.log('[gspro] disabled — set GSPRO_HOST or run `golf init`');
+  }
   wrist?.on('connection', (state) => console.log(`[wrist] ${state}`));
 
   // Capture (Phase 2). Both clip sources are ring-buffer devices — the phone's
@@ -242,13 +260,16 @@ async function main(): Promise<void> {
   store.getState().startWristScan();
   console.log(`[hub] running — session UI at http://localhost:${UI_PORT}`);
 
-  process.on('SIGINT', () => {
+  const shutdown = (): void => {
     console.log('\n[hub] shutting down');
     for (const driver of goproDrivers) driver.stop();
+    gspro?.stop();
     monitor.disconnect();
     wrist?.disconnect();
     process.exit(0);
-  });
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
 
 void main();

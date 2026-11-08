@@ -22,3 +22,10 @@ apps/fairway/android/
 .env.*
 dist-ui/
 dist-app/
+
+# Terraform (infra/gspro) — state holds resource IDs; tfvars holds your email/IP
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars

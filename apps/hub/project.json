@@ -3,7 +3,11 @@
   "name": "hub",
   "sourceRoot": "apps/hub/src",
   "projectType": "application",
-  "tags": ["scope:golf", "type:app", "app:hub"],
+  "tags": [
+    "scope:golf",
+    "type:app",
+    "app:hub"
+  ],
   "targets": {
     "build-ui": {
       "executor": "nx:run-commands",
@@ -15,13 +19,38 @@
         "parallel": false,
         "cwd": "{workspaceRoot}"
       },
-      "outputs": ["{projectRoot}/dist-ui"]
+      "outputs": [
+        "{projectRoot}/dist-ui"
+      ]
     },
     "serve": {
       "executor": "nx:run-commands",
-      "dependsOn": ["build-ui"],
+      "dependsOn": [
+        "build-ui"
+      ],
       "options": {
         "command": "node -r @swc-node/register -r ./apps/hub/scripts/register-paths.cjs apps/hub/src/main.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "mock-gspro": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node -r @swc-node/register -r ./apps/hub/scripts/register-paths.cjs apps/hub/src/gspro/mock-main.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "gspro-replay": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node -r @swc-node/register -r ./apps/hub/scripts/register-paths.cjs apps/hub/src/gspro/replay-main.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "gspro-export-fixtures": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node -r @swc-node/register -r ./apps/hub/scripts/register-paths.cjs apps/hub/src/gspro/export-fixtures.ts",
         "cwd": "{workspaceRoot}"
       }
     }

@@ -17,6 +17,10 @@ conventions:
 
 - `apps/fairway` — Expo app (custom dev client — **cannot run in Expo Go**).
   Thin composition root: expo-router screens + wiring only.
+- `apps/hub` — Mac hub (MINI + HackMotion + session UI), including the GSPro
+  Open Connect relay in `src/gspro/`.
+- `apps/golf` — `golf up / down / status` for the cloud GSPro VM; with
+  `infra/gspro` (Terraform + Windows bootstrap). See `handoff/GSPRO_CLOUD.md`.
 - `libs/types` (`@golf/types`) — frozen Zod contracts. The seam everything
   builds against (see `handoff/CONTRACTS.md`).
 - `libs/monitor` — EYE MINI protocol client (UDP discovery, TCP control/event
