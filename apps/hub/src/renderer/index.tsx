@@ -13,7 +13,7 @@ import type {
 } from '@golf/insights';
 import type { StrikeGuess } from '@golf/analytics';
 import type { TrainingBlockWire } from '@golf/program';
-import { Clip, ClipView, ShotIntent } from '@golf/types';
+import { Clip, ClipView, ImpactFrames, ShotIntent } from '@golf/types';
 
 import {
   HubCommand,
@@ -113,30 +113,39 @@ function useInsights(snapshot: HubSnapshot | null): HubInsightsPayload | null {
 }
 
 /**
- * The session's clips, by shot.
+ * A per-session capture list (clips, impact frames), polled.
  *
  * Polled rather than pushed, and the reason is the shape of capture itself: a
- * clip lands seconds AFTER its shot — the camera has to finish encoding, the
- * hub has to pull it over USB and trim it — and none of that touches the store,
- * so no snapshot goes out when one arrives. The poll runs only while a session
- * is live; once it has ended, what is there is all there will be.
+ * capture lands seconds AFTER its shot — the camera has to finish encoding, the
+ * hub has to pull it over USB or off the Mini — and none of that touches the
+ * store, so no snapshot goes out when one arrives. The poll runs only while a
+ * session is live; once it has ended, what is there is all there will be.
  */
-function useClips(snapshot: HubSnapshot | null): Map<string, Clip[]> {
-  const [clips, setClips] = useState<Clip[]>([]);
+function useSessionCaptures<T extends { shotId: string }>(
+  snapshot: HubSnapshot | null,
+  url: (sessionId: string) => string,
+  pick: (body: unknown) => T[] | null,
+): Map<string, T[]> {
+  const [items, setItems] = useState<T[]>([]);
   const sessionId = snapshot?.session?.id ?? null;
   const live = snapshot?.session != null && snapshot.session.endedAt === null;
+  // The callers pass inline functions; the effect keys on what they produce.
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+  const target = sessionId ? url(sessionId) : null;
 
   useEffect(() => {
-    if (!sessionId) {
-      setClips([]);
+    if (!target) {
+      setItems([]);
       return;
     }
     let disposed = false;
     const load = (): Promise<void> =>
-      fetch(`/api/clips?sessionId=${sessionId}`)
+      fetch(target)
         .then((response) => (response.ok ? response.json() : null))
-        .then((body: { clips: Clip[] } | null) => {
-          if (!disposed && body) setClips(body.clips);
+        .then((body: unknown) => {
+          const next = body === null ? null : pickRef.current(body);
+          if (!disposed && next) setItems(next);
         })
         .catch(() => undefined);
     void load();
@@ -150,13 +159,97 @@ function useClips(snapshot: HubSnapshot | null): Map<string, Clip[]> {
       disposed = true;
       window.clearInterval(timer);
     };
-  }, [sessionId, live]);
+  }, [target, live]);
 
-  const byShot = new Map<string, Clip[]>();
-  for (const clip of clips) {
-    byShot.set(clip.shotId, [...(byShot.get(clip.shotId) ?? []), clip]);
+  const byShot = new Map<string, T[]>();
+  for (const item of items) {
+    byShot.set(item.shotId, [...(byShot.get(item.shotId) ?? []), item]);
   }
   return byShot;
+}
+
+const useClips = (snapshot: HubSnapshot | null): Map<string, Clip[]> =>
+  useSessionCaptures(
+    snapshot,
+    (sessionId) => `/api/clips?sessionId=${sessionId}`,
+    (body) => (body as { clips?: Clip[] }).clips ?? null,
+  );
+
+const useImpactFrames = (
+  snapshot: HubSnapshot | null,
+): Map<string, ImpactFrames[]> =>
+  useSessionCaptures(
+    snapshot,
+    (sessionId) => `/api/impact-frames?sessionId=${sessionId}`,
+    (body) => (body as { sets?: ImpactFrames[] }).sets ?? null,
+  );
+
+/** `image0_0012.jpg` → camera 0, frame 12. */
+const SEQUENCE_FRAME = /^image(\d)_(\d+)\.jpg$/;
+
+/**
+ * The Mini's stills of one strike: the composite, then both cameras' sequences
+ * side by side on one slider, opening on the middle frame. Shown at twice the
+ * device's 240×180 so the face and grooves are readable.
+ */
+function ImpactViewer({
+  set,
+  onClose,
+}: {
+  set: ImpactFrames;
+  onClose(): void;
+}): React.JSX.Element {
+  const cameras = new Map<string, string[]>();
+  for (const name of set.frames) {
+    const match = SEQUENCE_FRAME.exec(name);
+    if (!match) continue;
+    cameras.set(match[1], [...(cameras.get(match[1]) ?? []), name]);
+  }
+  const sequences = [...cameras.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const length = Math.max(0, ...sequences.map(([, names]) => names.length));
+  const [index, setIndex] = useState(Math.floor(length / 2));
+  const src = (name: string): string =>
+    `/api/impact-frames/${set.id}/${encodeURIComponent(name)}`;
+  const shown = Math.min(index, Math.max(0, length - 1));
+
+  return (
+    <div className="panel">
+      <div className="row">
+        <strong>Impact · EYE MINI</strong>
+        <span className="dim">
+          {set.frames.length} frames · {Math.round(set.bytes / 1024)} KB
+        </span>
+        <button onClick={onClose}>Close</button>
+      </div>
+      <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        {set.frames.includes('ballimpact.jpg') && (
+          <img src={src('ballimpact.jpg')} alt="impact composite" width={480} />
+        )}
+        {sequences.map(([camera, names]) => {
+          const name = names[Math.min(shown, names.length - 1)];
+          return (
+            <figure key={camera} style={{ margin: 0 }}>
+              <img src={src(name)} alt={`camera ${camera}`} width={480} />
+              <figcaption className="dim">
+                camera {camera} · {name}
+              </figcaption>
+            </figure>
+          );
+        })}
+      </div>
+      {length > 1 && (
+        <input
+          type="range"
+          min={0}
+          max={length - 1}
+          value={shown}
+          onChange={(e) => setIndex(Number(e.target.value))}
+          style={{ width: '100%' }}
+          aria-label="frame"
+        />
+      )}
+    </div>
+  );
 }
 
 function ClipPlayer({
@@ -905,6 +998,11 @@ function App(): React.JSX.Element {
   const recaps = useRecaps(snapshot);
   const clipsByShot = useClips(snapshot);
   const [openClipId, setOpenClipId] = useState<string | null>(null);
+  const framesByShot = useImpactFrames(snapshot);
+  const [openFramesId, setOpenFramesId] = useState<string | null>(null);
+  const openFrames =
+    [...framesByShot.values()].flat().find((f) => f.id === openFramesId) ??
+    null;
   if (!snapshot) {
     return <div className="panel dim">Connecting to hub…</div>;
   }
@@ -1043,7 +1141,7 @@ function App(): React.JSX.Element {
                   ~Strike
                 </th>
                 <th>Wrist</th>
-                <th>Clip</th>
+                <th>Capture</th>
               </tr>
             </thead>
             <tbody>
@@ -1091,6 +1189,17 @@ function App(): React.JSX.Element {
                         {VIEW_LABEL[clip.view]}
                       </button>
                     ))}
+                    {(framesByShot.get(shot.id) ?? []).map((set) => (
+                      <button
+                        key={set.id}
+                        className={set.id === openFramesId ? 'active' : ''}
+                        onClick={() =>
+                          setOpenFramesId(set.id === openFramesId ? null : set.id)
+                        }
+                      >
+                        Impact
+                      </button>
+                    ))}
                   </td>
                 </tr>
               ))}
@@ -1099,6 +1208,13 @@ function App(): React.JSX.Element {
         )}
       </div>
 
+      {openFrames && (
+        <ImpactViewer
+          key={openFrames.id}
+          set={openFrames}
+          onClose={() => setOpenFramesId(null)}
+        />
+      )}
       {openClip && (
         <ClipPlayer clip={openClip} onClose={() => setOpenClipId(null)} />
       )}

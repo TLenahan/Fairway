@@ -26,6 +26,19 @@ export const ClipViewSchema = z.enum(['down_the_line', 'face_on']);
 export type ClipView = z.infer<typeof ClipViewSchema>;
 
 /**
+ * Who the hub can ask for footage of a shot. The two video cameras, plus the
+ * EYE MINI itself, whose own high-speed cameras save a few dozen stills around
+ * impact (BUILD_SPEC A.9). Wider than `ClipSource` on purpose: the Mini's
+ * answer is a set of frames, not a clip, and is filed as `ImpactFrames`.
+ */
+export const CaptureSourceSchema = z.enum(['phone', 'gopro', 'eye_mini']);
+export type CaptureSource = z.infer<typeof CaptureSourceSchema>;
+
+/** Where the capture looks from. `impact` is the Mini's view of the strike. */
+export const CaptureViewSchema = z.enum(['down_the_line', 'face_on', 'impact']);
+export type CaptureView = z.infer<typeof CaptureViewSchema>;
+
+/**
  * How the clip's timeline was aligned to impact (Phase 0 audit, decision 6):
  * `fine` means impact audio located the frame; `coarse` means it did not and
  * the offset is the trigger-time estimate. Recorded rather than assumed so a
@@ -43,8 +56,8 @@ export const CaptureRequestSchema = z.object({
   id: z.string(),
   shotId: z.string(),
   sessionId: z.string(),
-  source: ClipSourceSchema,
-  view: ClipViewSchema,
+  source: CaptureSourceSchema,
+  view: CaptureViewSchema,
   /** host clock at the moment the shot landed — the trigger instant */
   requestedAt: z.number(),
   /** after this the request is dead; a late clip is a clip about nothing */
@@ -80,3 +93,40 @@ export const ClipSchema = z.object({
   createdAt: z.number(),
 });
 export type Clip = z.infer<typeof ClipSchema>;
+
+/* ─────────────────────── impact frames (EYE MINI, BUILD_SPEC A.9) ──────────────────────
+   The Mini's two cameras save stills around impact into /SCAMIMG/CURRENT/ —
+   `image0_*` / `image1_*` (one sequence per camera), `ball0_*` / `ball1_*`
+   (ball crops) and `ballimpact.jpg` — and the next shot overwrites the lot.
+   The hub pulls them right after each shot, against a capture request the
+   same as a clip, so the set is assigned to its shot rather than matched by
+   timing. Kept as the device's own JPEGs: they are labelled training data
+   (every stickered shot pairs them with a measured face), and re-encoding
+   would throw away exactly the detail that would be learned from. */
+
+/** A frame's file name as the Mini serves it, and as it is kept on disk. */
+export const ImpactFrameNameSchema = z
+  .string()
+  .regex(/^[a-z0-9_]+\.jpg$/, "frame names are the device's own *.jpg names");
+
+export const ImpactFramesSchema = z.object({
+  id: z.string(),
+  /** the shot these frames are OF — assigned at request time, never inferred */
+  shotId: z.string(),
+  sessionId: z.string(),
+  /** directory relative to the hub's clips dir, as for a clip */
+  path: z.string(),
+  /** file names in the directory, sorted */
+  frames: z.array(ImpactFrameNameSchema).min(1),
+  bytes: z.number(),
+  /**
+   * When the Mini wrote `ballimpact.jpg`, by the Mini's clock (ms). The fetch
+   * checks it against the shot before keeping the set; kept so a set can be
+   * audited against its shot later.
+   */
+  imagesAt: z.number(),
+  /** host clock at the trigger, carried over from the request */
+  capturedAt: z.number(),
+  createdAt: z.number(),
+});
+export type ImpactFrames = z.infer<typeof ImpactFramesSchema>;

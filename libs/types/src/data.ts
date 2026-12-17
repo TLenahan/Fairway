@@ -1,5 +1,5 @@
 import { AnalysisRecord } from './analysis';
-import { Clip, ClipSync } from './clip';
+import { Clip, ClipSync, ImpactFrames } from './clip';
 import { Club } from './club';
 import { DrillRep } from './drill';
 import { ShotIntent } from './enums';
@@ -105,4 +105,12 @@ export interface DataStore {
   /** capturedAt ascending. */
   listClips(sessionId: string): Promise<Clip[]>;
   listClipsByShot(shotId: string): Promise<Clip[]>;
+  // impact frames (EYE MINI) — assigned by capture request, like a clip
+  insertImpactFrames(
+    input: Omit<ImpactFrames, 'id' | 'createdAt'>,
+  ): Promise<ImpactFrames>;
+  getImpactFrames(id: string): Promise<ImpactFrames | null>;
+  /** capturedAt ascending. */
+  listImpactFrames(sessionId: string): Promise<ImpactFrames[]>;
+  listImpactFramesByShot(shotId: string): Promise<ImpactFrames[]>;
 }

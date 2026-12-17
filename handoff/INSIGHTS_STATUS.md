@@ -250,6 +250,41 @@ one recovery path rather than three. Trimmed clips live under the data dir; the
 untrimmed originals stay on the camera's card (~120 MB a shot), so clear it
 between range trips.
 
+**Impact frames** (`apps/hub/src/capture/eye-mini`, `impact-frames.ts`,
+schema v13 `impact_frames`): the EYE MINI's own stills, pulled after every
+shot through the capture seam. When a shot lands the hub opens an
+`eye_mini:impact` capture request next to any camera's; the in-hub driver
+answers it from `http://<mini>/SCAMIMG/CURRENT/` and uploads the whole set
+in one `POST /api/impact-frames?request=<id>`. Read side:
+`GET /api/impact-frames?shotId=|sessionId=` and
+`GET /api/impact-frames/<id>/<name>`; the UI has an Impact viewer (composite
+plus both cameras on one slider).
+
+What the real Mini serves (2026-12-17): per shot, 24 frames from each of two
+cameras (`image0_*`, `image1_*`, 240×180), 8–9 ball crops per camera,
+`ballimpact.jpg` and `image.txt`, about 400 KB. The JPEGs are written ~1.2 s
+**before** the shot packet reaches the hub; `image.txt` ~1 s after. Every
+shot overwrites the folder.
+
+Why a separate table rather than a kind of clip: a frame set has no
+duration, frame rate or impact offset, and making those nullable on `clips`
+would weaken every video row to fit a still. The request side is shared:
+`CaptureSource`/`CaptureView` widen `ClipSource`/`ClipView` with
+`eye_mini`/`impact`, and each upload endpoint refuses (409) the other kind's
+request without spending it.
+
+The same rule as clips, that a set filed against the wrong swing is worse
+than none, comes down to three checks on `ballimpact.jpg`. Its write time,
+from Apache's ETag in µs and moved onto the host clock using the Date
+header's skew, must be within 6 s of the shot. Its ETag must differ from
+the last set filed. And it must be unchanged after the pull. Only the
+newest `eye_mini` request is answered; an older one is a shot whose frames
+are already gone.
+
+Frames are kept as the device's JPEGs, not re-encoded: every shot where the
+stickers read pairs them with a measured face and strike, which is the
+labelled data for reading strike, and maybe face, from the images later.
+
 **Clip playback in the UI**: a shot row with clips offers one button per view;
 the player opens at impact (`#t=`) and reports duration, fps, frame size and how
 well the sync is known. Clips are polled while a session is live rather than

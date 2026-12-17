@@ -2,6 +2,7 @@ import {
   categoryToSensorMode,
   AnalysisRecord,
   Clip,
+  ImpactFrames,
   Club,
   DataStore,
   DrillRep,
@@ -17,6 +18,7 @@ import { SqlDatabase, SqlValue } from './database';
 import {
   mapAnalysisRow,
   mapClipRow,
+  mapImpactFramesRow,
   mapClubRow,
   mapDrillRepRow,
   mapSessionRow,
@@ -25,6 +27,7 @@ import {
   mapWristSwingRow,
   AnalysisRow,
   ClipRow,
+  ImpactFramesRow,
   ClubRow,
   DrillRepRow,
   SessionRow,
@@ -589,6 +592,51 @@ export function createDataStore(
         [shotId],
       );
       return rows.map(mapClipRow);
+    },
+
+    async insertImpactFrames(input) {
+      const set: ImpactFrames = { ...input, id: newId(), createdAt: now() };
+      await db.runAsync(
+        `INSERT INTO impact_frames (id, shot_id, session_id, path, frames_json,
+           bytes, images_at, captured_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          set.id,
+          set.shotId,
+          set.sessionId,
+          set.path,
+          JSON.stringify(set.frames),
+          set.bytes,
+          set.imagesAt,
+          set.capturedAt,
+          set.createdAt,
+        ],
+      );
+      return set;
+    },
+
+    async getImpactFrames(id) {
+      const row = await db.getFirstAsync<ImpactFramesRow>(
+        'SELECT * FROM impact_frames WHERE id = ?',
+        [id],
+      );
+      return row ? mapImpactFramesRow(row) : null;
+    },
+
+    async listImpactFrames(sessionId) {
+      const rows = await db.getAllAsync<ImpactFramesRow>(
+        'SELECT * FROM impact_frames WHERE session_id = ? ORDER BY captured_at ASC',
+        [sessionId],
+      );
+      return rows.map(mapImpactFramesRow);
+    },
+
+    async listImpactFramesByShot(shotId) {
+      const rows = await db.getAllAsync<ImpactFramesRow>(
+        'SELECT * FROM impact_frames WHERE shot_id = ? ORDER BY captured_at ASC',
+        [shotId],
+      );
+      return rows.map(mapImpactFramesRow);
     },
   };
 }

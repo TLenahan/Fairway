@@ -4,6 +4,8 @@ import {
   BlockToleranceSchema,
   Clip,
   ClipSchema,
+  ImpactFrames,
+  ImpactFramesSchema,
   Club,
   ClubSchema,
   DrillRep,
@@ -374,6 +376,33 @@ export function mapClipRow(row: ClipRow): Clip {
     height: row.height,
     sync: row.sync,
     impactOffsetMs: row.impact_offset_ms,
+    capturedAt: row.captured_at,
+    createdAt: row.created_at,
+  });
+}
+
+export interface ImpactFramesRow {
+  id: string;
+  shot_id: string;
+  session_id: string;
+  path: string;
+  frames_json: string;
+  bytes: number;
+  images_at: number;
+  captured_at: number;
+  created_at: number;
+}
+
+/** Column view → `ImpactFrames`. */
+export function mapImpactFramesRow(row: ImpactFramesRow): ImpactFrames {
+  return ImpactFramesSchema.parse({
+    id: row.id,
+    shotId: row.shot_id,
+    sessionId: row.session_id,
+    path: row.path,
+    frames: JSON.parse(row.frames_json) as unknown,
+    bytes: row.bytes,
+    imagesAt: row.images_at,
     capturedAt: row.captured_at,
     createdAt: row.created_at,
   });

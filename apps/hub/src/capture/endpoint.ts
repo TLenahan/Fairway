@@ -2,10 +2,11 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { IncomingMessage, ServerResponse } from 'node:http';
 
-import { Clip, DataStore } from '@golf/types';
+import { Clip, ClipSourceSchema, ClipViewSchema, DataStore } from '@golf/types';
 
 import { CaptureRegistry } from './requests';
 import { ClipStore } from './clip-store';
+import { handleImpactFramesRequest } from './impact-frames';
 
 /**
  * The capture endpoints: cameras push clips in, the UI reads them back.
@@ -89,6 +90,16 @@ async function handleUpload(
     return;
   }
 
+  // The Mini's impact frames are not a clip and go to /api/impact-frames.
+  // Checked before the claim, so a wrong upload cannot spend their request.
+  const live = deps.registry.pending().find((r) => r.id === requestId);
+  if (live && !ClipSourceSchema.safeParse(live.source).success) {
+    json(res, 409, {
+      error: `Request ${requestId} is for ${live.source} impact frames, not a clip`,
+    });
+    return;
+  }
+
   // Claimed BEFORE the body is read: the claim is what says this upload is
   // wanted, and a request that is unknown, expired or already redeemed should
   // not get to spend a hundred megabytes of socket first.
@@ -99,6 +110,8 @@ async function handleUpload(
     });
     return;
   }
+  const source = ClipSourceSchema.parse(request.source);
+  const view = ClipViewSchema.parse(request.view);
 
   let meta: {
     durationMs: number;
@@ -144,8 +157,8 @@ async function handleUpload(
   const clip = await deps.data.insertClip({
     shotId: request.shotId,
     sessionId: request.sessionId,
-    source: request.source,
-    view: request.view,
+    source,
+    view,
     path,
     bytes: bytes.length,
     durationMs: meta.durationMs,
@@ -277,6 +290,7 @@ export async function handleCaptureRequest(
   res: ServerResponse,
   url: URL,
 ): Promise<boolean> {
+  if (await handleImpactFramesRequest(deps, req, res, url)) return true;
   if (url.pathname === '/api/clips/pending' && req.method === 'GET') {
     // Every live ask, not just this camera's: a camera filters by the source
     // and view it is. Filtering here would mean the hub deciding which device

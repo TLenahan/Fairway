@@ -1,4 +1,4 @@
-import { CaptureRequest, ClipSource, ClipView } from '@golf/types';
+import { CaptureRequest, CaptureSource, CaptureView } from '@golf/types';
 
 /**
  * The hub's outstanding asks for footage.
@@ -14,12 +14,12 @@ import { CaptureRequest, ClipSource, ClipView } from '@golf/types';
  * restart would be an ask no camera is still listening for.
  */
 export interface CaptureRegistry {
-  /** Ask for one camera's footage of one shot. */
+  /** Ask one camera (or the Mini) for its capture of one shot. */
   open(input: {
     shotId: string;
     sessionId: string;
-    source: ClipSource;
-    view: ClipView;
+    source: CaptureSource;
+    view: CaptureView;
   }): CaptureRequest;
   /**
    * Redeem a request. Single-use: the second upload quoting an id gets

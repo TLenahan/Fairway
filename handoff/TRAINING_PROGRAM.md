@@ -197,6 +197,8 @@ isn't in use today, it's fine to dismiss it.
   in or out of the band. That is "the live feedback loop", next build step 1
   in INSIGHTS_STATUS.md. For now, compare the drill's column against the
   band by eye.
-- **Impact images are not fetched.** The Mini serves them over HTTP
-  (BUILD_SPEC A.9, `/SCAMIMG/CURRENT/`), but nothing pulls them yet, and the
-  CURRENT folder is very likely overwritten by the next shot.
+- **Impact images are fetched after every shot** (2026-12-17): both
+  cameras' 24-frame sequences, the ball crops and `ballimpact.jpg`, kept as
+  the Mini's own JPEGs. Each shot row gets an **Impact** button. Set
+  `HUB_MINI_IMAGES=0` to turn it off. How the hub makes sure a set is the
+  right shot's is under "Impact frames" in INSIGHTS_STATUS.md.

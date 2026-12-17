@@ -336,6 +336,38 @@ export const MIGRATIONS: Migration[] = [
       );
     },
   },
+  {
+    version: 13,
+    async up(db) {
+      // EYE MINI impact frames, pulled off the Mini after each shot against
+      // a capture request — so, like a clip, the FK to shots is NOT NULL: the
+      // set exists because the hub asked for that shot's frames. Its own
+      // table rather than a kind of clip: a frame set has no duration, frame
+      // rate or impact offset, and making those nullable on clips would
+      // weaken every video row to fit a still.
+      //
+      // `frames_json` is the sorted list of the device's file names in the
+      // directory at `path` (relative to the clips dir, as for a clip).
+      //
+      // IF NOT EXISTS: the runner bumps user_version in a separate statement,
+      // so a crash between the two must leave a re-runnable migration.
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS impact_frames (
+          id TEXT PRIMARY KEY,
+          shot_id TEXT NOT NULL REFERENCES shots(id),
+          session_id TEXT NOT NULL REFERENCES sessions(id),
+          path TEXT NOT NULL UNIQUE,
+          frames_json TEXT NOT NULL,
+          bytes INTEGER NOT NULL,
+          images_at INTEGER NOT NULL,
+          captured_at INTEGER NOT NULL,
+          created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_impact_frames_shot ON impact_frames(shot_id);
+        CREATE INDEX IF NOT EXISTS idx_impact_frames_session ON impact_frames(session_id);
+      `);
+    },
+  },
 ];
 
 export async function runMigrations(db: SqlDatabase): Promise<number> {

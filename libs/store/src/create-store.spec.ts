@@ -1,6 +1,7 @@
 import {
   AnalysisRecord,
   Clip,
+  ImpactFrames,
   ClipSync,
   Club,
   DataStore,
@@ -334,6 +335,27 @@ class FakeData implements DataStore {
   }
   async listClipsByShot(shotId: string): Promise<Clip[]> {
     return this.clips.filter((c) => c.shotId === shotId);
+  }
+  impactFrames: ImpactFrames[] = [];
+  async insertImpactFrames(
+    input: Omit<ImpactFrames, 'id' | 'createdAt'>,
+  ): Promise<ImpactFrames> {
+    const created: ImpactFrames = {
+      ...input,
+      id: `frames-${this.nextId++}`,
+      createdAt: this.nextCreatedAt++,
+    };
+    this.impactFrames.push(created);
+    return created;
+  }
+  async getImpactFrames(id: string): Promise<ImpactFrames | null> {
+    return this.impactFrames.find((f) => f.id === id) ?? null;
+  }
+  async listImpactFrames(sessionId: string): Promise<ImpactFrames[]> {
+    return this.impactFrames.filter((f) => f.sessionId === sessionId);
+  }
+  async listImpactFramesByShot(shotId: string): Promise<ImpactFrames[]> {
+    return this.impactFrames.filter((f) => f.shotId === shotId);
   }
 }
 

@@ -16,6 +16,11 @@ import {
 import { createClipStore } from './capture/clip-store';
 import { createHttpClipSeam } from './capture/client';
 import { createHttpCamera } from './capture/gopro/camera';
+import { createEyeMiniImages } from './capture/eye-mini/driver';
+import {
+  MiniImageServer,
+  createMiniImageServer,
+} from './capture/eye-mini/image-server';
 import { GoProDriver, createGoProDriver } from './capture/gopro/driver';
 import { createFfmpegTrimmer } from './capture/gopro/trim';
 import { createCaptureRegistry } from './capture/requests';
@@ -102,8 +107,16 @@ async function main(): Promise<void> {
 
   const { monitor, wrist, store } = services;
 
+  // The Mini's own impact frames (BUILD_SPEC A.9), pulled after every shot
+  // unless HUB_MINI_IMAGES=0. Its address is whatever discovery last found.
+  const miniImagesOn = process.env.HUB_MINI_IMAGES !== '0';
+  let miniImageServer: MiniImageServer | null = null;
+
   monitor.on('device', (device) => {
     console.log(`[mini] discovered ${device.model} ${device.serial} at ${device.ip}`);
+    if (miniImagesOn && miniImageServer?.address !== device.ip) {
+      miniImageServer = createMiniImageServer(device.ip);
+    }
     void monitor.connect(device.ip);
   });
   monitor.on('connection', (state) => console.log(`[mini] ${state}`));
@@ -160,6 +173,14 @@ async function main(): Promise<void> {
         console.log(
           `[capture] ${camera.source}:${camera.view} → request ${request.id}`,
         );
+      }
+      if (miniImageServer) {
+        captureRegistry.open({
+          shotId: latest.id,
+          sessionId: latest.sessionId,
+          source: 'eye_mini',
+          view: 'impact',
+        });
       }
     }
   });
@@ -246,6 +267,15 @@ async function main(): Promise<void> {
     }
   }
 
+  // Like the GoPro's, the Mini-image client talks to the seam over loopback,
+  // so it starts once the server is listening.
+  const miniImages = createEyeMiniImages({
+    server: () => miniImageServer,
+    seam: createHttpClipSeam(`http://127.0.0.1:${UI_PORT}`),
+  });
+  if (miniImagesOn) miniImages.start();
+  else console.log('[mini-images] off (HUB_MINI_IMAGES=0)');
+
   store.getState().startDiscovery();
   store.getState().startWristScan();
   console.log(`[hub] running — session UI at http://localhost:${UI_PORT}`);
@@ -253,6 +283,7 @@ async function main(): Promise<void> {
   process.on('SIGINT', () => {
     console.log('\n[hub] shutting down');
     for (const driver of goproDrivers) driver.stop();
+    miniImages.stop();
     monitor.disconnect();
     wrist?.disconnect();
     process.exit(0);

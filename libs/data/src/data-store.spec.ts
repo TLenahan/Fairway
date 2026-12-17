@@ -821,6 +821,56 @@ describe('createDataStore', () => {
     expect(await store.getClip('nope')).toBeNull();
   });
 
+  it('round-trips impact frame sets by shot and by session', async () => {
+    const { store } = await build();
+    const club = await store.createClub({
+      name: '7 Iron',
+      category: 'iron',
+      swingTag: 'full',
+      loftDeg: 34,
+      notes: null,
+      tracerColor: null,
+      focusNote: null,
+      archived: false,
+    });
+    const session = await store.createSession({
+      name: null,
+      notes: null,
+      startedAt: 1,
+      environment: env,
+    });
+    const first = await store.insertShot(session.id, club.id, measured('f-1'), null);
+    const second = await store.insertShot(session.id, club.id, measured('f-2'), null);
+
+    const a = await store.insertImpactFrames({
+      shotId: first.id,
+      sessionId: session.id,
+      path: `${session.id}/req-a`,
+      frames: ['ballimpact.jpg', 'image0_0000.jpg', 'image1_0000.jpg'],
+      bytes: 45_000,
+      imagesAt: 4_900,
+      capturedAt: 5_000,
+    });
+    const b = await store.insertImpactFrames({
+      shotId: second.id,
+      sessionId: session.id,
+      path: `${session.id}/req-b`,
+      frames: ['ballimpact.jpg'],
+      bytes: 30_000,
+      imagesAt: 8_900,
+      capturedAt: 9_000,
+    });
+
+    expect(await store.listImpactFramesByShot(first.id)).toEqual([a]);
+    expect(await store.listImpactFrames(session.id)).toEqual([a, b]);
+    expect(await store.getImpactFrames(b.id)).toEqual(b);
+    expect(await store.getImpactFrames('nope')).toBeNull();
+    // the path is the set's identity on disk; two rows cannot share it
+    await expect(
+      store.insertImpactFrames({ ...b, shotId: first.id }),
+    ).rejects.toMatchObject({ message: expect.stringMatching(/UNIQUE/) });
+  });
+
   it('setClipImpactOffset moves sync and offset together, and 0 is a real offset', async () => {
     const { store } = await build();
     const club = await store.createClub({
