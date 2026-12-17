@@ -318,7 +318,13 @@ The bright dot near the toe in the frames is the **Uneekor club sticker**
 The Mini seeing it only sometimes may bear on face assurance always being 0.
 As a heel/toe landmark it only holds while the sticker stays put:
 re-sticking moves the zero, so any calibration built on it is per sticker
-placement as well as per club. Real frames for the regression
+placement as well as per club. Each club's sticker sits slightly differently
+(placed by hand), and foot powder interferes with the sticker (Tim), which
+may be why it vanished on the powdered toe shot. That argues for the hosel
+path, which doesn't involve the sticker, and for marking strikes without
+powder over the sticker: mask it before spraying, or use impact tape or
+dry-erase marker kept clear of it. Calibration stays per club either way,
+since every head's geometry differs. Real frames for the regression
 test are in `eye-mini/fixtures/spray-heel-11mm`.
 
 The driver waits for `image.txt`, which the Mini writes 1–2.3 s after the
