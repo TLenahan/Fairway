@@ -184,6 +184,18 @@ const useImpactFrames = (
     (body) => (body as { sets?: ImpactFrames[] }).sets ?? null,
   );
 
+/**
+ * The Mini saves its frames rotated 180°: in the raw files the clubhead sits
+ * above the shaft, the club comes in from the right and the ball leaves to
+ * the left and DOWN the frame. Seen from where the Mini sits (across the ball,
+ * facing the golfer) a right-hander's club moves left to right and the ball
+ * leaves right and rising, which a half-turn gives on both axes and a
+ * vertical flip would not. Display only: the stored files stay exactly as
+ * the device wrote them, and anything measured off them applies the same
+ * turn itself.
+ */
+const MINI_FRAME_STYLE: React.CSSProperties = { transform: 'rotate(180deg)' };
+
 /** `image0_0012.jpg` → camera 0, frame 12. */
 const SEQUENCE_FRAME = /^image(\d)_(\d+)\.jpg$/;
 
@@ -223,13 +235,23 @@ function ImpactViewer({
       </div>
       <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
         {set.frames.includes('ballimpact.jpg') && (
-          <img src={src('ballimpact.jpg')} alt="impact composite" width={480} />
+          <img
+            src={src('ballimpact.jpg')}
+            alt="impact composite"
+            width={480}
+            style={MINI_FRAME_STYLE}
+          />
         )}
         {sequences.map(([camera, names]) => {
           const name = names[Math.min(shown, names.length - 1)];
           return (
             <figure key={camera} style={{ margin: 0 }}>
-              <img src={src(name)} alt={`camera ${camera}`} width={480} />
+              <img
+                src={src(name)}
+                alt={`camera ${camera}`}
+                width={480}
+                style={MINI_FRAME_STYLE}
+              />
               <figcaption className="dim">
                 camera {camera} · {name}
               </figcaption>
