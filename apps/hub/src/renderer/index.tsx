@@ -231,15 +231,6 @@ function ImpactViewer({
         <span className="dim">
           {set.frames.length} frames · {Math.round(set.bytes / 1024)} KB
         </span>
-        <span
-          className="dim"
-          title="Ball centre from the shaft line in the contact frame, + toward the toe. Not yet calibrated: 0 is not face centre. Powder-marked shots set where centre sits."
-        >
-          strike reading{' '}
-          {set.strikeToeMm === null
-            ? '—'
-            : `${deg(set.strikeToeMm)} mm (uncalibrated)`}
-        </span>
         <button onClick={onClose}>Close</button>
       </div>
       <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>

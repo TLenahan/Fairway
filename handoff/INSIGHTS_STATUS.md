@@ -296,11 +296,29 @@ compare within a frame. A camera whose contact frame doesn't read cleanly
 face centre. Calibration point 1 (2026-12-17, 7 iron, foot powder): a
 mark ~11 mm heel of the scoring-line centre, about mid-height, read
 −16.9 mm (cameras −19.3 / −14.6). So face centre sits near −6 on this scale,
-and more negative is more heel. One point fixes the zero but not the slope
-or the sign. Next: a powdered toe strike, then a few more spread across the
-face, then a per-club linear map from reading to mm from centre. Until then
-the UI shows the raw reading in the Impact viewer only, marked
-uncalibrated, and nothing reaches the engine. Real frames for the regression
+and more negative is more heel. **Calibration point 2 failed it.** A powdered toe strike (~21 mm toe,
+~6 mm low) read −15.9, 1 mm from the heel shot's −16.9 although the marks
+are ~32 mm apart. The shaft-line distance does not follow heel/toe from
+these camera angles, so it is no longer shown anywhere. It is still
+computed and stored, pending a replacement.
+
+The candidate replacement, from the same two shots: while the ball is at
+rest the Mini's crop holds still, so landmarks on the club can be tracked
+across the pre-impact frames. The hosel's highlight travels on a straight
+line, and the resting ball's perpendicular distance from that path is
+perpendicular to the swing (so heel/toe) and does not depend on catching
+the contact frame. On camera 0 it read 56 mm (heel shot) vs 71 mm (toe
+shot): the right direction, about half the real 32 mm. Camera 1 lost the
+highlight on the toe shot. Two points can't validate that, so it needs
+about ten powder-marked shots spread across the face first.
+
+The bright dot near the toe in the frames is the **Uneekor club sticker**
+(Tim, 2026-12-17). It was tracked in the heel shot's pre-impact frames
+(camera 0 frames 1–6, camera 1 frames 2–5) and not at all in the toe shot.
+The Mini seeing it only sometimes may bear on face assurance always being 0.
+As a heel/toe landmark it only holds while the sticker stays put:
+re-sticking moves the zero, so any calibration built on it is per sticker
+placement as well as per club. Real frames for the regression
 test are in `eye-mini/fixtures/spray-heel-11mm`.
 
 The driver waits for `image.txt`, which the Mini writes 1–2.3 s after the
