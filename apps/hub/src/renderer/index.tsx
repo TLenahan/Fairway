@@ -11,6 +11,7 @@ import type {
   InsightMetricKey,
   InsightsWire,
 } from '@golf/insights';
+import type { StrikeGuess } from '@golf/analytics';
 import type { TrainingBlockWire } from '@golf/program';
 import { Clip, ClipView, ShotIntent } from '@golf/types';
 
@@ -99,7 +100,8 @@ function useInsights(snapshot: HubSnapshot | null): HubInsightsPayload | null {
         // `blocks` is defaulted at the boundary so a hub build that predates
         // the prescription endpoint still renders insights instead of
         // throwing on a field that isn't on the wire yet.
-        if (!disposed && wire) setInsights({ ...wire, blocks: wire.blocks ?? [] });
+        if (!disposed && wire)
+          setInsights({ ...wire, blocks: wire.blocks ?? [] });
       })
       .catch(() => undefined);
     return () => {
@@ -177,8 +179,8 @@ function ClipPlayer({
           {VIEW_LABEL[clip.view]} · {clip.source}
         </strong>
         <span className="dim">
-          {(clip.durationMs / 1000).toFixed(1)}s @ {clip.fps}fps ·{' '}
-          {clip.width}×{clip.height}
+          {(clip.durationMs / 1000).toFixed(1)}s @ {clip.fps}fps · {clip.width}×
+          {clip.height}
         </span>
         <span className="dim">
           {/* Said out loud because it is the difference between "the pose
@@ -338,7 +340,10 @@ const UNITS: Partial<Record<InsightMetricKey, string>> = {
  * An unrecognised key degrades to null (caller falls back) instead of
  * rendering a raw engine id.
  */
-function words(map: Record<string, string | undefined>, key: string | null): string | null {
+function words(
+  map: Record<string, string | undefined>,
+  key: string | null,
+): string | null {
   return key === null ? null : (map[key] ?? null);
 }
 
@@ -369,13 +374,18 @@ function ClubPicker({
 }): React.JSX.Element {
   const [switching, setSwitching] = useState(false);
   const focusClubId = snapshot.session?.focusClubId ?? null;
-  const inSession = snapshot.session !== null && snapshot.session.endedAt === null;
+  const inSession =
+    snapshot.session !== null && snapshot.session.endedAt === null;
   const locked = inSession && focusClubId !== null && !switching;
 
   const changeFocus = (clubId: string): void => {
     setSwitching(false);
     send({ cmd: 'endSession' });
-    send({ cmd: 'startSession', intent: snapshot.activeIntent, focusClubId: clubId });
+    send({
+      cmd: 'startSession',
+      intent: snapshot.activeIntent,
+      focusClubId: clubId,
+    });
   };
 
   const shown = locked
@@ -439,6 +449,13 @@ const fmt = (value: number | null, scale = 1, digits = 1): string =>
 const deg = (value: number | null): string =>
   value === null ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(1)}`;
 
+/** The ball-flight strike guess: only a clear disagreement says anything. */
+const STRIKE_GUESS_LABEL: Record<StrikeGuess, string> = {
+  centred: '',
+  heel: 'heel?',
+  toe: 'toe?',
+};
+
 /** Strike as heel/toe, low/high in mm; both channels or nothing. */
 const strike = (h: number | null, v: number | null): string =>
   h === null || v === null ? '—' : `${deg(h)} / ${deg(v)}`;
@@ -457,17 +474,21 @@ function FindingLine({ finding }: { finding: FindingWire }): React.JSX.Element {
       <span className="who">
         {finding.club_name} · {finding.intent}
       </span>{' '}
-      — {FAILURE_WORDS[finding.failure_mode]}: {METRIC_WORDS[finding.metric]} runs{' '}
-      {finding.direction}{' '}
+      — {FAILURE_WORDS[finding.failure_mode]}: {METRIC_WORDS[finding.metric]}{' '}
+      runs {finding.direction}{' '}
       <span className="dim">
-        ({counts.bad_beyond_great_range} of {counts.bad} outside your great-shot range,{' '}
-        {sessions} session{sessions === 1 ? '' : 's'})
+        ({counts.bad_beyond_great_range} of {counts.bad} outside your great-shot
+        range, {sessions} session{sessions === 1 ? '' : 's'})
       </span>
     </li>
   );
 }
 
-function Changepoint({ verdict }: { verdict: BucketStatusWire['changepoint'] }): React.JSX.Element {
+function Changepoint({
+  verdict,
+}: {
+  verdict: BucketStatusWire['changepoint'];
+}): React.JSX.Element {
   if (verdict === 'new-swing') {
     return <span className="warn">new swing — re-baseline</span>;
   }
@@ -488,7 +509,9 @@ function Insights({ wire }: { wire: InsightsWire }): React.JSX.Element {
     <div className="panel">
       <h2>Insights</h2>
       {wire.findings.length === 0 && wire.buckets.length === 0 && (
-        <span className="dim">No trends yet — the engine needs a few sessions per club.</span>
+        <span className="dim">
+          No trends yet — the engine needs a few sessions per club.
+        </span>
       )}
 
       {shown.length > 0 && (
@@ -557,7 +580,9 @@ function blockTargets(block: TrainingBlockWire): string {
  * "target 8.2° ± 3.1°". The band comes from the user's own great shots at
  * issue time (§6.10), so it is shown as-is — never re-derived here.
  */
-function toleranceWords(tolerance: TrainingBlockWire['tolerance']): string | null {
+function toleranceWords(
+  tolerance: TrainingBlockWire['tolerance'],
+): string | null {
   if (tolerance === null) return null;
   const unit = unitFor(tolerance.metric);
   return `target ${fmt(tolerance.center)}${unit} ± ${fmt(tolerance.half_width)}${unit}`;
@@ -592,7 +617,9 @@ function ActiveBlock({
         {blockTargets(block)}
         {band !== null && <span className="dim"> · {band}</span>}
       </div>
-      {block.protocol !== '' && <div className="protocol dim">{block.protocol}</div>}
+      {block.protocol !== '' && (
+        <div className="protocol dim">{block.protocol}</div>
+      )}
       {block.resolution_note !== null && (
         <div className="dim">{block.resolution_note}</div>
       )}
@@ -613,7 +640,10 @@ function ResolvedBlock({
       <div className="row" style={{ gap: 8 }}>
         <span>{block.drill_name}</span>
         <span className="dim">{bucket}</span>
-        <span className={graduated ? 'good' : 'warn'} style={{ marginLeft: 'auto' }}>
+        <span
+          className={graduated ? 'good' : 'warn'}
+          style={{ marginLeft: 'auto' }}
+        >
           {graduated ? 'graduated' : 'escalated'}
         </span>
       </div>
@@ -652,10 +682,13 @@ function Training({
   // Most recently judged first; a block missing resolvedAt falls back to when
   // it was issued so the ordering never collapses.
   const resolved = blocks
-    .filter((block) => block.status === 'graduated' || block.status === 'escalated')
+    .filter(
+      (block) => block.status === 'graduated' || block.status === 'escalated',
+    )
     .sort(
       (a, b) =>
-        (b.resolved_at_ms ?? b.started_at_ms) - (a.resolved_at_ms ?? a.started_at_ms),
+        (b.resolved_at_ms ?? b.started_at_ms) -
+        (a.resolved_at_ms ?? a.started_at_ms),
     );
 
   if (active.length === 0 && resolved.length === 0) return null;
@@ -664,11 +697,17 @@ function Training({
     <div className="panel">
       <h2>Training</h2>
       {active.length === 0 ? (
-        <span className="dim">No active blocks — nothing prescribed right now.</span>
+        <span className="dim">
+          No active blocks — nothing prescribed right now.
+        </span>
       ) : (
         <ul className="blocks">
           {active.map((block) => (
-            <ActiveBlock key={block.id} block={block} bucket={bucketOf(block)} />
+            <ActiveBlock
+              key={block.id}
+              block={block}
+              bucket={bucketOf(block)}
+            />
           ))}
         </ul>
       )}
@@ -678,7 +717,11 @@ function Training({
           <h3>Resolved</h3>
           <ul className="blocks">
             {resolved.map((block) => (
-              <ResolvedBlock key={block.id} block={block} bucket={bucketOf(block)} />
+              <ResolvedBlock
+                key={block.id}
+                block={block}
+                bucket={bucketOf(block)}
+              />
             ))}
           </ul>
         </>
@@ -721,7 +764,13 @@ const recapDate = (ms: number): string =>
  * dropped rather than shown as bare headings — a recap with no drills should
  * read as a recap with no drills, not as a broken panel.
  */
-function Recap({ recap, earlier }: { recap: RecapWire; earlier: number }): React.JSX.Element {
+function Recap({
+  recap,
+  earlier,
+}: {
+  recap: RecapWire;
+  earlier: number;
+}): React.JSX.Element {
   const { verdict } = recap;
   return (
     <>
@@ -740,7 +789,9 @@ function Recap({ recap, earlier }: { recap: RecapWire; earlier: number }): React
             {verdict.issues.map((issue, index) => (
               <li key={index}>
                 <div className="row" style={{ gap: 8 }}>
-                  <span className={`severity ${SEVERITY_CLASS[issue.severity]}`}>
+                  <span
+                    className={`severity ${SEVERITY_CLASS[issue.severity]}`}
+                  >
                     {issue.severity}
                   </span>
                   <span className="who">{issue.area}</span>
@@ -798,7 +849,8 @@ function Recap({ recap, earlier }: { recap: RecapWire; earlier: number }): React
 
       <div className="recap-footer dim">
         <div>
-          Session {recapDate(recap.session_started_at_ms)} · written by {recap.model}
+          Session {recapDate(recap.session_started_at_ms)} · written by{' '}
+          {recap.model}
         </div>
         {earlier > 0 && (
           <div>
@@ -818,7 +870,9 @@ function Recap({ recap, earlier }: { recap: RecapWire; earlier: number }): React
 function Coach({ payload }: { payload: RecapsPayload }): React.JSX.Element {
   // Newest first regardless of how the endpoint happened to order them, so
   // "latest" is decided here rather than assumed off the wire.
-  const ordered = [...payload.recaps].sort((a, b) => b.created_at_ms - a.created_at_ms);
+  const ordered = [...payload.recaps].sort(
+    (a, b) => b.created_at_ms - a.created_at_ms,
+  );
   const latest = ordered[0];
 
   return (
@@ -830,8 +884,8 @@ function Coach({ payload }: { payload: RecapsPayload }): React.JSX.Element {
         </span>
       ) : payload.status === 'error' ? (
         <div className="bad">
-          The recap failed to generate — your session and shots are saved, only the
-          write-up is missing.
+          The recap failed to generate — your session and shots are saved, only
+          the write-up is missing.
           {payload.error !== null && <div className="dim">{payload.error}</div>}
         </div>
       ) : latest === undefined ? (
@@ -863,7 +917,9 @@ function App(): React.JSX.Element {
     <>
       <div className="panel row">
         <strong>Fairway Hub</strong>
-        {!connected && <span style={{ color: 'var(--red)' }}>UI disconnected</span>}
+        {!connected && (
+          <span style={{ color: 'var(--red)' }}>UI disconnected</span>
+        )}
         <span className="row" style={{ gap: 6 }}>
           <Dot state={s.connection} /> EYE MINI {s.connection}
           {s.device && <span className="dim">({s.device.ip})</span>}
@@ -874,13 +930,17 @@ function App(): React.JSX.Element {
             <span className="dim">{s.wristBatteryPercent}%</span>
           )}
         </span>
-        {s.ballReady && <span style={{ color: 'var(--green)' }}>● ball ready</span>}
+        {s.ballReady && (
+          <span style={{ color: 'var(--green)' }}>● ball ready</span>
+        )}
       </div>
 
       {s.wristAlert && (
         <div className="panel row" style={{ borderColor: 'var(--red)' }}>
           <span style={{ color: 'var(--red)' }}>{s.wristAlert}</span>
-          <button onClick={() => send({ cmd: 'dismissWristAlert' })}>Dismiss</button>
+          <button onClick={() => send({ cmd: 'dismissWristAlert' })}>
+            Dismiss
+          </button>
         </div>
       )}
 
@@ -888,7 +948,10 @@ function App(): React.JSX.Element {
         <div className="panel row">
           <span className="dim">Wrist sensors:</span>
           {s.wristCandidates.map((d) => (
-            <button key={d.id} onClick={() => send({ cmd: 'connectWrist', deviceId: d.id })}>
+            <button
+              key={d.id}
+              onClick={() => send({ cmd: 'connectWrist', deviceId: d.id })}
+            >
               {d.name ?? d.id}
             </button>
           ))}
@@ -900,7 +963,10 @@ function App(): React.JSX.Element {
         <div className="row">
           {inSession ? (
             <>
-              <button className="primary" onClick={() => send({ cmd: 'endSession' })}>
+              <button
+                className="primary"
+                onClick={() => send({ cmd: 'endSession' })}
+              >
                 End session
               </button>
               <span className="dim">
@@ -958,10 +1024,24 @@ function App(): React.JSX.Element {
                 <th>Curve yd</th>
                 <th title="club path °, − = out-to-in">Path</th>
                 <th title="face angle at impact °, needs stickers">Face</th>
+                <th
+                  className="dim"
+                  title="face ESTIMATED from start line and path, not measured: good to a degree or two on a centred strike"
+                >
+                  ~Face
+                </th>
                 <th title="face − path °: + fades, − draws">F2P</th>
                 <th title="attack angle °, − = descending">AoA</th>
                 <th title="dynamic loft °, needs stickers">Loft</th>
-                <th title="strike location mm, horizontal / vertical, needs stickers">Strike</th>
+                <th title="strike location mm, horizontal / vertical, needs stickers">
+                  Strike
+                </th>
+                <th
+                  className="dim"
+                  title="strike GUESSED from ball flight: heel/toe when the spin clearly disagrees with ~Face (gear effect), otherwise blank. A side, never a distance."
+                >
+                  ~Strike
+                </th>
                 <th>Wrist</th>
                 <th>Clip</th>
               </tr>
@@ -969,9 +1049,15 @@ function App(): React.JSX.Element {
             <tbody>
               {s.shots.map((shot) => (
                 <tr key={shot.id}>
-                  <td className={shot.discarded ? 'discarded' : ''}>{shot.clubName}</td>
+                  <td className={shot.discarded ? 'discarded' : ''}>
+                    {shot.clubName}
+                  </td>
                   <td>
-                    {shot.warmup ? <span className="dim">warmup</span> : shot.intent}
+                    {shot.warmup ? (
+                      <span className="dim">warmup</span>
+                    ) : (
+                      shot.intent
+                    )}
                   </td>
                   <td>{fmt(shot.ballSpeedMs, MS_TO_MPH)}</td>
                   <td>{shot.smashFactor?.toFixed(2) ?? '—'}</td>
@@ -981,10 +1067,14 @@ function App(): React.JSX.Element {
                   <td>{fmt(shot.curveM, M_TO_YD)}</td>
                   <td>{deg(shot.clubPathDeg)}</td>
                   <td>{deg(shot.faceAngleDeg)}</td>
+                  <td className="dim">{deg(shot.estFaceDeg)}</td>
                   <td>{deg(shot.faceToPathDeg)}</td>
                   <td>{deg(shot.attackAngleDeg)}</td>
                   <td>{fmt(shot.dynamicLoftDeg)}</td>
                   <td>{strike(shot.strikeHMm, shot.strikeVMm)}</td>
+                  <td className="dim">
+                    {STRIKE_GUESS_LABEL[shot.estStrike ?? 'centred']}
+                  </td>
                   <td>{shot.hasWrist ? '✓' : ''}</td>
                   <td>
                     {/* One button per view — the two-view station puts two

@@ -3,6 +3,7 @@
 // (@golf/program validates its content at module load — a cost, and a crash
 // surface, that belongs in the hub process alone). `import type` is erased,
 // so this file stays a pure contract.
+import type { StrikeGuess } from '@golf/analytics';
 import type { InsightsWire } from '@golf/insights';
 import type { TrainingBlockWire } from '@golf/program';
 import {
@@ -82,9 +83,8 @@ export interface ShotRowDto {
   offlineM: number | null;
   curveM: number | null;
   apexM: number | null;
-  /** club delivery (degrees, device sign convention). Path and attack come
-      with the bare club; face, loft and strike need club stickers. Null =
-      not measured, never 0. */
+  /** club delivery (degrees, device sign convention). On the EYE MINI every
+      club channel needs the stickers. Null = not measured, never 0. */
   clubPathDeg: number | null;
   faceAngleDeg: number | null;
   faceToPathDeg: number | null;
@@ -92,6 +92,12 @@ export interface ShotRowDto {
   dynamicLoftDeg: number | null;
   strikeHMm: number | null;
   strikeVMm: number | null;
+  /** Face estimated from start line and path (@golf/analytics estimateFace).
+      Display only — never a measurement, never fed to the engine. */
+  estFaceDeg: number | null;
+  /** Whether the spin agrees with that estimate; 'heel' / 'toe' = it clearly
+      does not, with the side gear effect points to. */
+  estStrike: StrikeGuess | null;
   hasWrist: boolean;
   intent: ShotIntent;
   warmup: boolean;

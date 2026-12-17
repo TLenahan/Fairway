@@ -17,3 +17,9 @@ export {
   WRIST_PAIR_TOLERANCE_MS,
 } from './wrist-export';
 export type { WristPairShot, WristSessionExport } from './wrist-export';
+export {
+  estimateFace,
+  STRIKE_AXIS_MIN_DEG,
+  STRIKE_F2P_MIN_DEG,
+} from './face-estimate';
+export type { FaceEstimate, StrikeGuess } from './face-estimate';
