@@ -76,6 +76,12 @@ export interface ShotRowDto {
   capturedAt: number;
   discarded: boolean;
   ballSpeedMs: number | null;
+  /** ball launch, measured on every shot (degrees; direction − = left) */
+  launchAngleDeg: number;
+  launchDirectionDeg: number;
+  /** measured spin components (rpm; sidespin + = right) */
+  backspinRpm: number;
+  sidespinRpm: number;
   clubSpeedMs: number | null;
   smashFactor: number | null;
   carryM: number | null;
@@ -83,6 +89,8 @@ export interface ShotRowDto {
   offlineM: number | null;
   curveM: number | null;
   apexM: number | null;
+  /** landing angle from the flight model (degrees), computed like carry */
+  descentDeg: number | null;
   /** club delivery (degrees, device sign convention). On the EYE MINI every
       club channel needs the stickers. Null = not measured, never 0. */
   clubPathDeg: number | null;

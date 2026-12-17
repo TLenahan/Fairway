@@ -4,7 +4,12 @@ import { Club, Environment, WristDevice } from '@golf/types';
 
 import { HubSnapshot, ShotRowDto } from './shared/protocol';
 
-const MAX_SHOT_ROWS = 50;
+/**
+ * Enough for a whole training session (warmup + check + drill + transfer runs
+ * ~60 balls) with room to spare, so the session's dispersion pattern is drawn
+ * from every shot rather than the most recent few.
+ */
+export const MAX_SHOT_ROWS = 200;
 
 export interface SnapshotExtras {
   clubs: Club[];
@@ -29,6 +34,10 @@ export function buildSnapshot(
         capturedAt: shot.capturedAt,
         discarded: shot.discarded,
         ballSpeedMs: shot.measured.ball.speedMs,
+        launchAngleDeg: shot.measured.ball.launchAngleDeg,
+        launchDirectionDeg: shot.measured.ball.launchDirectionDeg,
+        backspinRpm: shot.measured.ball.backspinRpm,
+        sidespinRpm: shot.measured.ball.sidespinRpm,
         clubSpeedMs: shot.measured.club.speedMs,
         smashFactor: shot.measured.smashFactor,
         carryM: shot.flight?.carryM ?? null,
@@ -36,6 +45,7 @@ export function buildSnapshot(
         offlineM: shot.flight?.offlineM ?? null,
         curveM: shot.flight?.curveM ?? null,
         apexM: shot.flight?.apexM ?? null,
+        descentDeg: shot.flight?.descentDeg ?? null,
         clubPathDeg: shot.measured.club.pathDeg,
         faceAngleDeg: shot.measured.club.faceAngleDeg,
         faceToPathDeg:
