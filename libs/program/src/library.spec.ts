@@ -20,6 +20,11 @@ const EXPECTED_IDS = [
   'strike-centering',
   'tempo-ladder',
   'curve-control',
+  'face-control-gate',
+  'path-rails',
+  'face-to-path-dial',
+  'low-point-line',
+  'shaft-lean-ladder',
 ];
 
 /** A raw (unparsed) drill object, for exercising the content failure paths.
@@ -71,7 +76,7 @@ function toleranceDrill(iqrMultiple: number): Drill {
 describe('drill library content', () => {
   it('parses at module load and every drill re-validates', () => {
     const library = loadDrillLibrary();
-    expect(library.libraryVersion).toBe(1);
+    expect(library.libraryVersion).toBe(2);
     expect(library.drills).toHaveLength(EXPECTED_IDS.length);
     for (const drill of library.drills) {
       expect(DrillSchema.safeParse(drill).success).toBe(true);
@@ -113,23 +118,31 @@ describe('drillsForFailureMode', () => {
   it('matches on addresses', () => {
     expect(drillsForFailureMode('pull').map((d) => d.id)).toEqual([
       'start-line-gate',
+      'face-control-gate',
+      'path-rails',
     ]);
     expect(drillsForFailureMode('over-curve').map((d) => d.id)).toEqual([
       'curve-control',
+      'path-rails',
+      'face-to-path-dial',
     ]);
     expect(drillsForFailureMode('short').map((d) => d.id)).toEqual([
       'wedge-distance-control',
       'flexion-through-impact',
       'tempo-ladder',
+      'low-point-line',
+      'shaft-lean-ladder',
     ]);
   });
 
   it('excludes a wedge-only drill for an iron, keeps the all-club ones', () => {
-    // wedge-distance-control is clubCategories: ['wedge']; the other two are
-    // empty = all clubs.
+    // wedge-distance-control is clubCategories: ['wedge']; flexion and tempo
+    // are empty = all clubs; low-point and shaft-lean list iron explicitly.
     expect(drillsForFailureMode('short', 'iron').map((d) => d.id)).toEqual([
       'flexion-through-impact',
       'tempo-ladder',
+      'low-point-line',
+      'shaft-lean-ladder',
     ]);
   });
 
@@ -138,17 +151,22 @@ describe('drillsForFailureMode', () => {
       'wedge-distance-control',
       'flexion-through-impact',
       'tempo-ladder',
+      'low-point-line',
+      'shaft-lean-ladder',
     ]);
   });
 
   it('returns an empty list when nothing addresses the mode for that club', () => {
-    // 'long' is addressed by wedge-distance-control (wedge) and tempo-ladder
-    // (all clubs); a driver keeps only the latter.
+    // 'long' is addressed by wedge-distance-control (wedge), tempo-ladder
+    // (all clubs) and shaft-lean-ladder (iron/wedge/hybrid); a driver keeps
+    // only tempo-ladder.
     expect(drillsForFailureMode('long', 'driver').map((d) => d.id)).toEqual([
       'tempo-ladder',
     ]);
     expect(drillsForFailureMode('pull', 'putter').map((d) => d.id)).toEqual([
       'start-line-gate',
+      'face-control-gate',
+      'path-rails',
     ]);
   });
 });

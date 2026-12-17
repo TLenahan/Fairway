@@ -82,6 +82,16 @@ export interface ShotRowDto {
   offlineM: number | null;
   curveM: number | null;
   apexM: number | null;
+  /** club delivery (degrees, device sign convention). Path and attack come
+      with the bare club; face, loft and strike need club stickers. Null =
+      not measured, never 0. */
+  clubPathDeg: number | null;
+  faceAngleDeg: number | null;
+  faceToPathDeg: number | null;
+  attackAngleDeg: number | null;
+  dynamicLoftDeg: number | null;
+  strikeHMm: number | null;
+  strikeVMm: number | null;
   hasWrist: boolean;
   intent: ShotIntent;
   warmup: boolean;

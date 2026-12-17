@@ -13,8 +13,8 @@ import { BiasVarianceEntry, InsightMetricKey, UnfilteredBucket } from './types';
  *   at or above `config.biasVariance.biasOffsetSigma` (with n >= minShots)
  *   classifies as 'bias', reporting the signed mean offset and the sd used
  *   as the denominator.
- * - DELIVERY metrics (smash, clubSpeedMs, launchDeg, backspinRpm, and the
- *   three wrist-extension metrics) are "variance-driver" candidates: does
+ * - DELIVERY metrics (smash, clubSpeedMs, launchDeg, backspinRpm, the
+ *   three wrist-extension metrics, and the six club-delivery metrics) are "variance-driver" candidates: does
  *   this metric's spread explain offlineM's spread? Correlate
  *   |metric − metric median| against |offlineM − offline median| over shots
  *   where both are present; `|pearson| >= minOutcomeCorrelation` (n >=
@@ -40,6 +40,12 @@ const DELIVERY_METRICS: readonly InsightMetricKey[] = [
   'wristExtTop',
   'wristExtImpact',
   'wristExtPeakDown',
+  'clubPathDeg',
+  'faceAngleDeg',
+  'faceToPathDeg',
+  'attackAngleDeg',
+  'dynamicLoftDeg',
+  'spinLoftDeg',
 ];
 
 const NEUTRAL = (metric: InsightMetricKey): BiasVarianceEntry => ({

@@ -283,6 +283,12 @@ const METRIC_WORDS: Record<InsightMetricKey, string> = {
   wristExtTop: 'wrist extension at top',
   wristExtImpact: 'wrist extension at impact',
   wristExtPeakDown: 'peak wrist extension in transition',
+  clubPathDeg: 'club path',
+  faceAngleDeg: 'face angle at impact',
+  faceToPathDeg: 'face-to-path',
+  attackAngleDeg: 'attack angle',
+  dynamicLoftDeg: 'dynamic loft',
+  spinLoftDeg: 'spin loft',
 };
 
 const FAILURE_WORDS: Record<FailureMode, string> = {
@@ -317,6 +323,12 @@ const UNITS: Partial<Record<InsightMetricKey, string>> = {
   wristExtTop: '°',
   wristExtImpact: '°',
   wristExtPeakDown: '°',
+  clubPathDeg: '°',
+  faceAngleDeg: '°',
+  faceToPathDeg: '°',
+  attackAngleDeg: '°',
+  dynamicLoftDeg: '°',
+  spinLoftDeg: '°',
 };
 
 /**
@@ -421,6 +433,15 @@ function Dot({ state }: { state: string }): React.JSX.Element {
 
 const fmt = (value: number | null, scale = 1, digits = 1): string =>
   value === null ? '—' : (value * scale).toFixed(digits);
+
+/** Signed degrees for club delivery — the sign IS the reading (out-to-in vs
+    in-to-out, closed vs open), so it is always shown. */
+const deg = (value: number | null): string =>
+  value === null ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(1)}`;
+
+/** Strike as heel/toe, low/high in mm; both channels or nothing. */
+const strike = (h: number | null, v: number | null): string =>
+  h === null || v === null ? '—' : `${deg(h)} / ${deg(v)}`;
 
 const pct = (value: number | null): string =>
   value === null ? '—' : `${Math.round(value * 100)}%`;
@@ -935,6 +956,12 @@ function App(): React.JSX.Element {
                 <th>Total yd</th>
                 <th>Side yd</th>
                 <th>Curve yd</th>
+                <th title="club path °, − = out-to-in">Path</th>
+                <th title="face angle at impact °, needs stickers">Face</th>
+                <th title="face − path °: + fades, − draws">F2P</th>
+                <th title="attack angle °, − = descending">AoA</th>
+                <th title="dynamic loft °, needs stickers">Loft</th>
+                <th title="strike location mm, horizontal / vertical, needs stickers">Strike</th>
                 <th>Wrist</th>
                 <th>Clip</th>
               </tr>
@@ -952,6 +979,12 @@ function App(): React.JSX.Element {
                   <td>{fmt(shot.totalM, M_TO_YD, 0)}</td>
                   <td>{fmt(shot.offlineM, M_TO_YD)}</td>
                   <td>{fmt(shot.curveM, M_TO_YD)}</td>
+                  <td>{deg(shot.clubPathDeg)}</td>
+                  <td>{deg(shot.faceAngleDeg)}</td>
+                  <td>{deg(shot.faceToPathDeg)}</td>
+                  <td>{deg(shot.attackAngleDeg)}</td>
+                  <td>{fmt(shot.dynamicLoftDeg)}</td>
+                  <td>{strike(shot.strikeHMm, shot.strikeVMm)}</td>
                   <td>{shot.hasWrist ? '✓' : ''}</td>
                   <td>
                     {/* One button per view — the two-view station puts two

@@ -31,6 +31,12 @@ const makeShot = (overrides: Partial<InsightShot> = {}): InsightShot => ({
   wristExtTop: null,
   wristExtImpact: null,
   wristExtPeakDown: null,
+  clubPathDeg: null,
+  faceAngleDeg: null,
+  faceToPathDeg: null,
+  attackAngleDeg: null,
+  dynamicLoftDeg: null,
+  spinLoftDeg: null,
   ...overrides,
 });
 
@@ -132,7 +138,7 @@ describe('classifyBiasVariance', () => {
     );
     const bucket = collectBucket(shots, key);
     const entries = classifyBiasVariance(bucket, config);
-    expect(entries).toHaveLength(10); // 3 outcome + 7 delivery
+    expect(entries).toHaveLength(16); // 3 outcome + 13 delivery
     const outcomeKeys = new Set(['launchDirDeg', 'offlineM', 'curveM']);
     for (const entry of entries) {
       if (outcomeKeys.has(entry.metric)) {

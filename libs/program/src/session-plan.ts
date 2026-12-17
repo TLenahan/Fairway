@@ -80,6 +80,12 @@ const METRIC_KEYS: Readonly<Record<InsightMetricKey, true>> = {
   wristExtTop: true,
   wristExtImpact: true,
   wristExtPeakDown: true,
+  clubPathDeg: true,
+  faceAngleDeg: true,
+  faceToPathDeg: true,
+  attackAngleDeg: true,
+  dynamicLoftDeg: true,
+  spinLoftDeg: true,
 };
 
 /** Own-property test, so inherited names ('toString', 'constructor') are not

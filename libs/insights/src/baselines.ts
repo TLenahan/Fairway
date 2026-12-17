@@ -57,6 +57,12 @@ const METRIC_KEY_RECORD: { [K in InsightMetricKey]: K } = {
   wristExtTop: 'wristExtTop',
   wristExtImpact: 'wristExtImpact',
   wristExtPeakDown: 'wristExtPeakDown',
+  clubPathDeg: 'clubPathDeg',
+  faceAngleDeg: 'faceAngleDeg',
+  faceToPathDeg: 'faceToPathDeg',
+  attackAngleDeg: 'attackAngleDeg',
+  dynamicLoftDeg: 'dynamicLoftDeg',
+  spinLoftDeg: 'spinLoftDeg',
 };
 const METRIC_KEYS: readonly InsightMetricKey[] = Object.values(METRIC_KEY_RECORD);
 

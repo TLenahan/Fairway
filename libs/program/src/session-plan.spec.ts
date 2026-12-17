@@ -49,6 +49,12 @@ function shot(over: Partial<InsightShot> = {}): InsightShot {
     wristExtTop: null,
     wristExtImpact: null,
     wristExtPeakDown: null,
+    clubPathDeg: null,
+    faceAngleDeg: null,
+    faceToPathDeg: null,
+    attackAngleDeg: null,
+    dynamicLoftDeg: null,
+    spinLoftDeg: null,
     ...over,
   };
 }

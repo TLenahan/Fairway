@@ -49,6 +49,22 @@ export interface InsightShot {
   wristExtTop: number | null;
   wristExtImpact: number | null;
   wristExtPeakDown: number | null;
+  /**
+   * Club delivery at impact (EYE MINI club data). Path and attack angle come
+   * with the bare club; face angle, loft and strike only with club stickers on
+   * the face — the device reports assurance 0 without them, which decodes to
+   * null. Signs are the device's, right-handed: path negative = out-to-in,
+   * face negative = closed to target, attack negative = descending.
+   */
+  clubPathDeg: number | null;
+  faceAngleDeg: number | null;
+  /** face − path: the curve-maker. Null unless both were measured. */
+  faceToPathDeg: number | null;
+  attackAngleDeg: number | null;
+  /** loft presented at impact (the Mini's loft channel, sticker-gated) */
+  dynamicLoftDeg: number | null;
+  /** dynamic loft − attack angle: drives spin and compression */
+  spinLoftDeg: number | null;
 }
 
 /** Bucket key — the unit of every baseline and finding (§6.1). */
@@ -223,4 +239,10 @@ export type InsightMetricKey =
   | 'strikeVMm'
   | 'wristExtTop'
   | 'wristExtImpact'
-  | 'wristExtPeakDown';
+  | 'wristExtPeakDown'
+  | 'clubPathDeg'
+  | 'faceAngleDeg'
+  | 'faceToPathDeg'
+  | 'attackAngleDeg'
+  | 'dynamicLoftDeg'
+  | 'spinLoftDeg';

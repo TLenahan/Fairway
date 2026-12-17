@@ -32,6 +32,16 @@ export function buildSnapshot(
       offlineM: shot.flight?.offlineM ?? null,
       curveM: shot.flight?.curveM ?? null,
       apexM: shot.flight?.apexM ?? null,
+      clubPathDeg: shot.measured.club.pathDeg,
+      faceAngleDeg: shot.measured.club.faceAngleDeg,
+      faceToPathDeg:
+        shot.measured.club.faceAngleDeg !== null && shot.measured.club.pathDeg !== null
+          ? shot.measured.club.faceAngleDeg - shot.measured.club.pathDeg
+          : null,
+      attackAngleDeg: shot.measured.club.attackAngleDeg,
+      dynamicLoftDeg: shot.measured.club.loftDeg,
+      strikeHMm: shot.measured.club.faceImpactHMm,
+      strikeVMm: shot.measured.club.faceImpactVMm,
       hasWrist: shot.wrist !== undefined,
       intent: shot.intent,
       warmup: shot.warmup,

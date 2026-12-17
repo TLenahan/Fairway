@@ -143,8 +143,14 @@ function metricGenerationSd(
       return WRIST_PEAK_DOWN_SD;
     case 'strikeHMm':
     case 'strikeVMm':
+    case 'clubPathDeg':
+    case 'faceAngleDeg':
+    case 'faceToPathDeg':
+    case 'attackAngleDeg':
+    case 'dynamicLoftDeg':
+    case 'spinLoftDeg':
       throw new Error(
-        `cannot plant on ${key}: synthetic strike fields are null`,
+        `cannot plant on ${key}: synthetic strike and club-delivery fields are null`,
       );
   }
 }
@@ -272,6 +278,12 @@ export function generateSyntheticShots(spec: SyntheticBucketSpec): InsightShot[]
       wristExtTop: WRIST_TOP_MEAN + WRIST_TOP_SD * wristTopG,
       wristExtImpact: WRIST_IMPACT_MEAN + WRIST_IMPACT_SD * wristImpactG,
       wristExtPeakDown: WRIST_PEAK_DOWN_MEAN + WRIST_PEAK_DOWN_SD * wristPeakG,
+      clubPathDeg: null,
+      faceAngleDeg: null,
+      faceToPathDeg: null,
+      attackAngleDeg: null,
+      dynamicLoftDeg: null,
+      spinLoftDeg: null,
     };
 
     // Even spread: shot i is planted iff floor((i+1)·f) > floor(i·f).

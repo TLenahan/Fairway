@@ -43,6 +43,12 @@ function buildShot(overrides: Partial<InsightShot> = {}): InsightShot {
     wristExtTop: null,
     wristExtImpact: null,
     wristExtPeakDown: null,
+    clubPathDeg: null,
+    faceAngleDeg: null,
+    faceToPathDeg: null,
+    attackAngleDeg: null,
+    dynamicLoftDeg: null,
+    spinLoftDeg: null,
     ...overrides,
   };
 }

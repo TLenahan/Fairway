@@ -96,6 +96,17 @@ skips covered findings; evaluation only resolves closed windows) — the
 integration test asserts a second run prescribes nothing. Blocks appear
 in the UI's Training panel.
 
+**Club stickers → club delivery in the engine** (2026-12-17). Six metrics
+join `InsightMetricKey`: `clubPathDeg`, `faceAngleDeg`, `faceToPathDeg`,
+`attackAngleDeg`, `dynamicLoftDeg`, `spinLoftDeg`. All six are §6.6 DELIVERY
+metrics, so they can become variance drivers and earn drills. Path and attack
+angle come from the bare club. Face, loft and strike need Uneekor stickers.
+The derived channels are null unless both of their inputs were measured.
+Drill library v2 adds five sticker drills (`face-control-gate`, `path-rails`,
+`face-to-path-dial`, `low-point-line`, `shaft-lean-ladder`), and the hub's
+shot log shows Path / Face / F2P / AoA / Loft / Strike. The program to run
+with them, cold start included, is [TRAINING_PROGRAM.md](TRAINING_PROGRAM.md).
+
 **Coach recap in the UI**: `GET /api/recaps` + a Coach panel under the
 Session controls — headline, prose, issues/strengths/drills/caveats, with a
 live "writing today's recap…" state that polls until it lands (a coach run

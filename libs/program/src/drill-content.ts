@@ -36,6 +36,12 @@ export const DrillTargetMetricSchema = z.enum([
   'wristExtTop',
   'wristExtImpact',
   'wristExtPeakDown',
+  'clubPathDeg',
+  'faceAngleDeg',
+  'faceToPathDeg',
+  'attackAngleDeg',
+  'dynamicLoftDeg',
+  'spinLoftDeg',
 ]);
 
 export const DrillFailureModeSchema = z.enum([

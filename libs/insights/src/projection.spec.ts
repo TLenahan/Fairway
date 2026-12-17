@@ -159,4 +159,32 @@ describe('toInsightShot', () => {
     expect(out.wristExtPeakDown).toBeNull();
     expect(out.flipFlag).toBeNull();
   });
+
+  it('carries path and attack angle from a bare club, and leaves sticker channels null', () => {
+    const out = toInsightShot(shot(), 'iron');
+    expect(out.clubPathDeg).toBe(1);
+    expect(out.attackAngleDeg).toBe(-4);
+    // No stickers: face and loft were assurance-0, so neither derived channel
+    // may appear — a 0 here would read as "perfectly square".
+    expect(out.faceAngleDeg).toBeNull();
+    expect(out.faceToPathDeg).toBeNull();
+    expect(out.dynamicLoftDeg).toBeNull();
+    expect(out.spinLoftDeg).toBeNull();
+  });
+
+  it('derives face-to-path and spin loft once stickers light up face and loft', () => {
+    const base = shot();
+    const stickered: ShotRecord = {
+      ...base,
+      measured: {
+        ...base.measured,
+        club: { ...base.measured.club, faceAngleDeg: 3, loftDeg: 24 },
+      },
+    };
+    const out = toInsightShot(stickered, 'iron');
+    expect(out.faceAngleDeg).toBe(3);
+    expect(out.faceToPathDeg).toBe(2); // face 3 − path 1: open to path, fades
+    expect(out.dynamicLoftDeg).toBe(24);
+    expect(out.spinLoftDeg).toBe(28); // loft 24 − attack (−4)
+  });
 });

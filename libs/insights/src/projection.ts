@@ -23,6 +23,7 @@ export function toInsightShot(
   const keyframes = coach !== undefined && coach.status === 'ok' ? coach.keyframes : null;
   const extTop = keyframes?.top.extensionDeg ?? shot.wrist?.top.angles.extensionDeg ?? null;
   const extPeakDown = keyframes?.peakDownExtensionDeg ?? null;
+  const club = shot.measured.club;
 
   return {
     id: shot.id,
@@ -53,6 +54,12 @@ export function toInsightShot(
     wristExtImpact:
       keyframes?.impact.extensionDeg ?? shot.wrist?.impact.angles.extensionDeg ?? null,
     wristExtPeakDown: extPeakDown,
+    clubPathDeg: club.pathDeg,
+    faceAngleDeg: club.faceAngleDeg,
+    faceToPathDeg: diffOrNull(club.faceAngleDeg, club.pathDeg),
+    attackAngleDeg: club.attackAngleDeg,
+    dynamicLoftDeg: club.loftDeg,
+    spinLoftDeg: diffOrNull(club.loftDeg, club.attackAngleDeg),
   };
 }
 
@@ -69,4 +76,10 @@ function flipFlagOf(
 ): boolean | null {
   if (extTop === null || extPeakDown === null) return null;
   return extPeakDown - extTop >= config.wrist.flipExtensionMarginDeg;
+}
+
+/** a − b, or null when either side was not measured. A derived channel is
+    only as known as its least-known input — never 0 standing in for absent. */
+function diffOrNull(a: number | null, b: number | null): number | null {
+  return a === null || b === null ? null : a - b;
 }
