@@ -39,8 +39,10 @@ import { createNodeUdpFactory } from './transports/udp';
  */
 const UI_PORT = 4271;
 
+// Tim's garage, 6,500 ft (1,981 m). The hub runs its own flight model, so
+// at 0 m every carry and total came out as a sea-level number.
 const ENVIRONMENT: Environment = {
-  altitudeM: 0,
+  altitudeM: 1981,
   temperatureC: 20,
   presetName: null,
 };
