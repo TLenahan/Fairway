@@ -188,10 +188,14 @@ export interface PatternOverlay {
 
 /**
  * The flight from behind the ball, looking at the target: the tee at the
- * bottom, the target line up the middle. Side-to-side is drawn wider than
- * downrange so a 6-yard miss is visible on a 160-yard shot; the lateral grid
- * is labelled so it reads true.
+ * bottom, the target line up the middle. Side-to-side may be drawn wider than
+ * downrange so a 6-yard miss is visible on a 160-yard shot, but never more
+ * than MAX_LATERAL_STRETCH times: fitted to the widest landing alone, a
+ * 14-yard draw over 213 yards came out ~13× stretched and read as a hook.
+ * The lateral grid is labelled so it reads true.
  */
+const MAX_LATERAL_STRETCH = 3;
+
 export function FlightPlan({
   focus,
   ghosts,
@@ -217,14 +221,18 @@ export function FlightPlan({
       ? [Math.abs(pattern.ellipse.centerZ) + pattern.ellipse.lateralSpread]
       : []),
   );
-  const downStep = gridStep(maxDown, 5);
-  const sideStep = gridStep(maxSide, 2);
-  const downMax = roundUp(maxDown * 1.05, downStep);
-  const sideMax = roundUp(maxSide * 1.2, sideStep);
-
   const pad = { left: 12, right: 12, top: 14, bottom: 22 };
   const w = Math.max(1, width - pad.left - pad.right);
   const h = Math.max(1, height - pad.top - pad.bottom);
+
+  const downStep = gridStep(maxDown, 5);
+  const downMax = roundUp(maxDown * 1.05, downStep);
+  // half-width in yards at which a lateral yard is MAX_LATERAL_STRETCH times
+  // as many pixels as a downrange yard
+  const minSide = (w / 2) * (downMax / h) / MAX_LATERAL_STRETCH;
+  const sideSpan = Math.max(maxSide * 1.2, minSide);
+  const sideStep = gridStep(sideSpan, 2);
+  const sideMax = roundUp(sideSpan, sideStep);
   const sx = (z: number): number => pad.left + w / 2 + (z / sideMax) * (w / 2);
   const sy = (x: number): number => pad.top + h - (x / downMax) * h;
   const project = (p: {
