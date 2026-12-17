@@ -241,6 +241,7 @@ export function createDataStore(
         m.assurance.lieAngle,
         m.assurance.faceImpactLateral,
         m.assurance.faceImpactVertical,
+        m.assurance.clubCalcMethod,
         m.smashFactor,
         m.shotImgPath,
         flight?.carryM ?? null,
@@ -269,12 +270,12 @@ export function createDataStore(
              assurance_spin, assurance_clubspeed, assurance_clubpath,
              assurance_faceangle, assurance_attackangle, assurance_loftangle,
              assurance_lieangle, assurance_faceimpact_lateral,
-             assurance_faceimpact_vertical,
+             assurance_faceimpact_vertical, club_calc_method,
              smash_factor, shot_img_path,
              carry_m, total_m, apex_m, descent_deg, flight_time_s, offline_m,
              curve_m, rollout_m, landing_x_m, landing_z_m, flight_path_json,
              raw_json
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           params,
         );
       } catch (err) {

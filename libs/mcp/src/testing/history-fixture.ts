@@ -118,6 +118,7 @@ function toMeasured(
       lieAngle: 80,
       faceImpactLateral: 80,
       faceImpactVertical: 80,
+      clubCalcMethod: null,
     },
     smashFactor: shot.smash,
     shotImgPath: null,

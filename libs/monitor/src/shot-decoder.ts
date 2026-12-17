@@ -68,6 +68,7 @@ export function decodeShot(raw: unknown): MeasuredShot {
       lieAngle: shot.assurance_lieangle,
       faceImpactLateral: shot.assurance_faceimpactLateral,
       faceImpactVertical: shot.assurance_faceimpactVertical,
+      clubCalcMethod: shot.clubcalc_method,
     },
     smashFactor:
       shot.assurance_clubspeed !== 0 && shot.clubspeedX1000 !== 0

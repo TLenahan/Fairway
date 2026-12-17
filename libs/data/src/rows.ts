@@ -123,6 +123,7 @@ export interface ShotRow {
   assurance_lieangle: number;
   assurance_faceimpact_lateral: number;
   assurance_faceimpact_vertical: number;
+  club_calc_method: number | null;
   // DERIVED
   smash_factor: number | null;
   shot_img_path: string | null;
@@ -189,6 +190,7 @@ export function mapShotRow(row: ShotRow): ShotRecord {
         lieAngle: row.assurance_lieangle,
         faceImpactLateral: row.assurance_faceimpact_lateral,
         faceImpactVertical: row.assurance_faceimpact_vertical,
+        clubCalcMethod: row.club_calc_method,
       },
       smashFactor: row.smash_factor,
       shotImgPath: row.shot_img_path,

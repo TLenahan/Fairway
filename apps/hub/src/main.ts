@@ -139,9 +139,17 @@ async function main(): Promise<void> {
     const latest = state.sessionShots[0];
     if (latest && latest !== prev.sessionShots[0]) {
       const wristTag = latest.wrist ? ' +wrist' : '';
+      // The club assurances and calc method on every line: on the EYE MINI the
+      // club channels come and go with the stickers, and this is where the
+      // first check of each session gets read.
+      const a = latest.measured.assurance;
       console.log(
         `[shot] ${latest.measured.shotGuid} ` +
-          `carry ${latest.flight?.carryM.toFixed(1) ?? '—'} m${wristTag}`,
+          `carry ${latest.flight?.carryM.toFixed(1) ?? '—'} m${wristTag} ` +
+          `club calc=${a.clubCalcMethod ?? '—'} assurance ` +
+          `spd/path/aoa ${a.clubSpeed}/${a.clubPath}/${a.attackAngle} ` +
+          `face/loft ${a.faceAngle}/${a.loftAngle} ` +
+          `strike ${a.faceImpactLateral}/${a.faceImpactVertical}`,
       );
       for (const camera of cameras) {
         const request = captureRegistry.open({

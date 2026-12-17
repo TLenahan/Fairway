@@ -58,6 +58,7 @@ export function measuredShot(guid: string): MeasuredShot {
       lieAngle: 0,
       faceImpactLateral: 0,
       faceImpactVertical: 0,
+      clubCalcMethod: null,
     },
     smashFactor: 1.36,
     shotImgPath: null,

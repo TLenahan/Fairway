@@ -79,6 +79,7 @@ export const buildShot = (overrides: ShotOverrides = {}): ShotRecord => {
       lieAngle: club.lieDeg === null ? 0 : 95,
       faceImpactLateral: club.faceImpactHMm === null ? 0 : 95,
       faceImpactVertical: club.faceImpactVMm === null ? 0 : 95,
+      clubCalcMethod: null,
     },
     smashFactor:
       overrides.smashFactor !== undefined

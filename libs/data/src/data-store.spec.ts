@@ -49,6 +49,7 @@ const measured = (
     lieAngle: 0,
     faceImpactLateral: 0,
     faceImpactVertical: 0,
+    clubCalcMethod: 2,
   },
   smashFactor: 1.028986,
   shotImgPath: null,

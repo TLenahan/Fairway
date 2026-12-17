@@ -88,6 +88,13 @@ export const MeasuredShotSchema = z.object({
     lieAngle: z.number(),
     faceImpactLateral: z.number(),
     faceImpactVertical: z.number(),
+    /**
+     * The device's `clubcalc_method`: how it worked the club numbers out. Kept
+     * because on the EYE MINI the club channels depend on the stickers being
+     * read, and this is the device's own record of what it used. Null for
+     * shots stored before it was kept (schema v12), never 0-for-unknown.
+     */
+    clubCalcMethod: z.number().nullable(),
   }),
   smashFactor: z.number().nullable(), // ball/club speed, only when club speed measured
   shotImgPath: z.string().nullable(), // device-provided path to the impact image, if present

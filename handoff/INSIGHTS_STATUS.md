@@ -99,8 +99,12 @@ in the UI's Training panel.
 **Club stickers → club delivery in the engine** (2026-12-17). Six metrics
 join `InsightMetricKey`: `clubPathDeg`, `faceAngleDeg`, `faceToPathDeg`,
 `attackAngleDeg`, `dynamicLoftDeg`, `spinLoftDeg`. All six are §6.6 DELIVERY
-metrics, so they can become variance drivers and earn drills. Path and attack
-angle come from the bare club. Face, loft and strike need Uneekor stickers.
+metrics, so they can become variance drivers and earn drills. On Tim's EYE
+MINI every club channel needs the stickers: a bare club sends no club data,
+and stickered shots so far send speed, path and attack angle but still
+assurance 0 on face, loft, lie and strike (first live session, 2026-12-17).
+The device's `clubcalc_method` is kept per shot (schema v12) and printed on
+the hub's `[shot]` log line.
 The derived channels are null unless both of their inputs were measured.
 Drill library v2 adds five sticker drills (`face-control-gate`, `path-rails`,
 `face-to-path-dial`, `low-point-line`, `shaft-lean-ladder`), and the hub's
@@ -262,9 +266,11 @@ costs jest nothing and every derived timing is exactly reproducible.
 
 ## Waiting on Tim
 
-1. **Live hardware run** — EYE MINI + HackMotion powered, `FairwayHub.app`,
-   hit balls. First run shows one macOS Bluetooth prompt. The noble wrist
-   transport has never touched the real sensor.
+1. **Live hardware run** — the EYE MINI half passed on 2026-12-17 (hub
+   discovered, connected and stored shots). Still open: the HackMotion over
+   the noble transport, which needs `FairwayHub.app` itself running, which
+   needs a Full Disk Access grant while the repo is under `~/Documents`; and
+   the face channels, which the Mini has not yet read off the stickers.
 2. **API key** for the first real coach recap (path above).
 3. **HERO 12 bench** when it arrives: `brew install ffmpeg`, firmware update,
    then `node tools/gopro-bench.mjs setup|clip|cycle|soak --ip <cam>` per

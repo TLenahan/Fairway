@@ -70,6 +70,7 @@ const measuredFixture = (guid: string): MeasuredShot => ({
     lieAngle: 0,
     faceImpactLateral: 0,
     faceImpactVertical: 0,
+    clubCalcMethod: null,
   },
   smashFactor: 1.028986,
   shotImgPath: null,

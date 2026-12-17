@@ -54,6 +54,7 @@ const measured = (i: number): MeasuredShot => ({
     lieAngle: 80,
     faceImpactLateral: 80,
     faceImpactVertical: 80,
+    clubCalcMethod: null,
   },
   smashFactor: 1.38 + i * 0.002,
   shotImgPath: null,

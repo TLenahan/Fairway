@@ -7,10 +7,16 @@ Uneekor software.
 
 ## What the stickers add
 
-Without stickers the Mini measures the ball, plus club speed, **path** and
-**attack angle**. Its other club channels come back with assurance 0, which
-the decoder stores as null and never as 0. With Uneekor club stickers on the
-face, these become measurable:
+**What the first live session showed (2026-12-17, EYE MINI 501000330615,
+through the hub):** on the one **bare-club shot the Mini sent no club data at all**:
+club speed, path and attack angle all came back at assurance 0. With
+**stickers on, club speed, path and attack angle came through** (assurance
+95), but **face, loft, lie and strike still came back at assurance 0** on
+all three stickered shots. So on this Mini the stickers are what turn club
+data on, and the face channels below are not being read yet. Anything at
+assurance 0 is stored as null, never as 0.
+
+What the face channels add, once the Mini reads them:
 
 | Channel | Hub column | Engine metric | What it tells you |
 |---|---|---|---|
@@ -20,10 +26,13 @@ face, these become measurable:
 | Loft − attack | — | `spinLoftDeg` | Spin and compression |
 | Strike location | Strike | `strikeHMm` / `strikeVMm` | Heel/toe, low/high, in mm |
 
-Path (Path) and attack angle (AoA) are shown with or without stickers.
+Club speed, path (Path) and attack angle (AoA) need the stickers too (see above).
 
-**First check, every session:** hit one ball and look at the Face, Loft and
-Strike columns. A `—` there means the Mini did not read the stickers.
+**First check, every session:** hit one ball and look at the Path, Face, Loft
+and Strike columns, or at the `[shot]` line in `~/.fairway/hub.log`, which
+prints the club assurances and the Mini's `clubcalc_method` for every shot.
+A `—` in Path means the Mini did not read the stickers at all; a `—` in Face
+with Path present is what the first session showed, and is still open.
 Re-stick them, clean the face, or check the Mini's alignment before going
 on. A session full of `—` still teaches the engine about the ball, but
 nothing about the face.
@@ -169,14 +178,20 @@ isn't in use today, it's fine to dismiss it.
 
 ## Not verified yet, and what isn't built
 
-- **Nothing in Fairway has touched the real Mini through the hub yet.**
-  That is still item 1 under "Waiting on Tim" in INSIGHTS_STATUS.md. Today's
-  first session is also that test, so watch the log.
-- **Sticker channels decode on assurance > 0, and the decode is
-  fixture-tested, but no stickered shot has been captured.** The only real
-  capture is bare-club. If face comes through with the opposite sign to
-  what you see (an open face reading negative), say so and the projection
-  gets flipped. Left-handed signs are also unverified.
+- **The hub has talked to the real Mini** (2026-12-17): discovered over UDP
+  at 192.168.1.10, connected, shots decoded and stored. Ball data and the
+  sticker-gated club speed, path and attack angle all came through.
+- **Face, loft, lie and strike have not come through yet.** Three stickered
+  shots all reported assurance 0 on those channels, so the face sign is
+  still unchecked. Sticker placement on the face and Mini settings are the
+  open questions. Left-handed signs are also unverified.
+- **`FairwayHub.app` needs Full Disk Access while the repo is under
+  `~/Documents`.** macOS checks the app's own access, not the shell's. Without
+  it node dies at startup with `EPERM … uv_cwd`. The bundle is ad-hoc signed
+  and re-signed on every rebuild, so the grant may need redoing after
+  `make-hub-app.sh`. Until then the hub runs from a terminal with
+  `HUB_NO_BLE=1 node -r @swc-node/register -r ./apps/hub/scripts/register-paths.cjs apps/hub/src/main.ts`
+  (no HackMotion).
 - **The tolerance scoreboard is not live.** A prescribed block states its
   band in the Training panel, but the shot log doesn't yet mark each ball
   in or out of the band. That is "the live feedback loop", next build step 1

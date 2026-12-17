@@ -29,7 +29,7 @@ cat > "$APP/Contents/MacOS/hub" <<SH
 #!/bin/bash
 mkdir -p "\$HOME/.fairway"
 cd "$REPO"
-exec "$NODE_BIN" -r @swc-node/register apps/hub/src/main.ts >> "\$HOME/.fairway/hub.log" 2>&1
+exec "$NODE_BIN" -r @swc-node/register -r ./apps/hub/scripts/register-paths.cjs apps/hub/src/main.ts >> "\$HOME/.fairway/hub.log" 2>&1
 SH
 chmod +x "$APP/Contents/MacOS/hub"
 codesign --force -s - "$APP"

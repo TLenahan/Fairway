@@ -77,6 +77,7 @@ const buildShot = (overrides: ShotOverrides = {}): ShotRecord => {
         lieAngle: 0,
         faceImpactLateral: 0,
         faceImpactVertical: 0,
+        clubCalcMethod: null,
       },
       smashFactor: overrides.smashFactor === undefined ? 1.38 : overrides.smashFactor,
       shotImgPath: null,

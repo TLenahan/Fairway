@@ -43,6 +43,7 @@ describe('decodeShot — canonical capture fixture', () => {
       lieAngle: 0,
       faceImpactLateral: 0,
       faceImpactVertical: 0,
+      clubCalcMethod: 2,
     });
     expect(decoded.impactTimestamp).toBe(
       fixture.raw_shotdataEX1.impactTimestamp,

@@ -81,6 +81,7 @@ const shot = (wrist?: WristShot): ShotRecord => ({
       lieAngle: 0,
       faceImpactLateral: 0,
       faceImpactVertical: 0,
+      clubCalcMethod: null,
     },
     smashFactor: 1.375,
     shotImgPath: null,

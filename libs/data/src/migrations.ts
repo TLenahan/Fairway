@@ -322,6 +322,20 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 12,
+    async up(db) {
+      // The device's clubcalc_method, kept per shot. On the EYE MINI the club
+      // channels come and go with the stickers (bare club: no club data at
+      // all; stickered: speed, path, attack angle), so how the device worked
+      // them out belongs with the shot. Nullable: shots stored before v12
+      // never recorded it, and 0 is a value the device can send. Plain ALTER —
+      // same crash-window trade-off as v2–v4/v6/v8/v10.
+      await db.execAsync(
+        'ALTER TABLE shots ADD COLUMN club_calc_method INTEGER;',
+      );
+    },
+  },
 ];
 
 export async function runMigrations(db: SqlDatabase): Promise<number> {
