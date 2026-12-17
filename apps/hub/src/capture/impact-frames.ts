@@ -6,6 +6,7 @@ import { ImpactFrameNameSchema, ImpactFrames } from '@golf/types';
 import { z } from 'zod';
 
 import { CaptureEndpointDeps } from './endpoint';
+import { readStrike } from './eye-mini/strike';
 
 /**
  * The impact-frame endpoints: the EYE MINI's stills for one shot go in, the
@@ -107,6 +108,8 @@ async function handleUpload(
     .map((f) => ({ name: f.name, bytes: Buffer.from(f.data, 'base64') }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const path = await deps.clips.writeFrames(request, frames);
+  // Read on ingest, once: a set never changes after it is filed.
+  const strike = readStrike(frames);
   const set = await deps.data.insertImpactFrames({
     shotId: request.shotId,
     sessionId: request.sessionId,
@@ -114,6 +117,7 @@ async function handleUpload(
     frames: frames.map((f) => f.name),
     bytes: frames.reduce((sum, f) => sum + f.bytes.length, 0),
     imagesAt: upload.imagesAt,
+    strikeToeMm: strike?.toeMm ?? null,
     capturedAt: request.requestedAt,
   });
   json(res, 201, set);

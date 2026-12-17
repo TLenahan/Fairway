@@ -276,10 +276,38 @@ request without spending it.
 The same rule as clips, that a set filed against the wrong swing is worse
 than none, comes down to three checks on `ballimpact.jpg`. Its write time,
 from Apache's ETag in µs and moved onto the host clock using the Date
-header's skew, must be within 6 s of the shot. Its ETag must differ from
+header's skew, must be from 6 s before the shot to 2 s after. Its ETag must differ from
 the last set filed. And it must be unchanged after the pull. Only the
 newest `eye_mini` request is answered; an older one is a shot whose frames
 are already gone.
+
+**Strike read off the frames** (`eye-mini/strike.ts`, schema v14
+`impact_frames.strike_toe_mm`), computed once when a set is filed. Per
+camera it measures, in the first frame where the ball moves (ball and face
+still in contact; the cameras run at ~1,800 fps), the ball centre's
+perpendicular distance from the fitted shaft line in mm, scaled by the
+ball's own 42.67 mm, + toward the toe. The two cameras' readings are
+averaged. Two things about the frames shape it: they are saved turned 180°,
+and the 240×180 window is a crop that follows the ball, so positions only
+compare within a frame. A camera whose contact frame doesn't read cleanly
+(a corrupt, striped frame happens) is dropped.
+
+**It is uncalibrated.** The cameras see the face at an angle, so 0 is not
+face centre. Calibration point 1 (2026-12-17, 7 iron, foot powder): a
+mark ~11 mm heel of the scoring-line centre, about mid-height, read
+−16.9 mm (cameras −19.3 / −14.6). So face centre sits near −6 on this scale,
+and more negative is more heel. One point fixes the zero but not the slope
+or the sign. Next: a powdered toe strike, then a few more spread across the
+face, then a per-club linear map from reading to mm from centre. Until then
+the UI shows the raw reading in the Impact viewer only, marked
+uncalibrated, and nothing reaches the engine. Real frames for the regression
+test are in `eye-mini/fixtures/spray-heel-11mm`.
+
+The driver waits for `image.txt`, which the Mini writes 1–2.3 s after the
+JPEGs, before pulling, and starts the pull over (up to 3 times) if
+`ballimpact.jpg` moves mid-pull. The window is −6 s / +2 s around the shot.
+A live false "next shot landed" alarm with the next shot 61 s away is what
+showed this was needed.
 
 Frames are kept as the device's JPEGs, not re-encoded: every shot where the
 stickers read pairs them with a measured face and strike, which is the

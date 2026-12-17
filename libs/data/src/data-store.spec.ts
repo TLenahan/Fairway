@@ -849,6 +849,7 @@ describe('createDataStore', () => {
       frames: ['ballimpact.jpg', 'image0_0000.jpg', 'image1_0000.jpg'],
       bytes: 45_000,
       imagesAt: 4_900,
+      strikeToeMm: -16.9,
       capturedAt: 5_000,
     });
     const b = await store.insertImpactFrames({
@@ -858,6 +859,7 @@ describe('createDataStore', () => {
       frames: ['ballimpact.jpg'],
       bytes: 30_000,
       imagesAt: 8_900,
+      strikeToeMm: null,
       capturedAt: 9_000,
     });
 

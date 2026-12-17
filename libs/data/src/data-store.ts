@@ -598,8 +598,8 @@ export function createDataStore(
       const set: ImpactFrames = { ...input, id: newId(), createdAt: now() };
       await db.runAsync(
         `INSERT INTO impact_frames (id, shot_id, session_id, path, frames_json,
-           bytes, images_at, captured_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           bytes, images_at, strike_toe_mm, captured_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           set.id,
           set.shotId,
@@ -608,6 +608,7 @@ export function createDataStore(
           JSON.stringify(set.frames),
           set.bytes,
           set.imagesAt,
+          set.strikeToeMm,
           set.capturedAt,
           set.createdAt,
         ],

@@ -368,6 +368,17 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 14,
+    async up(db) {
+      // The heel/toe read off a set's frames at ingest. Nullable: a set can
+      // fail to read (no clean contact frame), and sets filed before v14 were
+      // never read. Plain ALTER — same crash-window trade-off as v12.
+      await db.execAsync(
+        'ALTER TABLE impact_frames ADD COLUMN strike_toe_mm REAL;',
+      );
+    },
+  },
 ];
 
 export async function runMigrations(db: SqlDatabase): Promise<number> {

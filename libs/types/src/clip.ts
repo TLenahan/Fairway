@@ -125,6 +125,13 @@ export const ImpactFramesSchema = z.object({
    * audited against its shot later.
    */
   imagesAt: z.number(),
+  /**
+   * Heel/toe read off the frames (hub capture/eye-mini/strike.ts): ball centre
+   * from the shaft line in the contact frame, mm, + toward the toe. AN
+   * UNCALIBRATED ESTIMATE — 0 is not face centre. Null when no camera's
+   * contact frame read cleanly, or for sets filed before schema v14.
+   */
+  strikeToeMm: z.number().nullable(),
   /** host clock at the trigger, carried over from the request */
   capturedAt: z.number(),
   createdAt: z.number(),

@@ -2,7 +2,12 @@ import { CaptureRequest } from '@golf/types';
 
 import { createHttpClipSeam } from '../client';
 import { CaptureHarness, buildCaptureHarness } from '../testing';
-import { ANCHOR_FRAME, createEyeMiniImages, EyeMiniImages } from './driver';
+import {
+  ANCHOR_FRAME,
+  createEyeMiniImages,
+  DONE_MARKER,
+  EyeMiniImages,
+} from './driver';
 import { MiniFileStamp, MiniImageServer } from './image-server';
 
 /**
@@ -16,6 +21,8 @@ class FakeMini implements MiniImageServer {
   etag = '';
   clockSkewMs = 0;
   onGet: (() => void) | null = null;
+  /** when image.txt was last written (Mini clock); null = no marker file */
+  markerAt: number | null = null;
   private shots = 0;
 
   /** The Mini saves a shot's frames at `at` (Mini clock). */
@@ -31,6 +38,11 @@ class FakeMini implements MiniImageServer {
   }
 
   async stamp(name: string): Promise<MiniFileStamp | null> {
+    if (name === DONE_MARKER) {
+      return this.markerAt === null
+        ? null
+        : { modifiedAt: this.markerAt, etag: `"m-${this.markerAt}"`, clockSkewMs: this.clockSkewMs };
+    }
     if (!this.files.has(name)) return null;
     return {
       modifiedAt: this.writtenAt,
@@ -163,16 +175,52 @@ describe('EYE MINI impact-frame driver', () => {
     expect(logs.at(-1)).toMatch(/still holds the last set filed/);
   });
 
-  it('discards a pull the next shot landed in the middle of', async () => {
+  it('gives up when a later shot lands in the middle of the pull', async () => {
     mini.shoot(clock - 1_000, 'first');
     ask();
     mini.onGet = () => {
       mini.onGet = null;
-      mini.shoot(clock, 'next');
+      mini.shoot(clock + 5_000, 'next');
     };
     await driver.poll();
     expect(await filed()).toEqual([]);
-    expect(logs.at(-1)).toMatch(/changed during the pull/);
+    expect(logs).toContainEqual(expect.stringMatching(/changed during pull 1/));
+    expect(logs.at(-1)).toMatch(/later shot has overwritten them/);
+  });
+
+  it('pulls again when the Mini rewrites this shot’s set mid-pull', async () => {
+    // The false alarm seen live: the folder moved during the pull, but no
+    // other shot had been hit — the next was a minute later.
+    mini.shoot(clock - 1_000, 'draft');
+    ask();
+    mini.onGet = () => {
+      mini.onGet = null;
+      mini.shoot(clock - 900, 'final');
+    };
+    await driver.poll();
+    expect(await filed()).toEqual(['final:composite']);
+  });
+
+  it('waits for image.txt, which the Mini writes once the set is complete', async () => {
+    mini.shoot(clock - 1_000, 'shot');
+    mini.markerAt = clock - 60_000; // still the previous shot's marker
+    ask();
+    const finishAt = clock + 1_500;
+    const waiting = createEyeMiniImages({
+      server: () => mini,
+      seam: createHttpClipSeam(h.base),
+      now: () => clock,
+      sleep: async (ms) => {
+        clock += ms;
+        if (clock >= finishAt && mini.markerAt !== null && mini.markerAt < mini.writtenAt) {
+          mini.markerAt = clock;
+        }
+      },
+      log: (m) => logs.push(m),
+    });
+    await waiting.poll();
+    expect(await filed()).toEqual(['shot:composite']);
+    expect(clock).toBeGreaterThanOrEqual(finishAt);
   });
 
   it('answers only the newest request; an older shot’s frames are already gone', async () => {
