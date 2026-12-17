@@ -324,7 +324,18 @@ may be why it vanished on the powdered toe shot. That argues for the hosel
 path, which doesn't involve the sticker, and for marking strikes without
 powder over the sticker: mask it before spraying, or use impact tape or
 dry-erase marker kept clear of it. Calibration stays per club either way,
-since every head's geometry differs. Real frames for the regression
+since every head's geometry differs.
+
+**Two-sticker test (2026-12-17, 7 iron).** A bar on the toe and a dot on the
+heel cost the Mini **all** club data (assurance 0 on speed, path and attack).
+Swapped, **bar on the heel and dot on the toe**, club speed, path and attack
+came back at 95. Face, loft and strike were still 0. Both marks show bright
+and separate in both cameras in every pre-impact frame, each on a straight
+track, so they work as landmarks. But a first ratio (the resting ball's
+distance to the bar's track over its distance to both tracks) read 0.46 on
+camera 0 and 0.19 on camera 1 for the same shot: the ball centre sits
+~21 mm in front of the face, so the ratio is not view-independent. It needs
+fitting per camera against marked shots, not only a ruler measurement. Real frames for the regression
 test are in `eye-mini/fixtures/spray-heel-11mm`.
 
 The driver waits for `image.txt`, which the Mini writes 1–2.3 s after the
