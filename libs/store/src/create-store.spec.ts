@@ -501,6 +501,39 @@ describe('createFairwayStore', () => {
     expect(state.lastShot?.shotGuid).toBe('g-1');
   });
 
+  it('after a restart, files a shot under the last session’s club, not the first in the bag', async () => {
+    const { monitor, data, store } = build();
+    const club = (name: string, category: 'driver' | 'iron') =>
+      data.createClub({
+        name,
+        category,
+        swingTag: 'full',
+        loftDeg: category === 'driver' ? 10.5 : 34,
+        notes: null,
+        tracerColor: null,
+        focusNote: null,
+        archived: false,
+      });
+    await club('Driver', 'driver');
+    const sevenIron = await club('7 Iron', 'iron');
+    const env = { altitudeM: 1849, temperatureC: null, presetName: null };
+    await data.createSession({ name: null, notes: null, startedAt: 1, environment: env });
+    await data.createSession({
+      name: null,
+      notes: null,
+      startedAt: 2,
+      environment: env,
+      focusClubId: sevenIron.id,
+    });
+
+    // a fresh store is a restarted hub: nothing picked yet
+    monitor.emit('shot', measuredFixture('g-restart'));
+    await flush();
+
+    expect(store.getState().session?.focusClubId).toBe(sevenIron.id);
+    expect(store.getState().sessionShots[0].clubId).toBe(sevenIron.id);
+  });
+
   it('ignores a replayed shotGuid within the session', async () => {
     const { monitor, data, store } = build();
     await data.createClub({

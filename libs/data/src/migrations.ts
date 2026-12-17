@@ -379,6 +379,16 @@ export const MIGRATIONS: Migration[] = [
       );
     },
   },
+  {
+    version: 15,
+    async up(db) {
+      // v14's strike reading did not follow heel/toe (a ~21 mm toe strike
+      // read like a ~11 mm heel one), so the reader was removed and its
+      // column goes with it rather than sit there holding numbers that look
+      // like data and aren't. INSIGHTS_STATUS.md keeps what was learned.
+      await db.execAsync('ALTER TABLE impact_frames DROP COLUMN strike_toe_mm;');
+    },
+  },
 ];
 
 export async function runMigrations(db: SqlDatabase): Promise<number> {

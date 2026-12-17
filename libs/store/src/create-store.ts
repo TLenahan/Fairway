@@ -262,7 +262,15 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     const active = get().activeClub;
     if (active) return active;
     const clubs = await data.listClubs();
-    const fallback = clubs[0];
+    // Nothing picked since the hub started: carry on with the club of the
+    // most recent session, not the first in the bag. A restart mid-practice
+    // otherwise files the next shots under the Driver without a word, which
+    // corrupts two buckets' statistics at once (seen live, 2026-12-17).
+    const latest = (await data.listSessions())
+      .filter((session) => session.focusClubId !== null)
+      .sort((a, b) => b.startedAt - a.startedAt)[0];
+    const fallback =
+      clubs.find((club) => club.id === latest?.focusClubId) ?? clubs[0];
     if (!fallback) throw new Error('No clubs exist — seed defaults first');
     set({ activeClub: fallback });
     return fallback;

@@ -389,7 +389,6 @@ export interface ImpactFramesRow {
   frames_json: string;
   bytes: number;
   images_at: number;
-  strike_toe_mm: number | null;
   captured_at: number;
   created_at: number;
 }
@@ -404,7 +403,6 @@ export function mapImpactFramesRow(row: ImpactFramesRow): ImpactFrames {
     frames: JSON.parse(row.frames_json) as unknown,
     bytes: row.bytes,
     imagesAt: row.images_at,
-    strikeToeMm: row.strike_toe_mm,
     capturedAt: row.captured_at,
     createdAt: row.created_at,
   });

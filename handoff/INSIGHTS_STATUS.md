@@ -281,8 +281,8 @@ the last set filed. And it must be unchanged after the pull. Only the
 newest `eye_mini` request is answered; an older one is a shot whose frames
 are already gone.
 
-**Strike read off the frames** (`eye-mini/strike.ts`, schema v14
-`impact_frames.strike_toe_mm`), computed once when a set is filed. Per
+**Strike read off the frames — tried and removed** (was `eye-mini/strike.ts`,
+schema v14 `impact_frames.strike_toe_mm`). Per
 camera it measures, in the first frame where the ball moves (ball and face
 still in contact; the cameras run at ~1,800 fps), the ball centre's
 perpendicular distance from the fitted shaft line in mm, scaled by the
@@ -299,8 +299,9 @@ mark ~11 mm heel of the scoring-line centre, about mid-height, read
 and more negative is more heel. **Calibration point 2 failed it.** A powdered toe strike (~21 mm toe,
 ~6 mm low) read −15.9, 1 mm from the heel shot's −16.9 although the marks
 are ~32 mm apart. The shaft-line distance does not follow heel/toe from
-these camera angles, so it is no longer shown anywhere. It is still
-computed and stored, pending a replacement.
+these camera angles. The reader, its column and its fixtures were removed
+(schema v15 drops the column); the frames of both marked shots are still
+under `~/.fairway/clips` (sets `b46d7f21…` heel, `b0abd82a…` toe).
 
 The candidate replacement, from the same two shots: while the ball is at
 rest the Mini's crop holds still, so landmarks on the club can be tracked
@@ -335,8 +336,7 @@ track, so they work as landmarks. But a first ratio (the resting ball's
 distance to the bar's track over its distance to both tracks) read 0.46 on
 camera 0 and 0.19 on camera 1 for the same shot: the ball centre sits
 ~21 mm in front of the face, so the ratio is not view-independent. It needs
-fitting per camera against marked shots, not only a ruler measurement. Real frames for the regression
-test are in `eye-mini/fixtures/spray-heel-11mm`.
+fitting per camera against marked shots, not only a ruler measurement. 
 
 The driver waits for `image.txt`, which the Mini writes 1–2.3 s after the
 JPEGs, before pulling, and starts the pull over (up to 3 times) if

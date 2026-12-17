@@ -2667,7 +2667,6 @@ __metadata:
     "@types/ws": "npm:^8.5.13"
     better-sqlite3: "npm:^12.2.0"
     esbuild: "npm:^0.28.1"
-    jpeg-js: "npm:^0.4.4"
     react: "npm:19.2.3"
     react-dom: "npm:19.2.3"
     ws: "npm:^8.18.0"
@@ -10591,13 +10590,6 @@ __metadata:
   bin:
     jiti: bin/jiti.js
   checksum: 10c0/77b61989c758ff32407cdae8ddc77f85e18e1a13fc4977110dbd2e05fc761842f5f71bce684d9a01316e1c4263971315a111385759951080bbfe17cbb5de8f7a
-  languageName: node
-  linkType: hard
-
-"jpeg-js@npm:^0.4.4":
-  version: 0.4.4
-  resolution: "jpeg-js@npm:0.4.4"
-  checksum: 10c0/4d0d5097f8e55d8bbce6f1dc32ffaf3f43f321f6222e4e6490734fdc6d005322e3bd6fb992c2df7f5b587343b1441a1c333281dc3285bc9116e369fd2a2b43a7
   languageName: node
   linkType: hard
 
