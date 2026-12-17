@@ -1,6 +1,12 @@
 import { ShotRowDto } from '../shared/protocol';
 import { TourBar } from './TourBar';
-import { TourMetric, TourRow } from './tour';
+import {
+  PathRange,
+  readPathRange,
+  readTour,
+  TourReading,
+  TourRow,
+} from './tour';
 import { useCountUp } from './use-motion';
 import {
   deg,
@@ -27,8 +33,12 @@ interface Tile {
   unit: string;
   sub: string;
   estimate: boolean;
-  /** the number to read against the tour average, in display units */
-  tour?: { metric: TourMetric; value: number | null };
+  /**
+   * Where the number sits against tour for the club in hand; null when the
+   * shot has no such number or tour has no reference for the club, and
+   * absent for tiles that have no tour reference at all.
+   */
+  reading?: TourReading | null;
 }
 
 const scaled = (value: number | null, scale: number): number | null =>
@@ -79,7 +89,11 @@ function contactSub(shot: ShotRowDto): string {
   return guess === '' ? '' : `~strike ${guess}`;
 }
 
-export function tilesFor(shot: ShotRowDto): Tile[] {
+export function tilesFor(
+  shot: ShotRowDto,
+  tour: TourRow | null,
+  pathRange: PathRange | null,
+): Tile[] {
   return [
     {
       metrics: ['ballSpeedMs'],
@@ -88,10 +102,11 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: 'mph',
       sub: '',
       estimate: false,
-      tour: {
-        metric: 'ballSpeedMph',
-        value: scaled(shot.ballSpeedMs, MS_TO_MPH),
-      },
+      reading: readTour(
+        'ballSpeedMph',
+        scaled(shot.ballSpeedMs, MS_TO_MPH),
+        tour,
+      ),
     },
     {
       metrics: ['clubSpeedMs'],
@@ -100,10 +115,11 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: 'mph',
       sub: '',
       estimate: false,
-      tour: {
-        metric: 'clubSpeedMph',
-        value: scaled(shot.clubSpeedMs, MS_TO_MPH),
-      },
+      reading: readTour(
+        'clubSpeedMph',
+        scaled(shot.clubSpeedMs, MS_TO_MPH),
+        tour,
+      ),
     },
     {
       metrics: ['smash', 'strikeHMm', 'strikeVMm'],
@@ -112,7 +128,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: '',
       sub: contactSub(shot),
       estimate: false,
-      tour: { metric: 'smash', value: shot.smashFactor },
+      reading: readTour('smash', shot.smashFactor, tour),
     },
     {
       metrics: ['launchDeg', 'launchDirDeg'],
@@ -121,7 +137,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: '°',
       sub: `start ${deg(shot.launchDirectionDeg)}° ${direction(shot.launchDirectionDeg, 'L', 'R')}`,
       estimate: false,
-      tour: { metric: 'launchDeg', value: shot.launchAngleDeg },
+      reading: readTour('launchDeg', shot.launchAngleDeg, tour),
     },
     {
       metrics: ['backspinRpm', 'sidespinRpm', 'spinLoftDeg'],
@@ -130,7 +146,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: 'rpm',
       sub: `side ${signedRpm(shot.sidespinRpm)}`,
       estimate: false,
-      tour: { metric: 'spinRpm', value: shot.backspinRpm },
+      reading: readTour('spinRpm', shot.backspinRpm, tour),
     },
     {
       metrics: ['clubPathDeg'],
@@ -139,6 +155,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: '°',
       sub: direction(shot.clubPathDeg, 'out-to-in', 'in-to-out'),
       estimate: false,
+      reading: readPathRange(shot.clubPathDeg, pathRange),
     },
     {
       metrics: ['attackAngleDeg'],
@@ -147,7 +164,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: '°',
       sub: direction(shot.attackAngleDeg, 'descending', 'ascending'),
       estimate: false,
-      tour: { metric: 'attackDeg', value: shot.attackAngleDeg },
+      reading: readTour('attackDeg', shot.attackAngleDeg, tour),
     },
     faceTile(shot),
     {
@@ -173,7 +190,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: 'yd',
       sub: 'apex',
       estimate: true,
-      tour: { metric: 'heightYd', value: scaled(shot.apexM, M_TO_YD) },
+      reading: readTour('heightYd', scaled(shot.apexM, M_TO_YD), tour),
     },
     {
       metrics: [],
@@ -182,19 +199,17 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: '°',
       sub: 'landing angle',
       estimate: true,
-      tour: { metric: 'descentDeg', value: shot.descentDeg },
+      reading: readTour('descentDeg', shot.descentDeg, tour),
     },
   ];
 }
 
 function TileView({
   tile,
-  tour,
   trained,
   index,
 }: {
   tile: Tile;
-  tour: TourRow | null;
   trained: boolean;
   /** position in the grid: tiles arrive one after another */
   index: number;
@@ -214,13 +229,7 @@ function TileView({
           <span className="tile-unit">{tile.unit}</span>
         )}
       </div>
-      {tile.tour && (
-        <TourBar
-          metric={tile.tour.metric}
-          value={tile.tour.value}
-          tour={tour}
-        />
-      )}
+      {tile.reading !== undefined && <TourBar reading={tile.reading} />}
       <div className="tile-sub">{tile.sub || '\u00a0'}</div>
     </div>
   );
@@ -237,6 +246,7 @@ export function Readout({
   live,
   color,
   tour,
+  pathRange,
   trainedMetric,
 }: {
   shot: ShotRowDto;
@@ -245,6 +255,8 @@ export function Readout({
   color: string;
   /** tour averages for the club, when tour publishes them */
   tour: TourRow | null;
+  /** the typical tour club path for the club's category, where one is known */
+  pathRange: PathRange | null;
   /** the metric the active drill trains: its tile is the one to read */
   trainedMetric: string | null;
 }): React.JSX.Element {
@@ -263,9 +275,7 @@ export function Readout({
             <span className="hero-unit">yd</span>
           </div>
           <TourBar
-            metric="carryYd"
-            value={scaled(shot.carryM, M_TO_YD)}
-            tour={tour}
+            reading={readTour('carryYd', scaled(shot.carryM, M_TO_YD), tour)}
           />
         </div>
         <div className="hero-side">
@@ -286,12 +296,11 @@ export function Readout({
         </div>
       </div>
       <div className="tiles">
-        {tilesFor(shot).map((tile, index) => (
+        {tilesFor(shot, tour, pathRange).map((tile, index) => (
           <TileView
             key={tile.label}
             index={index}
             tile={tile}
-            tour={tour}
             trained={
               trainedMetric !== null && tile.metrics.includes(trainedMetric)
             }

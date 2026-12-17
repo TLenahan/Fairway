@@ -153,9 +153,8 @@ const TOLERANCE: Record<TourMetric, Tolerance> = {
 };
 
 export interface TourReading {
-  tour: number;
   grade: TourGrade;
-  /** which side of the tour number */
+  /** which side of the tour window */
   direction: 'low' | 'high' | 'on';
   /**
    * Where the marker sits on a bar centred on tour, 0–1. The match window
@@ -163,6 +162,10 @@ export interface TourReading {
    * against the ends, so the bands keep one shape for every metric.
    */
   position: number;
+  /** the reference as printed under the bar */
+  caption: string;
+  /** the longer explanation on hover */
+  title: string;
 }
 
 /** Edges of the match and near bands on the bar, as offsets from centre. */
@@ -170,18 +173,12 @@ export const BAR_MATCH = 0.15;
 export const BAR_NEAR = 0.35;
 const BAR_END = 0.48;
 
-export function readTour(
-  metric: TourMetric,
-  value: number | null,
-  tour: TourRow | null,
-): TourReading | null {
-  if (value === null || tour === null || !Number.isFinite(value)) return null;
-  const reference = tour[metric];
-  const tolerance = TOLERANCE[metric];
-  const scale = tolerance.relative ? Math.abs(reference) : 1;
-  const match = tolerance.match * scale;
-  const near = tolerance.near * scale;
-  const delta = value - reference;
+/** Grade a distance from the centre of a window and place it on the bar. */
+function place(
+  delta: number,
+  match: number,
+  near: number,
+): Pick<TourReading, 'grade' | 'direction' | 'position'> {
   const size = Math.abs(delta);
   const grade: TourGrade =
     size <= match ? 'match' : size <= near ? 'near' : 'far';
@@ -195,10 +192,97 @@ export function readTour(
             BAR_NEAR + ((size - near) / near) * (BAR_END - BAR_NEAR),
           );
   return {
-    tour: reference,
     grade,
     direction: grade === 'match' ? 'on' : delta < 0 ? 'low' : 'high',
     position: 0.5 + Math.sign(delta) * offset,
+  };
+}
+
+/** How each tour reference is written: the same precision as its tile. */
+const TOUR_DIGITS: Record<TourMetric, number> = {
+  ballSpeedMph: 0,
+  clubSpeedMph: 0,
+  smash: 2,
+  launchDeg: 1,
+  spinRpm: 0,
+  attackDeg: 1,
+  heightYd: 0,
+  descentDeg: 0,
+  carryYd: 0,
+};
+
+export function readTour(
+  metric: TourMetric,
+  value: number | null,
+  tour: TourRow | null,
+): TourReading | null {
+  if (value === null || tour === null || !Number.isFinite(value)) return null;
+  const reference = tour[metric];
+  const tolerance = TOLERANCE[metric];
+  const scale = tolerance.relative ? Math.abs(reference) : 1;
+  const placed = place(
+    value - reference,
+    tolerance.match * scale,
+    tolerance.near * scale,
+  );
+  const printed = reference.toFixed(TOUR_DIGITS[metric]);
+  return {
+    ...placed,
+    caption: `tour ${printed}`,
+    title: `Tour ${tour.label} average ${printed}, carry and height adjusted for altitude. This shot: ${GRADE_WORDS[placed.grade][placed.direction]}.`,
+  };
+}
+
+/**
+ * Club path on tour, as a typical range rather than an average: no published
+ * tour average for club path was found, unlike speed, launch and spin.
+ *
+ * Source: a web search (December 2026) for tour club path figures. The
+ * figures came from instructor and club-fitting sites, among them
+ * gripgolf.co.uk/what-is-club-path and golfguidebook.com/club-path-in-golf.
+ * Those pages could not be opened from this environment, so which page gave
+ * which figure is unconfirmed. Treat both ranges as a rough guide to tune:
+ * - irons: "most elite players" between -2° and +2°;
+ * - driver: a player neutral with irons typically +1° to +2° (in-to-out),
+ *   because hitting up on the ball moves the path right.
+ * Nothing comparable was found for woods, hybrids or wedges, so they show no
+ * path bar rather than a borrowed range.
+ */
+export interface PathRange {
+  lowDeg: number;
+  highDeg: number;
+}
+
+export const TOUR_PATH_RANGE: Record<Club['category'], PathRange | null> = {
+  driver: { lowDeg: 1, highDeg: 2 },
+  wood: null,
+  hybrid: null,
+  iron: { lowDeg: -2, highDeg: 2 },
+  wedge: null,
+  putter: null,
+};
+
+/** How far outside the range still counts as only a bit off. */
+const PATH_NEAR_DEG = 2;
+
+const signed = (value: number): string => `${value > 0 ? '+' : ''}${value}°`;
+
+export function readPathRange(
+  value: number | null,
+  range: PathRange | null,
+): TourReading | null {
+  if (value === null || range === null || !Number.isFinite(value)) return null;
+  const half = (range.highDeg - range.lowDeg) / 2;
+  const placed = place(
+    value - (range.lowDeg + range.highDeg) / 2,
+    half,
+    half + PATH_NEAR_DEG,
+  );
+  const span = `${signed(range.lowDeg)} to ${signed(range.highDeg)}`;
+  return {
+    ...placed,
+    caption: `tour range ${span}`,
+    title: `Typical tour club path range ${span}, not an average. This shot: ${GRADE_WORDS[placed.grade][placed.direction]}.`,
   };
 }
 

@@ -3,7 +3,7 @@ import type { TrainingBlockWire } from '@golf/program';
 
 import { ShotRowDto } from '../shared/protocol';
 import { clubColor, counts } from './clubs';
-import { atAltitude, tourRowFor } from './tour';
+import { atAltitude, TOUR_PATH_RANGE, tourRowFor } from './tour';
 import { fmt, M_TO_YD } from './format';
 import { blockTargets, toleranceWords } from './insight-words';
 import { meanSd } from './geometry';
@@ -137,6 +137,7 @@ export function LiveView({
           live={following}
           color={color}
           tour={tour}
+          pathRange={club ? TOUR_PATH_RANGE[club.category] : null}
           trainedMetric={block?.target_metric ?? null}
         />
         {block && <DrillStrip block={block} />}

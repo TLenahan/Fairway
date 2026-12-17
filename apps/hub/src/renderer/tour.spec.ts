@@ -1,4 +1,11 @@
-import { atAltitude, readTour, TOUR, tourRowFor } from './tour';
+import {
+  atAltitude,
+  readPathRange,
+  readTour,
+  TOUR,
+  TOUR_PATH_RANGE,
+  tourRowFor,
+} from './tour';
 
 describe('tourRowFor', () => {
   it('reads the iron number from the name', () => {
@@ -86,5 +93,40 @@ describe('atAltitude', () => {
     expect(high.heightYd).toBeGreaterThan(TOUR.iron7.heightYd);
     expect(high.spinRpm).toBe(TOUR.iron7.spinRpm);
     expect(high.launchDeg).toBe(TOUR.iron7.launchDeg);
+  });
+});
+
+describe('readPathRange', () => {
+  const irons = TOUR_PATH_RANGE.iron;
+
+  it('calls a path inside the iron range on tour, labelled as a range', () => {
+    const reading = readPathRange(1.5, irons);
+    expect(reading).toMatchObject({ grade: 'match', direction: 'on' });
+    expect(reading?.caption).toBe('tour range -2° to +2°');
+    expect(reading?.title).toContain('not an average');
+  });
+
+  it('grades a path just outside the range a bit off, far outside way off', () => {
+    expect(readPathRange(3.4, irons)).toMatchObject({
+      grade: 'near',
+      direction: 'high',
+    });
+    expect(readPathRange(-6, irons)).toMatchObject({
+      grade: 'far',
+      direction: 'low',
+    });
+  });
+
+  it('centres the driver window on its in-to-out range', () => {
+    expect(readPathRange(1.5, TOUR_PATH_RANGE.driver)?.position).toBeCloseTo(
+      0.5,
+      5,
+    );
+    expect(readPathRange(-0.5, TOUR_PATH_RANGE.driver)?.direction).toBe('low');
+  });
+
+  it('draws nothing without a path or a range for the category', () => {
+    expect(readPathRange(null, irons)).toBeNull();
+    expect(readPathRange(1, TOUR_PATH_RANGE.wedge)).toBeNull();
   });
 });
