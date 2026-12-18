@@ -30,8 +30,9 @@ export async function sweepClips(
   for (const clip of await data.listClipsBefore(firstKeptSession)) {
     if (kept.has(clip.sessionId)) continue;
     if (practiceDayOf(clip.capturedAt) >= keepFrom) continue;
-    await clips.remove(clip.path);
+    // the row first: a row must never point at a missing file
     await data.deleteClip(clip.id);
+    await clips.remove(clip.path);
     swept += 1;
   }
   return swept;

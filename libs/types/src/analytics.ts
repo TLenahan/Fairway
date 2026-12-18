@@ -36,13 +36,6 @@ export const ContactSchema = z.object({
 });
 export type Contact = z.infer<typeof ContactSchema>;
 
-export const BaselineGapSchema = z.object({
-  source: z.object({ citation: z.string(), url: z.string().nullable() }),
-  level: z.string(), // e.g. "scratch", "tour", "10-hcp"
-  perMetricDelta: z.record(z.string(), z.number()), // golfer − baseline
-});
-export type BaselineGap = z.infer<typeof BaselineGapSchema>;
-
 export const ClubSummarySchema = z.object({
   clubId: z.string(),
   clubName: z.string(),
@@ -55,7 +48,6 @@ export const ClubSummarySchema = z.object({
   contact: ContactSchema,
   pathFaceGapDeg: z.number().nullable(), // face − path, the curvature driver
   carryM: MetricStatSchema.nullable(), // convenience for gapping
-  baselineGap: BaselineGapSchema.nullable(),
 });
 export type ClubSummary = z.infer<typeof ClubSummarySchema>;
 

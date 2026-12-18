@@ -1,4 +1,4 @@
-import { Baseline, Club } from '@golf/types';
+import { Club } from '@golf/types';
 
 import { computeDispersion } from './dispersion';
 import { computeGapping } from './gapping';
@@ -75,23 +75,6 @@ describe('summarizeClub — hand-checked stats', () => {
     ];
     // only the first pair counts: 3 − (−1) = 4
     expect(summarizeClub(shots).pathFaceGapDeg).toBeCloseTo(4);
-  });
-
-  it('computes baselineGap only from supplied cited baselines', () => {
-    const baseline: Baseline = {
-      category: 'iron',
-      level: 'tour',
-      source: { citation: 'TrackMan Tour Averages', url: null },
-      metrics: { ballSpeedMs: 60, carryM: 172 },
-    };
-    const summary = summarizeClub(
-      [buildShot({ clubId: 'c1', ball: { speedMs: 55 }, flight: null })],
-      { baseline },
-    );
-    expect(summary.baselineGap?.perMetricDelta['ballSpeedMs']).toBeCloseTo(-5);
-    // no carry data measured → no delta claimed for carryM
-    expect(summary.baselineGap?.perMetricDelta['carryM']).toBeUndefined();
-    expect(summarizeClub([buildShot({})]).baselineGap).toBeNull();
   });
 });
 

@@ -342,8 +342,8 @@ describe('parseRange', () => {
 });
 
 describe('MAX_CLIP_BYTES', () => {
-  it('clears a 1080p120 Hindsight save by an order of magnitude', () => {
-    // GOPRO_CAPTURE.md: a ~9 s 1080p120 clip runs 60–110 MB
+  it('clears a long 1080p120 clip by an order of magnitude', () => {
+    // a ~9 s 1080p120 clip runs 60–110 MB
     expect(MAX_CLIP_BYTES).toBeGreaterThan(110 * 1024 * 1024);
   });
 });

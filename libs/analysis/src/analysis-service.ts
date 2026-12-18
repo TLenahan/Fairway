@@ -4,13 +4,11 @@ import {
   AnalysisService,
   AnalysisVerdict,
   AnalysisVerdictSchema,
-  BaselineSet,
   DataStore,
 } from '@golf/types';
 import { z } from 'zod';
 
 import { AnthropicClient, AnthropicClientDeps } from './anthropic-client';
-import { createBaselineSet } from './baselines';
 import { AnalysisParseError } from './errors';
 import {
   AnalysisInput,
@@ -23,7 +21,6 @@ const ANALYZE_MAX_TOKENS = 4000;
 const CHAT_MAX_TOKENS = 1500;
 
 export interface AnalysisServiceDeps extends AnthropicClientDeps {
-  baselines?: BaselineSet;
   /** When provided, every analyze() persists an AnalysisRecord. */
   dataStore?: DataStore;
   newId?(): string;
@@ -87,7 +84,6 @@ export function createAnalysisService(
   deps: AnalysisServiceDeps,
 ): AnalysisService {
   const client = new AnthropicClient(deps);
-  const baselines = deps.baselines ?? createBaselineSet();
   const newId = deps.newId ?? defaultNewId;
   const now = deps.now ?? Date.now;
 
@@ -126,7 +122,7 @@ export function createAnalysisService(
 
   return {
     async analyze(scope, input: AnalysisInput, opts) {
-      const payload = buildAnalysisPayload(scope, input, baselines);
+      const payload = buildAnalysisPayload(scope, input);
       const gate = new SentinelGate(VERDICT_SENTINEL, opts.onDelta);
 
       const fullText = await client.streamMessage({

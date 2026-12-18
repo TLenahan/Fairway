@@ -5,13 +5,7 @@ import { join } from 'node:path';
 
 import Anthropic from '@anthropic-ai/sdk';
 import { openNodeDatabase } from '@golf/data/node';
-import {
-  ClipSource,
-  ClipSourceSchema,
-  ClipView,
-  ClipViewSchema,
-  Environment,
-} from '@golf/types';
+import { ClipView, ClipViewSchema, Environment } from '@golf/types';
 
 import { announceHub } from './capture/announce';
 import { createClipStore } from './capture/clip-store';
@@ -48,7 +42,7 @@ const ENVIRONMENT: Environment = {
 };
 
 interface CameraConfig {
-  source: ClipSource;
+  source: 'phone';
   view: ClipView;
 }
 
@@ -68,12 +62,7 @@ function configuredCameras(): CameraConfig[] {
       console.log(`[capture] ${entry.trim()} ignored: only the phone films`);
       return [];
     }
-    return [
-      {
-        source: ClipSourceSchema.parse(source),
-        view: ClipViewSchema.parse(view),
-      },
-    ];
+    return [{ source, view: ClipViewSchema.parse(view) }];
   });
 }
 
@@ -249,14 +238,16 @@ async function main(): Promise<void> {
   store.getState().startWristScan();
   console.log(`[hub] running — session UI at http://localhost:${UI_PORT}`);
 
-  process.on('SIGINT', () => {
+  const shutDown = (): void => {
     console.log('\n[hub] shutting down');
     stopAnnounce?.();
     miniImages.stop();
     monitor.disconnect();
     wrist?.disconnect();
     process.exit(0);
-  });
+  };
+  process.on('SIGINT', shutDown);
+  process.on('SIGTERM', shutDown);
 }
 
 void main();

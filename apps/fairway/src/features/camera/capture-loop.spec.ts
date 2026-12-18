@@ -178,7 +178,7 @@ describe('capture loop (§12)', () => {
   });
 
   it('ignores requests for other cameras', async () => {
-    const { h, loop } = setup([request({ id: 'g', source: 'gopro' })], {
+    const { h, loop } = setup([request({ id: 'g', source: 'eye_mini' })], {
       phoneNow: 98_300,
       strikeAt: STRIKE,
     });

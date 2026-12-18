@@ -32,7 +32,7 @@ export type ClipView = z.infer<typeof ClipViewSchema>;
  * impact (BUILD_SPEC A.9). Wider than `ClipSource` on purpose: the Mini's
  * answer is a set of frames, not a clip, and is filed as `ImpactFrames`.
  */
-export const CaptureSourceSchema = z.enum(['phone', 'gopro', 'eye_mini']);
+export const CaptureSourceSchema = z.enum(['phone', 'eye_mini']);
 export type CaptureSource = z.infer<typeof CaptureSourceSchema>;
 
 /** Where the capture looks from. `impact` is the Mini's view of the strike. */

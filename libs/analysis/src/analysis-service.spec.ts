@@ -6,7 +6,6 @@ import {
 } from '@golf/types';
 
 import { createAnalysisService } from './analysis-service';
-import { createBaselineSet } from './baselines';
 import {
   AnalysisAuthError,
   AnalysisOverloadedError,
@@ -60,7 +59,6 @@ const summary: SessionSummary = {
       },
       pathFaceGapDeg: 4.1,
       carryM: { n: 12, mean: 148, median: 149, sd: 6, min: 132, max: 156 },
-      baselineGap: null,
     },
   ],
   gapping: [],
@@ -151,9 +149,7 @@ const buildService = (responses: Response[], withStore = false) => {
     fetchImpl,
     now: () => 1234,
     newId: () => 'analysis-1',
-    ...(withStore
-      ? { dataStore: partialStore as unknown as DataStore }
-      : {}),
+    ...(withStore ? { dataStore: partialStore as unknown as DataStore } : {}),
   });
   return { service, calls, saved };
 };
@@ -294,42 +290,30 @@ describe('analyze()', () => {
 });
 
 describe('payload builder', () => {
-  const baselines = createBaselineSet();
-
-  it('includes computed-metric labeling and cited baselines, never raw shots', () => {
-    const payload = buildAnalysisPayload(
-      'session',
-      { current: summary, environment: summary.environment },
-      baselines,
-    );
+  it('includes computed-metric labeling, never raw shots or tour numbers', () => {
+    const payload = buildAnalysisPayload('session', {
+      current: summary,
+      environment: summary.environment,
+    });
     expect(payload.computedMetricKeys).toContain('carryM');
-    expect(payload.baselines.length).toBeGreaterThan(0);
-    expect(payload.baselines[0].source.citation).toContain('TrackMan');
     expect(JSON.stringify(payload)).not.toContain('shotGuid');
+    expect(JSON.stringify(payload)).not.toMatch(/tour/i);
   });
 
   it('attaches priors only for trend/compare', () => {
     const prior = { ...summary, sessionId: 's0' };
-    const trend = buildAnalysisPayload(
-      'trend',
-      {
-        current: summary,
-        priorSummaries: [prior],
-        environment: summary.environment,
-      },
-      baselines,
-    );
+    const trend = buildAnalysisPayload('trend', {
+      current: summary,
+      priorSummaries: [prior],
+      environment: summary.environment,
+    });
     expect(trend.priorSummaries).toHaveLength(1);
 
-    const session = buildAnalysisPayload(
-      'session',
-      {
-        current: summary,
-        priorSummaries: [prior],
-        environment: summary.environment,
-      },
-      baselines,
-    );
+    const session = buildAnalysisPayload('session', {
+      current: summary,
+      priorSummaries: [prior],
+      environment: summary.environment,
+    });
     expect(session.priorSummaries).toBeUndefined();
   });
 });

@@ -52,39 +52,43 @@ enum ClipTools {
       throw NoSoundException(reader.error?.localizedDescription ?? "reader did not start")
     }
 
-    var energy: [Double] = []
-    var sharp: [Double] = []
-    var sumE = 0.0
-    var sumD = 0.0
-    var count = 0
-    var prev1: Float = 0
-    var prev2: Float = 0
+    // Samples go where their timestamps say: a hole in the sound (a
+    // segment join, an empty edit) stays a hole, so every time after it
+    // stays right.
+    let duration = try await asset.load(.duration).seconds
+    var samples = [Float](repeating: 0, count: max(0, Int((duration * sampleRate).rounded())))
     while let buffer = output.copyNextSampleBuffer() {
       guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
       let length = CMBlockBufferGetDataLength(block)
-      var samples = [Float](repeating: 0, count: length / MemoryLayout<Float>.size)
-      let status = samples.withUnsafeMutableBytes { raw in
+      var chunk = [Float](repeating: 0, count: length / MemoryLayout<Float>.size)
+      let status = chunk.withUnsafeMutableBytes { raw in
         CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: raw.baseAddress!)
       }
       guard status == kCMBlockBufferNoErr else { continue }
-      for s in samples {
-        let d = Double(s - 2 * prev1 + prev2)
-        sumE += Double(s) * Double(s)
-        sumD += d * d
-        prev2 = prev1
-        prev1 = s
-        count += 1
-        if count == frameSamples {
-          energy.append(sumE / Double(frameSamples))
-          sharp.append(sumD / Double(frameSamples))
-          sumE = 0
-          sumD = 0
-          count = 0
-        }
+      let at = Int((CMSampleBufferGetPresentationTimeStamp(buffer).seconds * sampleRate).rounded())
+      for (k, s) in chunk.enumerated() where at + k >= 0 && at + k < samples.count {
+        samples[at + k] = s
       }
     }
     if reader.status == .failed {
       throw NoSoundException(reader.error?.localizedDescription ?? "read failed")
+    }
+    var energy: [Double] = []
+    var sharp: [Double] = []
+    var frame = 0
+    while frame + frameSamples <= samples.count {
+      var sumE = 0.0
+      var sumD = 0.0
+      for i in frame..<(frame + frameSamples) {
+        let s = Double(samples[i])
+        let a = i > 0 ? Double(samples[i - 1]) : 0
+        let b = i > 1 ? Double(samples[i - 2]) : 0
+        sumE += s * s
+        sumD += (s - 2 * a + b) * (s - 2 * a + b)
+      }
+      energy.append(sumE / Double(frameSamples))
+      sharp.append(sumD / Double(frameSamples))
+      frame += frameSamples
     }
     return AudioEnvelope(
       frameMs: Double(frameSamples) / sampleRate * 1000, energy: energy, sharp: sharp)

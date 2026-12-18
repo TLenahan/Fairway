@@ -24,8 +24,9 @@ const KEEP_AWAKE_TAG = 'swing-camera';
 /** every half second (§12) */
 const POLL_MS = 500;
 const HEALTH_MS = 1_000;
-/** how long to look for the hub on Bonjour */
-const FIND_MS = 5_000;
+/** how long to look for the hub on Bonjour: long enough for iOS's
+    first-run local-network prompt to be answered */
+const FIND_MS = 20_000;
 /** polls failing in a row before the hub is looked for again (it may have moved) */
 const LOST_AFTER = 6;
 /** The last 8 s at 1080p120 (§12): the strike is found in it after the hub asks. */

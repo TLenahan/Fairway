@@ -9,6 +9,8 @@
  *     under 0.1% of a 1.3 kHz tone's, so a crack shows through a cue
  *     sounding over it,
  *   - short: gone again within a few tens of milliseconds.
+ * Of those, the strike is the first strong one: the ball hitting the screen
+ * or net comes after it and can be louder.
  */
 
 /** A clip's sound, in short frames. */
@@ -32,6 +34,8 @@ export interface ImpactSettings {
   decayMs: number;
   /** how far it must have fallen by then */
   minDecay: number;
+  /** an earlier click counts as the strike if its rise is this share of the strongest's */
+  firstShare: number;
 }
 
 export const IMPACT_DEFAULTS: ImpactSettings = {
@@ -40,6 +44,7 @@ export const IMPACT_DEFAULTS: ImpactSettings = {
   backgroundMs: 200,
   decayMs: 40,
   minDecay: 4,
+  firstShare: 0.05,
 };
 
 /** The floor under a silent background, so the rise stays finite. */
@@ -69,7 +74,7 @@ export function findImpact(
   const first = Math.max(1, Math.floor(fromMs / frameMs));
   const last = Math.min(sharp.length - 1, Math.ceil(toMs / frameMs) - 1);
 
-  let best: { onset: number; rise: number } | null = null;
+  const found: { onset: number; rise: number }[] = [];
   for (let i = first; i <= last; i += 1) {
     const before = Math.max(
       SILENCE,
@@ -88,9 +93,12 @@ export function findImpact(
     if (after.length === 0) continue;
     const tail = Math.max(SILENCE, Math.max(...after));
     if (sharp[peak] / tail < settings.minDecay) continue;
-    if (!best || rise > best.rise) best = { onset: i, rise };
+    found.push({ onset: i, rise });
     // the frames after an onset are the same click: skip past its peak
     i = peak;
   }
-  return best ? best.onset * frameMs : null;
+  if (found.length === 0) return null;
+  const strongest = Math.max(...found.map((f) => f.rise));
+  const strike = found.find((f) => f.rise >= strongest * settings.firstShare);
+  return strike ? strike.onset * frameMs : null;
 }
