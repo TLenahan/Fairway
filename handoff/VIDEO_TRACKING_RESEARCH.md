@@ -41,3 +41,13 @@ Reference for the iPhone pose and club tracking work. Claims are mostly the vend
 - Club face is almost never taken from video alone; it comes from a launch monitor.
 - Club path from video is drawn as a head trail; accuracy against a launch monitor is rarely published.
 - The newer products turn the numbers into one spoken fix per swing (Uneekor AIMY).
+
+## Our first clips (2026-12-18, Apple Vision on the Mac)
+
+Two down-the-line clips from the iPhone: 1080×1920 at 240 fps. Tracking was sampled at 120 fps over 3 s around the swing.
+
+- **Body:** found in every frame. Body pose alone took 10–13 ms a frame on an M5 Pro, about 4–5 s a swing. Adding hand pose made it 4x slower (53 ms a frame).
+- **Hand pose:** found a hand in about two-thirds of frames and both hands almost never, because the hands overlap on the grip. Mean point confidence was 0.39. It is not used.
+- **Wrists (from body pose):** steady in the backswing. In the 0.3 s around impact the lead wrist was above 0.3 confidence in only 12 of 36 frames in both clips. The trail wrist was above it in 26 of 36 with the phone behind the golfer, and 30 of 36 with it moved toward the hand line. Hands through impact need the club detector's grip box.
+- **Trigger lag:** the hub's capture request lands about 0.4–0.6 s after impact, so the tracking window runs from 3 s before the trigger to 0.5 s after it.
+- **Framing:** the golfer filled about a third of the frame height. Closer framing should help every point.
