@@ -15,6 +15,7 @@ import { handleImpactFramesRequest } from './impact-frames';
  *   GET  /api/clips/pending                → what the hub is waiting for, and its clock
  *   POST /api/clips?request=<id>&durationMs=&fps=&width=&height=[&impactOffsetMs=&impactFrom=sound]
  *   GET  /api/clips?shotId=<id> | ?sessionId=<id>
+ *   GET  /api/clips/last-shot             → the newest shot with video, any session
  *   GET  /api/clips/<id>/file
  *   POST/GET /api/clips/<id>/pose  (pose.ts)
  *
@@ -230,6 +231,26 @@ async function handleList(
 }
 
 /**
+ * The newest shot with clips or impact frames, from any session, for the Wall
+ * to show while a new session waits for its first ball (Tim, 2026-12-18).
+ */
+async function handleLastShot(
+  deps: CaptureEndpointDeps,
+  res: ServerResponse,
+): Promise<void> {
+  const latest = await deps.data.latestCapturedShot();
+  if (!latest) {
+    json(res, 200, { shot: null });
+    return;
+  }
+  const [clips, sets] = await Promise.all([
+    deps.data.listClipsByShot(latest.shotId),
+    deps.data.listImpactFramesByShot(latest.shotId),
+  ]);
+  json(res, 200, { shot: { ...latest, clips, sets } });
+}
+
+/**
  * Byte range off a `Range` header, or null for "whole file". Returns
  * 'unsatisfiable' when the header names a range outside the file, which is a
  * 416 rather than a silent full-file response.
@@ -348,6 +369,10 @@ export async function handleCaptureRequest(
   if (await handleImpactFramesRequest(deps, req, res, url)) return true;
   if (await handlePoseRequest(deps, req, res, url)) return true;
   if (await handleCameraRequest(deps, req, res, url)) return true;
+  if (url.pathname === '/api/clips/last-shot' && req.method === 'GET') {
+    await handleLastShot(deps, res);
+    return true;
+  }
   const fileMatch = /^\/api\/clips\/([^/]+)\/file$/.exec(url.pathname);
   if (fileMatch && req.method === 'GET') {
     await handleFile(deps, req, res, decodeURIComponent(fileMatch[1]));

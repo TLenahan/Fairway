@@ -22,7 +22,7 @@ import { loadRevealedAt, saveRevealedAt, splitHidden } from './reveal';
 import { SessionView } from './SessionView';
 import { CaptureProps } from './ShotTable';
 import { Mark, TopBar, View, VIEWS } from './TopBar';
-import { useClips, useImpactFrames } from './use-captures';
+import { useClips, useImpactFrames, useLastShot } from './use-captures';
 import { isLive, useHub, useNow } from './use-hub';
 import { useInsights, useRecaps } from './use-insights';
 import { useKeys } from './use-keys';
@@ -63,10 +63,18 @@ export function App(): React.JSX.Element {
   const [revealedAt, setRevealedAt] = useState(loadRevealedAt);
   // Balls set to show after the visit are kept off every view until shown;
   // just hitting shows every ball.
+  const revealLimit = justHit ? Number.POSITIVE_INFINITY : revealedAt;
   const { shown: shots, hidden } = splitHidden(
     snapshot?.shots ?? [],
-    justHit ? Number.POSITIVE_INFINITY : revealedAt,
+    revealLimit,
   );
+  // Until the session's first ball, the Wall shows the last one from before,
+  // unless that one is a ball still hidden until the visit's end.
+  const lastShot = useLastShot(snapshot !== null && shots.length === 0);
+  const earlier =
+    lastShot && splitHidden([lastShot], revealLimit).shown.length > 0
+      ? lastShot
+      : null;
   const reveal = (): void => {
     const at = Math.max(...hidden.map((shot) => shot.capturedAt));
     saveRevealedAt(at);
@@ -250,6 +258,7 @@ export function App(): React.JSX.Element {
       onSelect={setSelectedId}
       live={liveView}
       capture={capture}
+      earlier={earlier}
       keys={!overlay}
       standalone={ownWindow}
     />

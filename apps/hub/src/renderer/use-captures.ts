@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Clip, ImpactFrames } from '@golf/types';
+import {
+  Clip,
+  ClipSchema,
+  ImpactFrames,
+  ImpactFramesSchema,
+  ShowAfterSchema,
+} from '@golf/types';
+import { z } from 'zod';
 
 import { HubSnapshot } from '../shared/protocol';
 import { isLive } from './use-hub';
@@ -61,6 +68,59 @@ function useSessionCaptures<T extends { shotId: string }>(
     byShot.set(item.shotId, [...(byShot.get(item.shotId) ?? []), item]);
   }
   return byShot;
+}
+
+/** A shot's video, without its row: enough for the Wall's panels. */
+export interface CapturedShot {
+  clips: Clip[];
+  sets: ImpactFrames[];
+}
+
+const LastShotSchema = z.object({
+  shot: z
+    .object({
+      shotId: z.string(),
+      capturedAt: z.number(),
+      showAfter: ShowAfterSchema,
+      clips: z.array(ClipSchema),
+      sets: z.array(ImpactFramesSchema),
+    })
+    .nullable(),
+});
+export type LastShot = NonNullable<z.infer<typeof LastShotSchema>['shot']>;
+
+/**
+ * The newest shot with video from any session, polled while `wanted`: the
+ * Wall shows it until a new session's first ball (Tim, 2026-12-18), so a hub
+ * restart doesn't leave the screen blank. Polled because the last ball's
+ * video can land seconds after the session that hit it has ended.
+ */
+export function useLastShot(wanted: boolean): LastShot | null {
+  const [shot, setShot] = useState<LastShot | null>(null);
+
+  useEffect(() => {
+    if (!wanted) {
+      setShot(null);
+      return;
+    }
+    let disposed = false;
+    const load = (): Promise<void> =>
+      fetch('/api/clips/last-shot')
+        .then((response) => (response.ok ? response.json() : null))
+        .then((body: unknown) => {
+          const parsed = LastShotSchema.safeParse(body);
+          if (!disposed && parsed.success) setShot(parsed.data.shot);
+        })
+        .catch(() => undefined);
+    void load();
+    const timer = window.setInterval(() => void load(), CAPTURE_POLL_MS);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+    };
+  }, [wanted]);
+
+  return shot;
 }
 
 export const useClips = (snapshot: HubSnapshot | null): Map<string, Clip[]> =>

@@ -290,6 +290,29 @@ describe('capture endpoints', () => {
     ).toBe(400);
   });
 
+  it('serves the newest shot with video, or none before the first', async () => {
+    const last = async (): Promise<unknown> =>
+      (await fetch(`${h.base}/api/clips/last-shot`)).json();
+    expect(await last()).toEqual({ shot: null });
+
+    const request = h.deps.registry.open({
+      shotId: h.shot.id,
+      sessionId: h.sessionId,
+      source: 'phone',
+      view: 'face_on',
+    });
+    await upload(h.base, request.id, Buffer.from('x'));
+    expect(await last()).toEqual({
+      shot: {
+        shotId: h.shot.id,
+        capturedAt: h.shot.capturedAt,
+        showAfter: 'ball',
+        clips: [expect.objectContaining({ view: 'face_on' })],
+        sets: [],
+      },
+    });
+  });
+
   it('serves the file whole, and by range so <video> can scrub', async () => {
     const request = h.deps.registry.open({
       shotId: h.shot.id,

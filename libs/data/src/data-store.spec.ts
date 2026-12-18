@@ -945,6 +945,11 @@ describe('createDataStore', () => {
     );
     expect(await store.getClip(dtl.id)).toEqual(dtl);
     expect(await store.getClip('nope')).toBeNull();
+    expect(await store.latestCapturedShot()).toEqual({
+      shotId: second.id,
+      capturedAt: second.capturedAt,
+      showAfter: 'ball',
+    });
   });
 
   it('round-trips impact frame sets by shot and by session', async () => {
@@ -978,6 +983,7 @@ describe('createDataStore', () => {
       null,
     );
 
+    expect(await store.latestCapturedShot()).toBeNull();
     const a = await store.insertImpactFrames({
       shotId: first.id,
       sessionId: session.id,
@@ -998,6 +1004,15 @@ describe('createDataStore', () => {
     });
 
     expect(await store.listImpactFramesByShot(first.id)).toEqual([a]);
+    expect(await store.latestCapturedShot()).toEqual({
+      shotId: second.id,
+      capturedAt: second.capturedAt,
+      showAfter: 'ball',
+    });
+    await store.insertClip(
+      clipInput(first.id, session.id, { capturedAt: 9_500 }),
+    );
+    expect((await store.latestCapturedShot())?.shotId).toBe(first.id);
     expect(await store.listImpactFrames(session.id)).toEqual([a, b]);
     expect(await store.getImpactFrames(b.id)).toEqual(b);
     expect(await store.getImpactFrames('nope')).toBeNull();

@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 
-import type { Clip, ClipView, ImpactFrames } from '@golf/types';
+import type { Clip, ClipView } from '@golf/types';
 
 import { ShotRowDto } from '../shared/protocol';
 import { SWING_SPEEDS, SwingSync } from './clip-sync';
 import { ClipPlayer, FrameViewer } from './ImpactView';
 import { CaptureProps } from './ShotTable';
+import { CapturedShot } from './use-captures';
 import { useKeys } from './use-keys';
 import {
   WALL_PANEL_LABEL,
@@ -21,12 +22,6 @@ import {
   videoPair,
 } from './wall-layout';
 
-interface CapturedShot {
-  shot: ShotRowDto;
-  sets: ImpactFrames[];
-  clips: Clip[];
-}
-
 const clipFor = (entry: CapturedShot, view: ClipView): Clip | null =>
   entry.clips.find((clip) => clip.view === view) ?? null;
 
@@ -35,7 +30,8 @@ const clipFor = (entry: CapturedShot, view: ClipView): Clip | null =>
  * monitor (Tim, 2026-12-18). Every panel shows the shot the Live view shows:
  * the newest, or the one picked, and the videos play each new one on a loop.
  * Which panels show, their order and their widths are yours to change
- * (Layout), and kept in this browser.
+ * (Layout), and kept in this browser. Before a session's first ball the
+ * panels show the last shot from before, so a restart doesn't blank them.
  */
 export function WallView({
   shots,
@@ -45,6 +41,7 @@ export function WallView({
   onSelect,
   live,
   capture,
+  earlier,
   keys,
   standalone,
 }: {
@@ -58,6 +55,8 @@ export function WallView({
   /** the Live view, readout and plots, for its panel */
   live: React.ReactNode;
   capture: CaptureProps;
+  /** the newest shot with video from before, shown until there is a shot */
+  earlier: CapturedShot | null;
   /** off while an overlay owns the keyboard */
   keys: boolean;
   /** the whole window, opened at /#wall for a second monitor */
@@ -80,33 +79,35 @@ export function WallView({
   };
 
   const capturedOf = (shot: ShotRowDto): CapturedShot => ({
-    shot,
     sets: capture.framesByShot.get(shot.id) ?? [],
     clips: capture.clipsByShot.get(shot.id) ?? [],
   });
-  const current = focus ? capturedOf(focus) : null;
+  const current = focus ? capturedOf(focus) : earlier;
 
-  useKeys((event) => {
-    switch (event.key) {
-      case 'ArrowLeft':
-      case ',':
-        sync.step(-1);
-        return true;
-      case 'ArrowRight':
-      case '.':
-        sync.step(1);
-        return true;
-      case ' ':
-      case 'k':
-        sync.playPause();
-        return true;
-      case 'i':
-        sync.toImpact();
-        return true;
-      default:
-        return false;
-    }
-  }, keys && !editing && current !== null && current.clips.length > 0);
+  useKeys(
+    (event) => {
+      switch (event.key) {
+        case 'ArrowLeft':
+        case ',':
+          sync.step(-1);
+          return true;
+        case 'ArrowRight':
+        case '.':
+          sync.step(1);
+          return true;
+        case ' ':
+        case 'k':
+          sync.playPause();
+          return true;
+        case 'i':
+          sync.toImpact();
+          return true;
+        default:
+          return false;
+      }
+    },
+    keys && !editing && current !== null && current.clips.length > 0,
+  );
 
   /** Drags the divider after slot `index`, measured against the row's width. */
   const startDrag = (
@@ -191,7 +192,11 @@ export function WallView({
             );
           })}
         </select>
-        {following ? (
+        {!focus && earlier ? (
+          <span className="dim">
+            Last shot from before · new shots replace it
+          </span>
+        ) : following ? (
           <span className="dim">Following the latest shot</span>
         ) : (
           <button onClick={() => onSelect(null)}>Back to latest</button>
@@ -263,17 +268,29 @@ export function WallView({
             videoPair(slot.panel, layout.slots[index + 1]?.panel) ? (
               // The two swing videos share one set of controls, between them.
               <div className="wall-video-controls">
-                <button onClick={() => sync.playPause()} title="Play / pause (Space)">
+                <button
+                  onClick={() => sync.playPause()}
+                  title="Play / pause (Space)"
+                >
                   ▶❚❚
                 </button>
-                <button onClick={() => sync.toImpact()} title="Pause both on impact (I)">
+                <button
+                  onClick={() => sync.toImpact()}
+                  title="Pause both on impact (I)"
+                >
                   Impact
                 </button>
                 <div className="pair">
-                  <button onClick={() => sync.step(-1)} title="Back one frame (←)">
+                  <button
+                    onClick={() => sync.step(-1)}
+                    title="Back one frame (←)"
+                  >
                     ‹
                   </button>
-                  <button onClick={() => sync.step(1)} title="Forward one frame (→)">
+                  <button
+                    onClick={() => sync.step(1)}
+                    title="Forward one frame (→)"
+                  >
                     ›
                   </button>
                 </div>
@@ -288,12 +305,14 @@ export function WallView({
                   </button>
                 ))}
               </div>
-            ) : index < layout.slots.length - 1 && (
-              <div
-                className={`wall-divider${editing ? ' editing' : ''}`}
-                title="Drag to resize"
-                onPointerDown={(event) => startDrag(index, event)}
-              />
+            ) : (
+              index < layout.slots.length - 1 && (
+                <div
+                  className={`wall-divider${editing ? ' editing' : ''}`}
+                  title="Drag to resize"
+                  onPointerDown={(event) => startDrag(index, event)}
+                />
+              )
             )}
           </div>
         ))}

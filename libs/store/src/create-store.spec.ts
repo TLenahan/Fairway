@@ -1,5 +1,6 @@
 import {
   AnalysisRecord,
+  CapturedShotRef,
   CueInHead,
   Focus,
   FocusCue,
@@ -462,6 +463,19 @@ class FakeData implements DataStore {
   }
   async listImpactFramesByShot(shotId: string): Promise<ImpactFrames[]> {
     return this.impactFrames.filter((f) => f.shotId === shotId);
+  }
+  async latestCapturedShot(): Promise<CapturedShotRef | null> {
+    const newest = [...this.clips, ...this.impactFrames].sort(
+      (a, b) => b.capturedAt - a.capturedAt,
+    )[0];
+    const shot = this.shots.find((s) => s.id === newest?.shotId);
+    return shot
+      ? {
+          shotId: shot.id,
+          capturedAt: shot.capturedAt,
+          showAfter: shot.showAfter,
+        }
+      : null;
   }
 }
 

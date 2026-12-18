@@ -41,6 +41,13 @@ export interface ShotCaptureTags {
 }
 
 /* ───────────────────────── persistence — WP2 public API ───────────────────────── */
+/** A shot with video, and what decides whether it may be shown yet. */
+export interface CapturedShotRef {
+  shotId: string;
+  capturedAt: number;
+  showAfter: ShowAfter;
+}
+
 export interface DataStore {
   // clubs
   createClub(
@@ -185,4 +192,6 @@ export interface DataStore {
   /** capturedAt ascending. */
   listImpactFrames(sessionId: string): Promise<ImpactFrames[]>;
   listImpactFramesByShot(shotId: string): Promise<ImpactFrames[]>;
+  /** The shot with the newest clip or impact frames, any session; null if none. */
+  latestCapturedShot(): Promise<CapturedShotRef | null>;
 }

@@ -19,6 +19,7 @@ import {
   PredictionSchema,
   Session,
   ShotRecord,
+  ShowAfterSchema,
   WedgeTarget,
   WristSwingRecord,
 } from '@golf/types';
@@ -907,6 +908,28 @@ export function createDataStore(
         [shotId],
       );
       return rows.map(mapImpactFramesRow);
+    },
+
+    async latestCapturedShot() {
+      const row = await db.getFirstAsync<{
+        id: string;
+        captured_at: number;
+        show_after: string;
+      }>(
+        `SELECT s.id, s.captured_at, s.show_after FROM (
+           SELECT shot_id, captured_at FROM clips
+           UNION ALL
+           SELECT shot_id, captured_at FROM impact_frames
+         ) c JOIN shots s ON s.id = c.shot_id
+         ORDER BY c.captured_at DESC LIMIT 1`,
+      );
+      return row
+        ? {
+            shotId: row.id,
+            capturedAt: row.captured_at,
+            showAfter: ShowAfterSchema.parse(row.show_after),
+          }
+        : null;
     },
   };
 }
