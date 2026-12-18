@@ -14,6 +14,7 @@ import {
   smash,
   STRIKE_GUESS_LABEL,
 } from './format';
+import { LeanValue } from './LeanValue';
 import { frameAt, frameLayout } from './frames';
 import { pictureRect, poseFrameAt, skeletonLines } from './pose-overlay';
 import { CaptureProps, VIEW_LABEL } from './ShotTable';
@@ -408,14 +409,14 @@ export function ClipPlayer({
 
 /** The numbers that matter when looking at a strike, beside the strike. */
 export function StrikeFacts({ shot }: { shot: ShotRowDto }): React.JSX.Element {
-  const facts: [string, string][] = [
+  const facts: [string, React.ReactNode][] = [
     ['Carry', `${fmt(shot.carryM, M_TO_YD, 0)} yd`],
     ['Ball', `${fmt(shot.ballSpeedMs, MS_TO_MPH)} mph`],
     ['Smash', smash(shot.smashFactor)],
-    ['Path', lr(shot.clubPathDeg, '°')],
+    ['Path', <LeanValue value={shot.clubPathDeg} unit="°" />],
     [
       shot.faceAngleDeg === null ? '~Face' : 'Face',
-      lr(shot.faceAngleDeg ?? shot.estFaceDeg, '°'),
+      <LeanValue value={shot.faceAngleDeg ?? shot.estFaceDeg} unit="°" />,
     ],
     ['AoA', `${deg(shot.attackAngleDeg)}°`],
     ['~Strike', STRIKE_GUESS_LABEL[shot.estStrike ?? 'centred'] || 'centred'],

@@ -1,9 +1,9 @@
 import { ShotRowDto } from '../shared/protocol';
+import { LeanValue } from './LeanValue';
 import { useCountUp } from './use-motion';
 import {
   deg,
   fmt,
-  Lean,
   leanOf,
   lr,
   M_TO_YD,
@@ -27,8 +27,8 @@ interface Tile {
   unit: string;
   sub: string;
   estimate: boolean;
-  /** a left/right reading: `value` is its size, and the arrow shows which way */
-  lean?: Lean;
+  /** a left/right reading, shown with its arrow (LeanValue) instead of `value` */
+  leaning?: { value: number | null; scale?: number };
 }
 
 const direction = (
@@ -50,7 +50,7 @@ function faceTile(shot: ShotRowDto): Tile {
           ? 'to target'
           : `to path ${lr(shot.faceToPathDeg, '°')}`,
       estimate: false,
-      lean: leanOf(shot.faceAngleDeg),
+      leaning: { value: shot.faceAngleDeg },
     };
   }
   return {
@@ -59,7 +59,7 @@ function faceTile(shot: ShotRowDto): Tile {
     unit: '°',
     sub: 'from start line + path',
     estimate: true,
-    lean: leanOf(shot.estFaceDeg),
+    leaning: { value: shot.estFaceDeg },
   };
 }
 
@@ -114,7 +114,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: '°',
       sub: direction(shot.clubPathDeg, 'out-to-in', 'in-to-out'),
       estimate: false,
-      lean: leanOf(shot.clubPathDeg),
+      leaning: { value: shot.clubPathDeg },
     },
     {
       label: 'Attack',
@@ -129,7 +129,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       value: magnitude(shot.offlineM, M_TO_YD),
       unit: 'yd',
       sub: side(shot.offlineM),
-      lean: leanOf(shot.offlineM, M_TO_YD),
+      leaning: { value: shot.offlineM, scale: M_TO_YD },
       estimate: true,
     },
     {
@@ -137,7 +137,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       value: magnitude(shot.curveM, M_TO_YD),
       unit: 'yd',
       sub: side(shot.curveM),
-      lean: leanOf(shot.curveM, M_TO_YD),
+      leaning: { value: shot.curveM, scale: M_TO_YD },
       estimate: true,
     },
     {
@@ -165,9 +165,12 @@ function TileView({
   /** position in the grid: tiles arrive one after another */
   index: number;
 }): React.JSX.Element {
+  const lean = tile.leaning
+    ? leanOf(tile.leaning.value, tile.leaning.scale)
+    : null;
   return (
     <div
-      className={`tile${tile.value === '—' ? ' empty' : ''}${tile.lean ? ` lean-${tile.lean}` : ''}`}
+      className={`tile${tile.value === '—' ? ' empty' : ''}${lean ? ` lean-${lean}` : ''}`}
       style={{ animationDelay: `${index * 35}ms` }}
     >
       <div className="tile-label">
@@ -175,12 +178,21 @@ function TileView({
         {tile.estimate && <span className="est">est</span>}
       </div>
       <div className="tile-value">
-        {tile.lean === 'left' && <span className="tile-arrow">← </span>}
-        {tile.value}
-        {tile.value !== '—' && tile.unit !== '' && (
-          <span className="tile-unit">{tile.unit}</span>
+        {tile.leaning ? (
+          <LeanValue
+            value={tile.leaning.value}
+            scale={tile.leaning.scale}
+            unit={tile.unit}
+            unitClassName="tile-unit"
+          />
+        ) : (
+          <>
+            {tile.value}
+            {tile.value !== '—' && tile.unit !== '' && (
+              <span className="tile-unit">{tile.unit}</span>
+            )}
+          </>
         )}
-        {tile.lean === 'right' && <span className="tile-arrow"> →</span>}
       </div>
       <div className="tile-sub">{tile.sub || '\u00a0'}</div>
     </div>

@@ -7,7 +7,6 @@ import { clubColor } from './clubs';
 import {
   deg,
   fmt,
-  lr,
   M_TO_YD,
   MS_TO_MPH,
   rpm,
@@ -15,6 +14,7 @@ import {
   STRIKE_GUESS_LABEL,
   strike,
 } from './format';
+import { LeanValue } from './LeanValue';
 
 export const VIEW_LABEL: Record<ClipView, string> = {
   down_the_line: 'DTL',
@@ -122,12 +122,24 @@ export function ShotTable({
             <td>{rpm(shot.backspinRpm)}</td>
             <td className="strong">{fmt(shot.carryM, M_TO_YD, 0)}</td>
             <td>{fmt(shot.totalM, M_TO_YD, 0)}</td>
-            <td>{lr(shot.offlineM, '', M_TO_YD)}</td>
-            <td>{lr(shot.curveM, '', M_TO_YD)}</td>
-            <td>{lr(shot.clubPathDeg)}</td>
-            <td>{lr(shot.faceAngleDeg)}</td>
-            <td className="dim">{lr(shot.estFaceDeg)}</td>
-            <td>{lr(shot.faceToPathDeg)}</td>
+            <td>
+              <LeanValue value={shot.offlineM} scale={M_TO_YD} />
+            </td>
+            <td>
+              <LeanValue value={shot.curveM} scale={M_TO_YD} />
+            </td>
+            <td>
+              <LeanValue value={shot.clubPathDeg} />
+            </td>
+            <td>
+              <LeanValue value={shot.faceAngleDeg} />
+            </td>
+            <td className="dim">
+              <LeanValue value={shot.estFaceDeg} />
+            </td>
+            <td>
+              <LeanValue value={shot.faceToPathDeg} />
+            </td>
             <td>{deg(shot.attackAngleDeg)}</td>
             <td>{fmt(shot.dynamicLoftDeg)}</td>
             <td>{strike(shot.strikeHMm, shot.strikeVMm)}</td>

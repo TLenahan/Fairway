@@ -4,7 +4,8 @@ import type { Club } from '@golf/types';
 
 import { ShotRowDto } from '../shared/protocol';
 import { clubColor, counts } from './clubs';
-import { deg, lr, M_TO_YD, MS_TO_MPH } from './format';
+import { deg, M_TO_YD, MS_TO_MPH } from './format';
+import { LeanValue } from './LeanValue';
 import { meanSd } from './geometry';
 import { DispersionPlot, PatternGroup, SideProfile } from './Plots';
 import { PATTERN_SIGMAS, patternYd } from './plot-shots';
@@ -50,11 +51,13 @@ function avg(
   const mean = stats.mean * scale;
   return (
     <>
-      {reading === 'lr'
-        ? lr(mean, '', 1, digits)
-        : reading === 'signed'
-          ? deg(mean)
-          : mean.toFixed(digits)}
+      {reading === 'lr' ? (
+        <LeanValue value={mean} digits={digits} />
+      ) : reading === 'signed' ? (
+        deg(mean)
+      ) : (
+        mean.toFixed(digits)
+      )}
       {stats.n > 1 && (
         <span className="sd"> ±{(stats.sd * scale).toFixed(digits)}</span>
       )}
