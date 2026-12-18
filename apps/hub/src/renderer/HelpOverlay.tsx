@@ -1,8 +1,9 @@
 import { useKeys } from './use-keys';
 
 const SHORTCUTS: [string, string][] = [
-  ['1 – 4', 'Live · Session · Impact · Insights'],
+  ['1 – 5', 'Live · Session · Impact · Insights · Wall'],
   ['C', 'Change club'],
+  ['J', 'Just hit: hide or show the practice cards'],
   ['I', 'Cycle the called shape: stock → draw → fade'],
   ['Enter', 'Start a session on the club in hand'],
   ['← →', 'Older / newer shot (Live, Session) · frame (Impact)'],

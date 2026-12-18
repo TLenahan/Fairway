@@ -27,3 +27,11 @@ describe('left/right readings', () => {
     expect(leanOf(0.3, 1.09361)).toBe('right');
   });
 });
+
+describe('path and face arrows', () => {
+  it('point up and to the side they lean', () => {
+    expect(lr(1.84, '°', 1, 1, 'diagonal')).toBe('1.8° ↗');
+    expect(lr(-1.62, '°', 1, 1, 'diagonal')).toBe('↖ 1.6°');
+    expect(lr(0, '°', 1, 1, 'diagonal')).toBe('0.0°');
+  });
+});

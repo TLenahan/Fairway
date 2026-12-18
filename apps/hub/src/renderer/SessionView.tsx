@@ -38,7 +38,7 @@ function groupByClub(shots: ShotRowDto[], clubs: Club[]): ClubGroup[] {
 
 /** "152 ±4" — a mean and its spread, or a dash when nothing was measured. */
 /** How a mean reads: plain, signed (up/down), or left/right with an arrow. */
-type Reading = 'plain' | 'signed' | 'lr';
+type Reading = 'plain' | 'signed' | 'lr' | 'lr-diagonal';
 
 function avg(
   values: (number | null)[],
@@ -51,8 +51,12 @@ function avg(
   const mean = stats.mean * scale;
   return (
     <>
-      {reading === 'lr' ? (
-        <LeanValue value={mean} digits={digits} />
+      {reading === 'lr' || reading === 'lr-diagonal' ? (
+        <LeanValue
+          value={mean}
+          digits={digits}
+          arrows={reading === 'lr' ? 'flat' : 'diagonal'}
+        />
       ) : reading === 'signed' ? (
         deg(mean)
       ) : (
@@ -152,7 +156,7 @@ function ClubStats({ groups }: { groups: ClubGroup[] }): React.JSX.Element {
                   kept.map((s) => s.clubPathDeg),
                   1,
                   1,
-                  'lr',
+                  'lr-diagonal',
                 )}
               </td>
               <td>

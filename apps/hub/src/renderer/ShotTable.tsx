@@ -129,16 +129,16 @@ export function ShotTable({
               <LeanValue value={shot.curveM} scale={M_TO_YD} />
             </td>
             <td>
-              <LeanValue value={shot.clubPathDeg} />
+              <LeanValue value={shot.clubPathDeg} arrows="diagonal" />
             </td>
             <td>
-              <LeanValue value={shot.faceAngleDeg} />
+              <LeanValue value={shot.faceAngleDeg} arrows="diagonal" />
             </td>
             <td className="dim">
-              <LeanValue value={shot.estFaceDeg} />
+              <LeanValue value={shot.estFaceDeg} arrows="diagonal" />
             </td>
             <td>
-              <LeanValue value={shot.faceToPathDeg} />
+              <LeanValue value={shot.faceToPathDeg} arrows="diagonal" />
             </td>
             <td>{deg(shot.attackAngleDeg)}</td>
             <td>{fmt(shot.dynamicLoftDeg)}</td>

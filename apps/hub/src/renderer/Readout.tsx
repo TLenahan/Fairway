@@ -1,7 +1,18 @@
 import { ShotRowDto } from '../shared/protocol';
 import { LeanValue } from './LeanValue';
+import { CurveBar } from './CurveBar';
+import { CurveReading, readCurve } from './curve';
+import { TourBar } from './TourBar';
+import {
+  PathRange,
+  readPathRange,
+  readTour,
+  TourReading,
+  TourRow,
+} from './tour';
 import { useCountUp } from './use-motion';
 import {
+  ArrowStyle,
   deg,
   fmt,
   leanOf,
@@ -28,8 +39,19 @@ interface Tile {
   sub: string;
   estimate: boolean;
   /** a left/right reading, shown with its arrow (LeanValue) instead of `value` */
-  leaning?: { value: number | null; scale?: number };
+  leaning?: { value: number | null; scale?: number; arrows?: ArrowStyle };
+  /**
+   * Where the number sits against tour for the club in hand; null when the
+   * shot has no such number or tour has no reference for the club, and
+   * absent for tiles that have no tour reference at all.
+   */
+  reading?: TourReading | null;
+  /** the Curve tile's bar: hook at the far left, slice at the far right */
+  curve?: CurveReading | null;
 }
+
+const scaled = (value: number | null, scale: number): number | null =>
+  value === null ? null : value * scale;
 
 const direction = (
   value: number | null,
@@ -48,9 +70,9 @@ function faceTile(shot: ShotRowDto): Tile {
       sub:
         shot.faceToPathDeg === null
           ? 'to target'
-          : `to path ${lr(shot.faceToPathDeg, '°')}`,
+          : `to path ${lr(shot.faceToPathDeg, '°', 1, 1, 'diagonal')}`,
       estimate: false,
-      leaning: { value: shot.faceAngleDeg },
+      leaning: { value: shot.faceAngleDeg, arrows: 'diagonal' },
     };
   }
   return {
@@ -59,7 +81,7 @@ function faceTile(shot: ShotRowDto): Tile {
     unit: '°',
     sub: 'from start line + path',
     estimate: true,
-    leaning: { value: shot.estFaceDeg },
+    leaning: { value: shot.estFaceDeg, arrows: 'diagonal' },
   };
 }
 
@@ -71,7 +93,11 @@ function contactSub(shot: ShotRowDto): string {
   return guess === '' ? '' : `~strike ${guess}`;
 }
 
-export function tilesFor(shot: ShotRowDto): Tile[] {
+export function tilesFor(
+  shot: ShotRowDto,
+  tour: TourRow | null,
+  pathRange: PathRange | null,
+): Tile[] {
   return [
     {
       label: 'Ball speed',
@@ -79,6 +105,11 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: 'mph',
       sub: '',
       estimate: false,
+      reading: readTour(
+        'ballSpeedMph',
+        scaled(shot.ballSpeedMs, MS_TO_MPH),
+        tour,
+      ),
     },
     {
       label: 'Club speed',
@@ -86,6 +117,11 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: 'mph',
       sub: '',
       estimate: false,
+      reading: readTour(
+        'clubSpeedMph',
+        scaled(shot.clubSpeedMs, MS_TO_MPH),
+        tour,
+      ),
     },
     {
       label: 'Smash',
@@ -93,6 +129,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: '',
       sub: contactSub(shot),
       estimate: false,
+      reading: readTour('smash', shot.smashFactor, tour),
     },
     {
       label: 'Launch',
@@ -100,6 +137,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: '°',
       sub: `start ${lr(shot.launchDirectionDeg, '°')}`,
       estimate: false,
+      reading: readTour('launchDeg', shot.launchAngleDeg, tour),
     },
     {
       label: 'Spin',
@@ -107,6 +145,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: 'rpm',
       sub: `side ${lr(shot.sidespinRpm, '', 1, 0)}`,
       estimate: false,
+      reading: readTour('spinRpm', shot.backspinRpm, tour),
     },
     {
       label: 'Path',
@@ -114,7 +153,8 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: '°',
       sub: direction(shot.clubPathDeg, 'out-to-in', 'in-to-out'),
       estimate: false,
-      leaning: { value: shot.clubPathDeg },
+      leaning: { value: shot.clubPathDeg, arrows: 'diagonal' },
+      reading: readPathRange(shot.clubPathDeg, pathRange),
     },
     {
       label: 'Attack',
@@ -122,6 +162,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: '°',
       sub: direction(shot.attackAngleDeg, 'descending', 'ascending'),
       estimate: false,
+      reading: readTour('attackDeg', shot.attackAngleDeg, tour),
     },
     faceTile(shot),
     {
@@ -139,6 +180,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       sub: side(shot.curveM),
       leaning: { value: shot.curveM, scale: M_TO_YD },
       estimate: true,
+      curve: readCurve(shot.curveM, shot.carryM),
     },
     {
       label: 'Height',
@@ -146,6 +188,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: 'yd',
       sub: 'apex',
       estimate: true,
+      reading: readTour('heightYd', scaled(shot.apexM, M_TO_YD), tour),
     },
     {
       label: 'Descent',
@@ -153,6 +196,7 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       unit: '°',
       sub: 'landing angle',
       estimate: true,
+      reading: readTour('descentDeg', shot.descentDeg, tour),
     },
   ];
 }
@@ -170,7 +214,7 @@ function TileView({
     : null;
   return (
     <div
-      className={`tile${tile.value === '—' ? ' empty' : ''}${lean ? ` lean-${lean}` : ''}`}
+      className={`tile${tile.value === '—' ? ' empty' : ''}${lean ? ` lean-${lean}${tile.leaning?.arrows === 'diagonal' ? ' diagonal' : ''}` : ''}`}
       style={{ animationDelay: `${index * 35}ms` }}
     >
       <div className="tile-label">
@@ -182,6 +226,7 @@ function TileView({
           <LeanValue
             value={tile.leaning.value}
             scale={tile.leaning.scale}
+            arrows={tile.leaning.arrows}
             unit={tile.unit}
             unitClassName="tile-unit"
           />
@@ -194,6 +239,8 @@ function TileView({
           </>
         )}
       </div>
+      {tile.reading !== undefined && <TourBar reading={tile.reading} />}
+      {tile.curve !== undefined && <CurveBar reading={tile.curve} />}
       <div className="tile-sub">{tile.sub || '\u00a0'}</div>
     </div>
   );
@@ -209,11 +256,17 @@ export function Readout({
   number,
   live,
   color,
+  tour,
+  pathRange,
 }: {
   shot: ShotRowDto;
   number: number;
   live: boolean;
   color: string;
+  /** tour averages for the club, when tour publishes them */
+  tour: TourRow | null;
+  /** the typical tour club path for the club's category, where one is known */
+  pathRange: PathRange | null;
 }): React.JSX.Element {
   // Carry and total run up as the ball flies, so they land with it.
   const carry = useCountUp(shot.carryM, shot.id);
@@ -229,6 +282,9 @@ export function Readout({
             {fmt(carry, M_TO_YD, 0)}
             <span className="hero-unit">yd</span>
           </div>
+          <TourBar
+            reading={readTour('carryYd', scaled(shot.carryM, M_TO_YD), tour)}
+          />
         </div>
         <div className="hero-side">
           <div className="hero-label">
@@ -248,7 +304,7 @@ export function Readout({
         </div>
       </div>
       <div className="tiles">
-        {tilesFor(shot).map((tile, index) => (
+        {tilesFor(shot, tour, pathRange).map((tile, index) => (
           <TileView key={tile.label} index={index} tile={tile} />
         ))}
       </div>

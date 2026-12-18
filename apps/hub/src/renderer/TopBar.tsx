@@ -59,6 +59,8 @@ export function TopBar({
   view,
   onView,
   onHelp,
+  justHit,
+  onJustHit,
   onCalibrate,
 }: {
   snapshot: HubSnapshot;
@@ -66,6 +68,9 @@ export function TopBar({
   view: View;
   onView(view: View): void;
   onHelp(): void;
+  /** just hitting balls: the practice cards are hidden */
+  justHit: boolean;
+  onJustHit(): void;
   onCalibrate(): void;
 }): React.JSX.Element {
   const s = snapshot;
@@ -122,6 +127,14 @@ export function TopBar({
         <span className="dim env" title="altitude the flight model uses">
           {Math.round(s.environment.altitudeM)} m alt
         </span>
+        <button
+          className={`compact${justHit ? ' on' : ''}`}
+          onClick={onJustHit}
+          aria-pressed={justHit}
+          title="Just hit balls: hide the practice cards (J)"
+        >
+          Just hit
+        </button>
         <span className={`ready${s.ballReady ? ' on' : ''}`}>
           {s.ballReady ? 'Ball ready' : 'No ball'}
         </span>

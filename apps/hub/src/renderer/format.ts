@@ -34,6 +34,18 @@ export const magnitude = (
 ): string => (value === null ? '—' : Math.abs(value * scale).toFixed(digits));
 
 /**
+ * Which arrows a reading leans with. Club path and face are drawn diagonal,
+ * up and to the side (Tim, 2026-12-18); start line, spin and where the ball
+ * finishes lean flat.
+ */
+export type ArrowStyle = 'flat' | 'diagonal';
+
+export const ARROWS: Record<ArrowStyle, { left: string; right: string }> = {
+  flat: { left: '←', right: '→' },
+  diagonal: { left: '↖', right: '↗' },
+};
+
+/**
  * A left/right reading with its direction as an arrow on that side instead of
  * a sign (Tim, 2026-12-18): "← 1.6°" leans left, "1.8° →" leans right. Path
  * in-to-out, an open face, a push and a ball right of the line all point
@@ -44,12 +56,13 @@ export const lr = (
   unit = '',
   scale = 1,
   digits = 1,
+  arrows: ArrowStyle = 'flat',
 ): string => {
   if (value === null) return '—';
   const shown = `${magnitude(value, scale, digits)}${unit}`;
   const lean = leanOf(value, scale, digits);
-  if (lean === 'left') return `← ${shown}`;
-  if (lean === 'right') return `${shown} →`;
+  if (lean === 'left') return `${ARROWS[arrows].left} ${shown}`;
+  if (lean === 'right') return `${shown} ${ARROWS[arrows].right}`;
   return shown;
 };
 

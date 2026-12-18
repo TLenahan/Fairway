@@ -17,6 +17,7 @@ import { loadPhrases } from './hum';
 import { LadderCard } from './LadderCard';
 import { LiveView } from './LiveView';
 import { PlanBar } from './PlanBar';
+import { loadJustHit, saveJustHit } from './just-hit';
 import { loadRevealedAt, saveRevealedAt, splitHidden } from './reveal';
 import { SessionView } from './SessionView';
 import { CaptureProps } from './ShotTable';
@@ -54,11 +55,17 @@ export function App(): React.JSX.Element {
   const [openClipId, setOpenClipId] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
+  const [justHit, setJustHit] = useState(loadJustHit);
+  const toggleJustHit = (): void => {
+    saveJustHit(!justHit);
+    setJustHit(!justHit);
+  };
   const [revealedAt, setRevealedAt] = useState(loadRevealedAt);
-  // Balls set to show after the visit are kept off every view until shown.
+  // Balls set to show after the visit are kept off every view until shown;
+  // just hitting shows every ball.
   const { shown: shots, hidden } = splitHidden(
     snapshot?.shots ?? [],
-    revealedAt,
+    justHit ? Number.POSITIVE_INFINITY : revealedAt,
   );
   const reveal = (): void => {
     const at = Math.max(...hidden.map((shot) => shot.capturedAt));
@@ -86,6 +93,7 @@ export function App(): React.JSX.Element {
   const [skippedGuess, setSkippedGuess] = useState<string | null>(null);
   const newest = snapshot?.shots.find((shot) => !shot.discarded) ?? null;
   const guessFor =
+    !justHit &&
     newest &&
     newest.id !== skippedGuess &&
     (newest.guessSide === null || newest.guessDepth === null)
@@ -158,6 +166,10 @@ export function App(): React.JSX.Element {
         return true;
       case '?':
         setHelp(true);
+        return true;
+      case 'j':
+      case 'J':
+        toggleJustHit();
         return true;
       case 'Escape':
       case 'l':
@@ -237,6 +249,8 @@ export function App(): React.JSX.Element {
         view={view}
         onView={setView}
         onHelp={() => setHelp(true)}
+        justHit={justHit}
+        onJustHit={toggleJustHit}
         onCalibrate={() => send({ cmd: 'openWristCalibration' })}
       />
 
@@ -291,17 +305,19 @@ export function App(): React.JSX.Element {
         onEnd={() => send({ cmd: 'endSession' })}
       />
 
-      <DayBar
-        snapshot={snapshot}
-        hiddenCount={hidden.length}
-        onShowAfter={(showAfter) => send({ cmd: 'setShowAfter', showAfter })}
-        onBall={(ball) => send({ cmd: 'setBall', ball })}
-        onDayTag={(tag) => send({ cmd: 'setDayTag', tag })}
-        onReveal={reveal}
-        onEndDay={() => send({ cmd: 'endPracticeDay' })}
-      />
+      {!justHit && (
+        <DayBar
+          snapshot={snapshot}
+          hiddenCount={hidden.length}
+          onShowAfter={(showAfter) => send({ cmd: 'setShowAfter', showAfter })}
+          onBall={(ball) => send({ cmd: 'setBall', ball })}
+          onDayTag={(tag) => send({ cmd: 'setDayTag', tag })}
+          onReveal={reveal}
+          onEndDay={() => send({ cmd: 'endPracticeDay' })}
+        />
+      )}
 
-      {snapshot.trainingDay && (
+      {!justHit && snapshot.trainingDay && (
         <PlanBar
           plan={snapshot.trainingDay}
           visit={snapshot.activeVisit}
@@ -313,7 +329,7 @@ export function App(): React.JSX.Element {
         />
       )}
 
-      {view === 'live' && snapshot.wedgeGame && (
+      {view === 'live' && !justHit && snapshot.wedgeGame && (
         <ExperimentCard
           game={snapshot.wedgeGame}
           full={false}
@@ -325,6 +341,7 @@ export function App(): React.JSX.Element {
       )}
 
       {view === 'live' &&
+        !justHit &&
         snapshot.ladderWedges &&
         (snapshot.activeVisit === null ||
           snapshot.activeVisit.kind === 'free') && (
@@ -338,7 +355,7 @@ export function App(): React.JSX.Element {
           />
         )}
 
-      {view === 'live' && snapshot.focus && (
+      {view === 'live' && !justHit && snapshot.focus && (
         <FocusCard
           focus={snapshot.focus}
           full={false}
@@ -370,6 +387,7 @@ export function App(): React.JSX.Element {
             focus={focus}
             following={selectedId === null}
             ballReady={snapshot.ballReady}
+            altitudeM={snapshot.environment.altitudeM}
             activeClub={activeClub}
             hiddenCount={hidden.length}
             onSelect={setSelectedId}

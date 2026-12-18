@@ -413,10 +413,14 @@ export function StrikeFacts({ shot }: { shot: ShotRowDto }): React.JSX.Element {
     ['Carry', `${fmt(shot.carryM, M_TO_YD, 0)} yd`],
     ['Ball', `${fmt(shot.ballSpeedMs, MS_TO_MPH)} mph`],
     ['Smash', smash(shot.smashFactor)],
-    ['Path', <LeanValue value={shot.clubPathDeg} unit="°" />],
+    ['Path', <LeanValue value={shot.clubPathDeg} unit="°" arrows="diagonal" />],
     [
       shot.faceAngleDeg === null ? '~Face' : 'Face',
-      <LeanValue value={shot.faceAngleDeg ?? shot.estFaceDeg} unit="°" />,
+      <LeanValue
+        value={shot.faceAngleDeg ?? shot.estFaceDeg}
+        unit="°"
+        arrows="diagonal"
+      />,
     ],
     ['AoA', `${deg(shot.attackAngleDeg)}°`],
     ['~Strike', STRIKE_GUESS_LABEL[shot.estStrike ?? 'centred'] || 'centred'],
@@ -531,8 +535,8 @@ export function ImpactView({
               <span className="dim"> yd</span>
             </span>
             <span className="rail-meta dim">
-              path {lr(entry.shot.clubPathDeg)} · ~face{' '}
-              {lr(entry.shot.estFaceDeg)}
+              path {lr(entry.shot.clubPathDeg, '', 1, 1, 'diagonal')} · ~face{' '}
+              {lr(entry.shot.estFaceDeg, '', 1, 1, 'diagonal')}
             </span>
           </button>
         ))}
