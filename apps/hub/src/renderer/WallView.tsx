@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { Clip, ClipView, ImpactFrames } from '@golf/types';
 
 import { ShotRowDto } from '../shared/protocol';
-import { ClipPlayer, FrameViewer, StrikeFacts } from './ImpactView';
+import { ClipPlayer, FrameViewer } from './ImpactView';
 import { CaptureProps } from './ShotTable';
 import {
   WALL_PANEL_LABEL,
@@ -28,21 +28,32 @@ const clipFor = (entry: CapturedShot, view: ClipView): Clip | null =>
   entry.clips.find((clip) => clip.view === view) ?? null;
 
 /**
- * Everything about one strike at once, for a wide monitor: the swing video
- * and the impact frames side by side, with the numbers beside them. It
- * follows the newest shot with a clip or frames unless one is picked, and
- * plays each new one on a loop. Which panels show, their order and their
- * widths are yours to change (Layout), and kept in this browser.
+ * The Live view with the swing video and impact frames beside it, for a wide
+ * monitor (Tim, 2026-12-18). Every panel shows the shot the Live view shows:
+ * the newest, or the one picked, and the videos play each new one on a loop.
+ * Which panels show, their order and their widths are yours to change
+ * (Layout), and kept in this browser.
  */
 export function WallView({
   shots,
   numbers,
+  focus,
+  following,
+  onSelect,
+  live,
   capture,
   keys,
   standalone,
 }: {
   shots: ShotRowDto[];
   numbers: Map<string, number>;
+  /** the shot the Live view shows */
+  focus: ShotRowDto | null;
+  following: boolean;
+  /** pick a shot; null goes back to the latest */
+  onSelect(shotId: string | null): void;
+  /** the Live view, readout and plots, for its panel */
+  live: React.ReactNode;
   capture: CaptureProps;
   /** off while an overlay owns the keyboard */
   keys: boolean;
@@ -51,7 +62,6 @@ export function WallView({
 }): React.JSX.Element {
   const [layout, setLayout] = useState<WallLayout>(loadWallLayout);
   const [editing, setEditing] = useState(false);
-  const [pickedId, setPickedId] = useState<string | null>(null);
   const row = useRef<HTMLDivElement>(null);
 
   const change = (next: WallLayout): void => {
@@ -59,22 +69,12 @@ export function WallView({
     saveWallLayout(next);
   };
 
-  const captured: CapturedShot[] = shots
-    .map((shot) => ({
-      shot,
-      sets: capture.framesByShot.get(shot.id) ?? [],
-      clips: capture.clipsByShot.get(shot.id) ?? [],
-    }))
-    .filter((c) => c.sets.length > 0 || c.clips.length > 0);
-  const current =
-    captured.find((c) => c.shot.id === pickedId) ?? captured[0] ?? null;
-  const following = pickedId === null || current?.shot.id !== pickedId;
-
-  // A picked shot that left the session (a new session started) lets go.
-  useEffect(() => {
-    if (pickedId !== null && !captured.some((c) => c.shot.id === pickedId))
-      setPickedId(null);
+  const capturedOf = (shot: ShotRowDto): CapturedShot => ({
+    shot,
+    sets: capture.framesByShot.get(shot.id) ?? [],
+    clips: capture.clipsByShot.get(shot.id) ?? [],
   });
+  const current = focus ? capturedOf(focus) : null;
 
   /** Drags the divider after slot `index`, measured against the row's width. */
   const startDrag = (
@@ -104,8 +104,8 @@ export function WallView({
   };
 
   const panelBody = (panel: WallPanel): React.JSX.Element => {
-    if (!current)
-      return <div className="dim pad">No shot with a clip or frames yet.</div>;
+    if (panel === 'live') return <div className="wall-live">{live}</div>;
+    if (!current) return <div className="dim pad">No shot yet.</div>;
     switch (panel) {
       case 'down_the_line':
       case 'face_on': {
@@ -132,16 +132,6 @@ export function WallView({
           <div className="dim pad">No impact frames for this shot.</div>
         );
       }
-      case 'numbers':
-        return (
-          <div className="wall-numbers">
-            <div className="wall-shot">
-              Shot {numbers.get(current.shot.id)}
-              <span className="dim"> · {current.shot.clubName}</span>
-            </div>
-            <StrikeFacts shot={current.shot} />
-          </div>
-        );
     }
   };
 
@@ -151,23 +141,27 @@ export function WallView({
     <div className="wall-view">
       <header className="wall-head">
         <select
-          value={current?.shot.id ?? ''}
+          value={focus?.id ?? ''}
           onChange={(event) => {
             const id = event.target.value;
-            setPickedId(id === captured[0]?.shot.id ? null : id);
+            onSelect(id === shots[0]?.id ? null : id);
           }}
-          disabled={captured.length === 0}
+          disabled={shots.length === 0}
         >
-          {captured.map((entry) => (
-            <option key={entry.shot.id} value={entry.shot.id}>
-              Shot {numbers.get(entry.shot.id)} · {entry.shot.clubName}
-            </option>
-          ))}
+          {shots.map((shot) => {
+            const { sets, clips } = capturedOf(shot);
+            return (
+              <option key={shot.id} value={shot.id}>
+                Shot {numbers.get(shot.id)} · {shot.clubName}
+                {sets.length + clips.length > 0 ? ' · video' : ''}
+              </option>
+            );
+          })}
         </select>
         {following ? (
           <span className="dim">Following the latest shot</span>
         ) : (
-          <button onClick={() => setPickedId(null)}>Back to latest</button>
+          <button onClick={() => onSelect(null)}>Back to latest</button>
         )}
         <span className="spacer" />
         {!standalone && (

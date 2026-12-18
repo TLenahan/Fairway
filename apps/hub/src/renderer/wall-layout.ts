@@ -10,7 +10,7 @@ export const WALL_PANELS = [
   'down_the_line',
   'face_on',
   'impact',
-  'numbers',
+  'live',
 ] as const;
 export type WallPanel = (typeof WALL_PANELS)[number];
 
@@ -18,7 +18,7 @@ export const WALL_PANEL_LABEL: Record<WallPanel, string> = {
   down_the_line: 'Down the line video',
   face_on: 'Face on video',
   impact: 'Impact frames',
-  numbers: 'Numbers',
+  live: 'Live view',
 };
 
 const PanelSlotSchema = z.object({
@@ -36,9 +36,9 @@ export const MIN_SHARE = 0.08;
 
 export const DEFAULT_WALL_LAYOUT: WallLayout = {
   slots: [
-    { panel: 'down_the_line', share: 0.42 },
-    { panel: 'impact', share: 0.42 },
-    { panel: 'numbers', share: 0.16 },
+    { panel: 'down_the_line', share: 0.28 },
+    { panel: 'impact', share: 0.22 },
+    { panel: 'live', share: 0.5 },
   ],
 };
 

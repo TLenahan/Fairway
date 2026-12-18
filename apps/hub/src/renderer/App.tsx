@@ -227,18 +227,36 @@ export function App(): React.JSX.Element {
 
   const flashClub = clubs.find((club) => club.id === flash) ?? null;
 
+  const liveView = (
+    <LiveView
+      shots={shots}
+      clubs={clubs}
+      numbers={numbers}
+      focus={focus}
+      following={selectedId === null}
+      ballReady={snapshot.ballReady}
+      altitudeM={snapshot.environment.altitudeM}
+      activeClub={activeClub}
+      hiddenCount={hidden.length}
+      onSelect={setSelectedId}
+    />
+  );
+  const wallView = (ownWindow: boolean): React.JSX.Element => (
+    <WallView
+      shots={shots}
+      numbers={numbers}
+      focus={focus}
+      following={selectedId === null}
+      onSelect={setSelectedId}
+      live={liveView}
+      capture={capture}
+      keys={!overlay}
+      standalone={ownWindow}
+    />
+  );
+
   if (standalone) {
-    return (
-      <div className="app wall-only">
-        <WallView
-          shots={shots}
-          numbers={numbers}
-          capture={capture}
-          keys={!overlay}
-          standalone
-        />
-      </div>
-    );
+    return <div className="app wall-only">{wallView(true)}</div>;
   }
 
   return (
@@ -379,20 +397,7 @@ export function App(): React.JSX.Element {
       )}
 
       <main className="main">
-        {view === 'live' && (
-          <LiveView
-            shots={shots}
-            clubs={clubs}
-            numbers={numbers}
-            focus={focus}
-            following={selectedId === null}
-            ballReady={snapshot.ballReady}
-            altitudeM={snapshot.environment.altitudeM}
-            activeClub={activeClub}
-            hiddenCount={hidden.length}
-            onSelect={setSelectedId}
-          />
-        )}
+        {view === 'live' && liveView}
         {view === 'session' && (
           <SessionView
             shots={shots}
@@ -412,15 +417,7 @@ export function App(): React.JSX.Element {
             keys={!overlay}
           />
         )}
-        {view === 'wall' && (
-          <WallView
-            shots={shots}
-            numbers={numbers}
-            capture={capture}
-            keys={!overlay}
-            standalone={false}
-          />
-        )}
+        {view === 'wall' && wallView(false)}
         {view === 'insights' && (
           <InsightsView
             insights={insights}

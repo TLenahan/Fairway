@@ -255,20 +255,20 @@
       .tile.lean-right, .tile.lean-left { background-repeat: repeat, no-repeat; background-size: 28px 28px, auto; }
       .tile.lean-right {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M10 7l7 7-7 7' fill='none' stroke='%23c8f04a' stroke-opacity='0.13' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
-        animation: tile-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both, lean-right 0.6s linear infinite;
+        animation: tile-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both, lean-right 1s linear infinite;
       }
       .tile.lean-left {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M18 7l-7 7 7 7' fill='none' stroke='%23c8f04a' stroke-opacity='0.13' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
-        animation: tile-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both, lean-left 0.6s linear infinite;
+        animation: tile-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both, lean-left 1s linear infinite;
       }
       .tile.lean-right.diagonal, .tile.lean-left.diagonal { background-size: 28px 28px, auto; }
       .tile.lean-right.diagonal {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M9 9h10v10' fill='none' stroke='%23c8f04a' stroke-opacity='0.13' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
-        animation: tile-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both, lean-up-right 0.6s linear infinite;
+        animation: tile-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both, lean-up-right 1s linear infinite;
       }
       .tile.lean-left.diagonal {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M19 9H9v10' fill='none' stroke='%23c8f04a' stroke-opacity='0.13' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
-        animation: tile-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both, lean-up-left 0.6s linear infinite;
+        animation: tile-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both, lean-up-left 1s linear infinite;
       }
       @keyframes lean-up-right { from { background-position: 0 0, 0 0; } to { background-position: 28px -28px, 0 0; } }
       @keyframes lean-up-left { from { background-position: 0 0, 0 0; } to { background-position: -28px -28px, 0 0; } }
@@ -467,10 +467,8 @@
       .wall-divider:hover::after, .wall-divider.editing::after { background: var(--line-strong); }
       .wall-view .clip-player video { max-height: calc(100vh - 190px); }
       .wall-view .frame-box, .wall-view .camera figcaption { max-width: none; }
-      .wall-numbers { display: flex; flex-direction: column; gap: 12px; }
-      .wall-shot { font: 700 22px/1.2 var(--num); }
-      .wall-numbers .strike-facts { flex-direction: column; }
-      .wall-numbers .fact-value { font-size: 30px; }
+      .wall-panel:has(.wall-live) { overflow: hidden; padding: 0; background: none; border: none; box-shadow: none; }
+      .wall-live { height: 100%; min-height: 0; }
 
       /* ── insights ── */
       .insights-view { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }

@@ -25,11 +25,11 @@ const memory = (initial: string | null = null) => {
 };
 
 describe('wall layout', () => {
-  it('opens with the swing video and impact frames side by side, numbers beside', () => {
+  it('opens with the swing video and impact frames side by side, the Live view beside', () => {
     expect(DEFAULT_WALL_LAYOUT.slots.map((s) => s.panel)).toEqual([
       'down_the_line',
       'impact',
-      'numbers',
+      'live',
     ]);
     expect(total(DEFAULT_WALL_LAYOUT)).toBeCloseTo(1);
     expect(hiddenPanels(DEFAULT_WALL_LAYOUT)).toEqual(['face_on']);
@@ -40,19 +40,19 @@ describe('wall layout', () => {
     expect(moved.slots.map((s) => s.panel)).toEqual([
       'impact',
       'down_the_line',
-      'numbers',
+      'live',
     ]);
     expect(movePanel(moved, 'impact', -1)).toBe(moved);
-    expect(movePanel(moved, 'numbers', 1)).toBe(moved);
+    expect(movePanel(moved, 'live', 1)).toBe(moved);
   });
 
   it('hides a panel and lets the others fill its width', () => {
-    const hidden = hidePanel(DEFAULT_WALL_LAYOUT, 'numbers');
+    const hidden = hidePanel(DEFAULT_WALL_LAYOUT, 'live');
     expect(hidden.slots.map((s) => s.panel)).toEqual([
       'down_the_line',
       'impact',
     ]);
-    expect(hidden.slots[0].share).toBeCloseTo(0.5);
+    expect(hidden.slots[0].share).toBeCloseTo(0.56);
     expect(total(hidden)).toBeCloseTo(1);
   });
 
@@ -61,7 +61,7 @@ describe('wall layout', () => {
     expect(shown.slots.map((s) => s.panel)).toEqual([
       'down_the_line',
       'impact',
-      'numbers',
+      'live',
       'face_on',
     ]);
     expect(shown.slots[3].share).toBeCloseTo(0.25);
@@ -71,8 +71,8 @@ describe('wall layout', () => {
 
   it('drags a divider between two panels, never below the narrowest share', () => {
     const wider = moveDivider(DEFAULT_WALL_LAYOUT, 0, 0.1);
-    expect(wider.slots[0].share).toBeCloseTo(0.52);
-    expect(wider.slots[1].share).toBeCloseTo(0.32);
+    expect(wider.slots[0].share).toBeCloseTo(0.38);
+    expect(wider.slots[1].share).toBeCloseTo(0.12);
     expect(total(wider)).toBeCloseTo(1);
     const squeezed = moveDivider(DEFAULT_WALL_LAYOUT, 0, 5);
     expect(squeezed.slots[1].share).toBeCloseTo(MIN_SHARE);
@@ -81,7 +81,7 @@ describe('wall layout', () => {
 
   it('keeps the layout in this browser and reads it back', () => {
     const storage = memory();
-    const layout = hidePanel(DEFAULT_WALL_LAYOUT, 'numbers');
+    const layout = hidePanel(DEFAULT_WALL_LAYOUT, 'live');
     saveWallLayout(layout, storage);
     expect(loadWallLayout(storage)).toEqual(layout);
   });
@@ -102,12 +102,12 @@ describe('wall layout', () => {
           slots: [
             { panel: 'impact', share: 2 },
             { panel: 'impact', share: 1 },
-            { panel: 'numbers', share: 2 },
+            { panel: 'live', share: 2 },
           ],
         }),
       ),
     );
-    expect(layout.slots.map((s) => s.panel)).toEqual(['impact', 'numbers']);
+    expect(layout.slots.map((s) => s.panel)).toEqual(['impact', 'live']);
     expect(total(layout)).toBeCloseTo(1);
   });
 });
