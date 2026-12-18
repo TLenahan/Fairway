@@ -339,6 +339,40 @@ describe('a focus at work (training design §2, §5, §12)', () => {
     expect(p.parked).toBeNull();
   });
 
+  it('with no morning on a look day, the look still comes before that day’s work', () => {
+    const fail = (i: number, cueId: string): FocusDay =>
+      day(
+        i,
+        [visit(1, cueId, 2.9), visit(2, cueId, 2.9), visit(3, cueId, 2.9)],
+        1.2,
+      );
+    const next = cue('next', 'work', dayName(4));
+    const days = [...pickDays(), fail(3, 'hum-a'), fail(4, 'hum-a')];
+    for (let i = 5; i <= 8; i += 1) days.push(day(i, [], 1.2));
+    days.push(fail(9, 'next'));
+    // day 10: check skipped, the second cue fails
+    days.push({ ...fail(10, 'next'), morning: null });
+    const p = focusProgress(focus, [...PICKS, next], days, dayName(10));
+    expect(p.step3.passedOn).toBe(dayName(10));
+    expect(p.parked).toBeNull();
+  });
+
+  it('today’s morning stays out of the estimate until whole; readings sit at the days worked before them', () => {
+    const half = day(3, []);
+    const partial: FocusDay = {
+      ...half,
+      morning: half.morning && { ...half.morning, complete: false },
+    };
+    const a = focusProgress(focus, PICKS, [...pickDays(), partial], dayName(3));
+    const b = focusProgress(focus, PICKS, pickDays(), dayName(3));
+    expect(a.step3.mornings).toBe(b.step3.mornings);
+    expect(a.learning).toEqual(b.learning);
+    // a morning-only day doesn't add a day of work
+    const c = focusProgress(focus, PICKS, [...pickDays(), half], dayName(4));
+    expect(c.step3.mornings).toBe(b.step3.mornings + 1);
+    expect(c.learning.dose).toBe(2);
+  });
+
   it('after step 1 has passed, a new cue’s block that falls short asks for another cue', () => {
     const work = (i: number, cueId: string, at: number): FocusDay =>
       day(i, [visit(1, cueId, at), visit(2, cueId, at), visit(3, cueId, at)]);

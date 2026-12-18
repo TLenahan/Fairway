@@ -437,7 +437,9 @@ export function focusProgress(
     if (parked) break;
     // a morning counts once whole (ball 1 of the first work visit in), or
     // once its day is past: no verdict moves part way through a morning
-    const morningWhole = d.day < today || (d.morning?.complete ?? false);
+    // (a work visit under way ends the morning too, whole or not)
+    const morningWhole =
+      d.day < today || (d.morning?.complete ?? false) || d.work.length > 0;
     if (d.morning && morningWhole) {
       const score = morningScore(
         'average',
@@ -454,7 +456,8 @@ export function focusProgress(
       }
     }
     // step 3, at the weekly looks, from every morning since the focus began;
-    // judged on the morning, before the day's work
+    // judged on the morning, before the day's work: a step-3 pass confirms
+    // the change whatever steps 1 and 2 say (§12, the four steps, 4)
     if (step3PassedOn === null && isWeeklyLook(d.index) && morningWhole) {
       const verdict = judgeStep3(morningGains, baselineGains, agreed);
       looks.push({ day: d.day, index: d.index, verdict });
