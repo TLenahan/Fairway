@@ -1,16 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { Clip, ClipView, ImpactFrames } from '@golf/types';
 
 import { ShotRowDto } from '../shared/protocol';
-import {
-  SWING_SPEEDS,
-  SwingSync,
-  burstFrame,
-  onImpact,
-  stepBurst,
-} from './clip-sync';
-import { contactFrame, frameLayout } from './frames';
+import { SWING_SPEEDS, SwingSync } from './clip-sync';
 import { ClipPlayer, FrameViewer } from './ImpactView';
 import { CaptureProps } from './ShotTable';
 import { useKeys } from './use-keys';
@@ -93,70 +86,22 @@ export function WallView({
   });
   const current = focus ? capturedOf(focus) : null;
 
-  // The EYE MINI burst sits inside the videos' impact frame (see burstFrame):
-  // the shared controls step through it there, and it follows the videos.
-  const burstSet = current?.sets[0] ?? null;
-  const burstLayout = burstSet ? frameLayout(burstSet.frames) : null;
-  const burstLast = Math.max(0, (burstLayout?.length ?? 1) - 1);
-  const contact = burstLayout ? contactFrame(burstLayout) : 0;
-  const held = useRef(contact);
-  const [burstShown, setBurstShown] = useState(contact);
-  useEffect(() => {
-    held.current = contact;
-    setBurstShown(contact);
-  }, [burstSet?.id, contact]);
-  useEffect(
-    () =>
-      sync.onTick(() => {
-        const at = sync.position();
-        if (!at) return;
-        const next = burstFrame(at.fromImpact, at.frameS, held.current, burstLast);
-        setBurstShown((shown) => (shown === next ? shown : next));
-      }),
-    [sync, burstLast],
-  );
-
-  const toImpact = (): void => {
-    held.current = contact;
-    sync.toImpact();
-  };
-  const step = (direction: 1 | -1): void => {
-    const at = sync.position();
-    const result = stepBurst(
-      at !== null && at.paused && onImpact(at.fromImpact, at.frameS),
-      held.current,
-      burstLast,
-      direction,
-    );
-    held.current = result.held;
-    if (!result.moveVideos) {
-      sync.pause();
-      setBurstShown(result.held);
-      return;
-    }
-    // Stepping onto the impact frame enters the burst from the side it came from.
-    if (at && onImpact(at.fromImpact + direction * at.frameS, at.frameS)) {
-      held.current = direction > 0 ? 0 : burstLast;
-    }
-    sync.step(direction);
-  };
-
   useKeys((event) => {
     switch (event.key) {
       case 'ArrowLeft':
       case ',':
-        step(-1);
+        sync.step(-1);
         return true;
       case 'ArrowRight':
       case '.':
-        step(1);
+        sync.step(1);
         return true;
       case ' ':
       case 'k':
         sync.playPause();
         return true;
       case 'i':
-        toImpact();
+        sync.toImpact();
         return true;
       default:
         return false;
@@ -208,13 +153,12 @@ export function WallView({
       case 'impact': {
         const set = current.sets[0];
         return set ? (
-          // Driven by the swing videos' shared controls when there are videos.
+          // Its own scrubber; the arrow keys go to the swing videos when there are any.
           <FrameViewer
             key={set.id}
             set={set}
             keys={keys && !editing && current.clips.length === 0}
             autoPlay
-            frameIndex={current.clips.length > 0 ? burstShown : undefined}
             compact
           />
         ) : (
@@ -322,14 +266,14 @@ export function WallView({
                 <button onClick={() => sync.playPause()} title="Play / pause (Space)">
                   ▶❚❚
                 </button>
-                <button onClick={toImpact} title="Pause both on impact (I)">
+                <button onClick={() => sync.toImpact()} title="Pause both on impact (I)">
                   Impact
                 </button>
                 <div className="pair">
-                  <button onClick={() => step(-1)} title="Back one frame (←)">
+                  <button onClick={() => sync.step(-1)} title="Back one frame (←)">
                     ‹
                   </button>
-                  <button onClick={() => step(1)} title="Forward one frame (→)">
+                  <button onClick={() => sync.step(1)} title="Forward one frame (→)">
                     ›
                   </button>
                 </div>

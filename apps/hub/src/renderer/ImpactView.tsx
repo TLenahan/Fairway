@@ -15,7 +15,7 @@ import {
   STRIKE_GUESS_LABEL,
 } from './format';
 import { LeanValue } from './LeanValue';
-import { frameAt, frameLayout } from './frames';
+import { contactFrame, frameAt, frameLayout } from './frames';
 import { SwingSync } from './clip-sync';
 import { pictureRect, poseFrameAt, skeletonLines } from './pose-overlay';
 import { CaptureProps, VIEW_LABEL } from './ShotTable';
@@ -40,35 +40,28 @@ const frameSrc = (set: ImpactFrames, name: string): string =>
 
 /**
  * The strike, frame by frame: both cameras side by side on one scrubber,
- * opening on the middle frame, with playback for watching the face arrive.
+ * opening on the contact frame, with playback for watching the face arrive.
  * Every frame is fetched up front so scrubbing never waits on the network.
  */
 export function FrameViewer({
   set,
   keys,
   autoPlay = false,
-  frameIndex,
   compact = false,
 }: {
   set: ImpactFrames;
   keys: boolean;
   /** start playing on open, looping, as the Wall does for each new shot */
   autoPlay?: boolean;
-  /**
-   * The frame to show, set from outside: the Wall drives the frames from the
-   * swing videos' shared controls, so this viewer shows only the frames.
-   */
-  frameIndex?: number;
-  /** the frames only, no thumbnails or stills, to fit a panel (the Wall) */
+  /** frames and scrubber only, no thumbnails or stills, to fit a panel (the Wall) */
   compact?: boolean;
 }): React.JSX.Element {
-  const driven = frameIndex !== undefined;
   const layout = frameLayout(set.frames);
   const last = Math.max(0, layout.length - 1);
-  const [index, setIndex] = useState(Math.floor(layout.length / 2));
+  const [index, setIndex] = useState(() => contactFrame(layout));
   const [playing, setPlaying] = useState(autoPlay);
   const [fps, setFps] = useState(PLAYBACK_FPS[1]);
-  const shown = Math.max(0, Math.min(frameIndex ?? index, last));
+  const shown = Math.min(index, last);
 
   useEffect(() => {
     const images = set.frames.map((name) => {
@@ -82,13 +75,13 @@ export function FrameViewer({
   }, [set]);
 
   useEffect(() => {
-    if (driven || !playing || layout.length < 2) return;
+    if (!playing || layout.length < 2) return;
     const timer = window.setInterval(
       () => setIndex((i) => (Math.min(i, last) >= last ? 0 : i + 1)),
       1000 / fps,
     );
     return () => window.clearInterval(timer);
-  }, [driven, playing, fps, last, layout.length]);
+  }, [playing, fps, last, layout.length]);
 
   const step = (delta: number): void => {
     setPlaying(false);
@@ -118,7 +111,7 @@ export function FrameViewer({
       default:
         return false;
     }
-  }, keys && !driven);
+  }, keys);
 
   return (
     <div className="frame-viewer">
@@ -148,7 +141,7 @@ export function FrameViewer({
         </div>
       )}
 
-      {!driven && layout.length > 1 && (
+      {layout.length > 1 && (
         <div className="scrubber">
           <button
             className="icon-button"

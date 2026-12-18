@@ -50,7 +50,6 @@ export class SwingSync {
   /** each video's frame rate, for stepping a frame */
   private readonly rates = new Map<SyncedVideo, number>();
   private readonly ownChange = new Map<SyncedVideo, number>();
-  private readonly listeners = new Set<() => void>();
   private frame = 0;
 
   constructor(
@@ -80,23 +79,6 @@ export class SwingSync {
     };
   }
 
-  /** Called on every animation frame while videos play or sit, to follow them. */
-  onTick(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  }
-
-  /** Where the leading video is against its impact (seconds, negative before), and one frame's length. */
-  position(): { fromImpact: number; frameS: number; paused: boolean } | null {
-    const leader = this.leader();
-    if (!leader) return null;
-    return {
-      fromImpact: leader.currentTime - (this.impacts.get(leader) ?? 0),
-      frameS: 1 / (this.rates.get(leader) || 120),
-      paused: leader.paused,
-    };
-  }
-
   /** Pauses every video on its impact. */
   toImpact(): void {
     for (const [video, impact] of this.impacts) {
@@ -104,14 +86,6 @@ export class SwingSync {
       video.pause();
       video.currentTime = impact;
     }
-  }
-
-  /** Pauses every video where it is. */
-  pause(): void {
-    const leader = this.leader();
-    if (!leader) return;
-    this.mark(leader);
-    leader.pause();
   }
 
   /** Plays or pauses every video together. */
@@ -211,43 +185,7 @@ export class SwingSync {
         }
       }
     }
-    for (const listener of this.listeners) listener();
     this.frame = this.impacts.size > 0 ? this.schedule(this.tick) : 0;
   };
 }
 
-/** Whether a moment `fromImpact` seconds from impact falls in the impact frame. */
-export function onImpact(fromImpact: number, frameS: number): boolean {
-  return Math.abs(fromImpact) < frameS / 2;
-}
-
-/**
- * The EYE MINI frame that goes with the swing videos' moment. Its whole burst
- * (thousands of frames a second) lies inside the videos' impact frame: before
- * it the club is still coming, after it the ball has gone, and on it the
- * frame stepped to (`held`) shows.
- */
-export function burstFrame(
-  fromImpact: number,
-  frameS: number,
-  held: number,
-  last: number,
-): number {
-  if (onImpact(fromImpact, frameS)) return held;
-  return fromImpact < 0 ? 0 : last;
-}
-
-/**
- * One step of the shared controls. On the impact frame a step walks the EYE
- * MINI burst first; past either end of it, the videos move a frame.
- */
-export function stepBurst(
-  atImpact: boolean,
-  held: number,
-  last: number,
-  direction: 1 | -1,
-): { held: number; moveVideos: boolean } {
-  const next = held + direction;
-  if (atImpact && next >= 0 && next <= last) return { held: next, moveVideos: false };
-  return { held, moveVideos: true };
-}
