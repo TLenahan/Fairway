@@ -80,6 +80,8 @@ describe('buildSnapshot', () => {
       trainingDay: null,
       wedgeGame: null,
       focus: null,
+      strokes: null,
+      focusRefused: null,
       environment: ENVIRONMENT,
     }).shots;
 
@@ -114,6 +116,8 @@ describe('buildSnapshot', () => {
       trainingDay: null,
       wedgeGame: null,
       focus: null,
+      strokes: null,
+      focusRefused: null,
       environment: ENVIRONMENT,
     });
     expect(count).toBeLessThan(MAX_SHOT_ROWS);

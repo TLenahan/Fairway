@@ -364,6 +364,8 @@ export function App(): React.JSX.Element {
             plan={snapshot.trainingDay}
             wedgeGame={snapshot.wedgeGame}
             focus={snapshot.focus}
+            strokes={snapshot.strokes}
+            focusRefused={snapshot.focusRefused}
             send={send}
           />
         )}

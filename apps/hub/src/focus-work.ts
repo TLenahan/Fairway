@@ -103,9 +103,14 @@ export class FocusWork {
   }
 
   /** What today's plan is built around; null with no focus. */
+  /** A focus chosen today starts tomorrow: today's plan is the plain one. */
+  private waiting(loaded: Loaded): boolean {
+    return loaded.focus.startedDay > practiceDayOf(this.now());
+  }
+
   planFocus(): PlanFocus | null {
     const loaded = this.loaded;
-    if (!loaded) return null;
+    if (!loaded || this.waiting(loaded)) return null;
     const main = resolvePlanClubs(this.clubs, this.settings);
     const other = loaded.focus.clubId === main.iron ? main.driver : main.iron;
     return {
@@ -125,7 +130,7 @@ export class FocusWork {
     cuedShowAfter: ShowAfter;
   } | null {
     const loaded = this.loaded;
-    if (!loaded) return null;
+    if (!loaded || this.waiting(loaded)) return null;
     const { progress, cues } = loaded;
     // the move's number after each cued ball until step 1 passes (§1)
     const cuedShowAfter: ShowAfter =
@@ -232,6 +237,8 @@ export class FocusWork {
       spread: spreadShown,
       agreed: progress.agreed,
       startedDay: focus.startedDay,
+      waiting: this.waiting(loaded),
+      targetFromCoach: focus.targetFrom === 'coach',
       day,
       cues: cues.map((c) => ({
         id: c.id,

@@ -24,6 +24,7 @@ import {
   Environment,
   GuessDepth,
   GuessSide,
+  Move,
   Prediction,
   Session,
   ShotIntent,
@@ -238,6 +239,42 @@ export interface CueWire {
   reason: string | null;
 }
 
+/** A move a miss's good and bad balls back, in shown units. */
+export interface MoveOfferWire {
+  move: Move;
+  label: string;
+  unit: string;
+  baseline: number;
+  target: number;
+  spread: number;
+}
+
+/** One miss priced (§3): strokes a round, its range, the share back in 10 days. */
+export interface MissWire {
+  id: string;
+  clubId: string;
+  clubName: string;
+  label: string;
+  kind: 'average' | 'spread';
+  cost: number;
+  costRange: [number, number];
+  share: number;
+  value: number;
+  balls: number;
+  moves: MoveOfferWire[];
+}
+
+/** What to work on next: shown while no focus is open (§3, §12). */
+export interface StrokesWire {
+  /** baseline days still to play before a focus can start */
+  daysLeft: number;
+  /** most valuable first */
+  misses: MissWire[];
+  /** every move a coach can set a target for */
+  allMoves: { move: Move; label: string; unit: string }[];
+  cueMaxChars: number;
+}
+
 /** The focus at work: its move, its cue and the proof steps (§2, §5, §12). */
 export interface FocusWire {
   clubName: string;
@@ -250,6 +287,10 @@ export interface FocusWire {
   /** the agreed change, in spreads */
   agreed: number;
   startedDay: string;
+  /** chosen today: it starts on `startedDay` */
+  waiting: boolean;
+  /** the target was set with a coach, not backed by the good balls */
+  targetFromCoach: boolean;
   /** the focus's own practice day today */
   day: number;
   cues: CueWire[];
@@ -336,6 +377,10 @@ export interface HubSnapshot {
   wedgeGame: WedgeGameWire | null;
   /** null with no focus open */
   focus: FocusWire | null;
+  /** null while a focus is open */
+  strokes: StrokesWire | null;
+  /** why the last start-a-focus tap was refused; null when it wasn't */
+  focusRefused: string | null;
 }
 
 /** The wrist calibration as the UI shows it. */
@@ -358,6 +403,15 @@ export type HubCommand =
   | { cmd: 'chooseCue'; cueId: string }
   | { cmd: 'writeCue'; text: string }
   | { cmd: 'setCueInHead'; sessionId: string; answer: CueInHead }
+  | {
+      cmd: 'startFocus';
+      clubId: string;
+      missId: string | null;
+      move: Move;
+      /** a coach-set target, shown units; null takes the good balls' */
+      target: number | null;
+      cues: [string, string];
+    }
   | { cmd: 'endPracticeDay' }
   | { cmd: 'selectClub'; clubId: string }
   | { cmd: 'setActiveIntent'; intent: ShotIntent }

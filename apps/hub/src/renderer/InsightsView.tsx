@@ -3,12 +3,14 @@ import {
   HubInsightsPayload,
   FocusWire,
   RecapsPayload,
+  StrokesWire,
   TrainingDayWire,
   WedgeGameWire,
 } from '../shared/protocol';
 import { CoachPanel } from './CoachPanel';
 import { ExperimentCard } from './ExperimentCard';
 import { FocusCard } from './FocusCard';
+import { StrokesCard } from './StrokesCard';
 import { InsightsPanel } from './InsightsPanel';
 import { WarmUpCard } from './WarmUpCard';
 
@@ -19,6 +21,8 @@ export function InsightsView({
   plan,
   wedgeGame,
   focus,
+  strokes,
+  focusRefused,
   send,
 }: {
   insights: HubInsightsPayload | null;
@@ -26,6 +30,8 @@ export function InsightsView({
   plan: TrainingDayWire | null;
   wedgeGame: WedgeGameWire | null;
   focus: FocusWire | null;
+  strokes: StrokesWire | null;
+  focusRefused: string | null;
   send(command: HubCommand): void;
 }): React.JSX.Element {
   return (
@@ -49,10 +55,9 @@ export function InsightsView({
             }
           />
         ) : (
-          <section className="card dim">
-            No focus yet. After the 10-day baseline, the strokes ranking
-            suggests one, and its proof steps show here.
-          </section>
+          strokes && (
+            <StrokesCard strokes={strokes} refused={focusRefused} send={send} />
+          )
         )}
         <WarmUpCard plan={plan} />
         {wedgeGame && (

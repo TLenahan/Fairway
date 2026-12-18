@@ -1,0 +1,232 @@
+import { useState } from 'react';
+
+import type { Move } from '@golf/types';
+
+import { HubCommand, MissWire, StrokesWire } from '../shared/protocol';
+
+const two = (x: number): string => x.toFixed(2);
+const one = (x: number): string => x.toFixed(1);
+const pct = (x: number): number => Math.round(x * 100);
+
+const kindWord = (m: MissWire): string =>
+  m.kind === 'average' ? 'it’s an average, so' : 'it’s a spread, so';
+
+/** "costs about 0.6 strokes a round (could be 0.3 to 1.0)" */
+function costLine(m: MissWire): string {
+  return `costs about ${two(m.cost)} strokes a round (could be ${two(m.costRange[0])} to ${two(m.costRange[1])}); ${kindWord(m)} about ${pct(m.share)}% should come back in 10 days. Value ${two(m.value)}.`;
+}
+
+/**
+ * What to work on next (training design §3, "Every focus change comes with
+ * its reasons"): the misses ranked by value, the moves your own balls back
+ * for the one you pick, and two cues for the quick cue pick. The focus
+ * starts tomorrow.
+ */
+export function StrokesCard({
+  strokes,
+  refused,
+  send,
+}: {
+  strokes: StrokesWire;
+  refused: string | null;
+  send(command: HubCommand): void;
+}): React.JSX.Element {
+  const [missId, setMissId] = useState<string | null>(null);
+  const [choice, setChoice] = useState<Move | 'coach' | null>(null);
+  const [coachMove, setCoachMove] = useState<Move>('path');
+  const [coachTarget, setCoachTarget] = useState('');
+  const [cueA, setCueA] = useState('');
+  const [cueB, setCueB] = useState('');
+
+  if (strokes.daysLeft > 0) {
+    return (
+      <section className="card dim">
+        What to work on comes after the baseline: {strokes.daysLeft} more
+        practice {strokes.daysLeft === 1 ? 'day' : 'days'}.
+      </section>
+    );
+  }
+  if (strokes.misses.length === 0) {
+    return (
+      <section className="card dim">
+        Not enough check balls with a flight to price your misses yet.
+      </section>
+    );
+  }
+
+  const [first, second] = strokes.misses;
+  const miss = strokes.misses.find((m) => m.id === missId) ?? first;
+  const offered =
+    choice !== 'coach' ? miss.moves.find((m) => m.move === choice) : undefined;
+  const move =
+    choice === 'coach' ? coachMove : (offered?.move ?? miss.moves[0]?.move);
+  const target = Number(coachTarget);
+  const ready =
+    move !== undefined &&
+    (choice !== 'coach' ||
+      (coachTarget.trim() !== '' && Number.isFinite(target))) &&
+    cueA.trim() !== '' &&
+    cueB.trim() !== '';
+  const unitOf = (m: Move): string =>
+    strokes.allMoves.find((x) => x.move === m)?.unit ?? '';
+
+  return (
+    <section className="card strokes">
+      <h2>What to work on</h2>
+      <p>
+        <strong>Suggested: {first.label}</strong> ({first.kind}).
+      </p>
+      <p>
+        <strong>Why this one:</strong> {costLine(first)}
+      </p>
+      {second && (
+        <p>
+          <strong>Next best:</strong> {second.label} ({second.kind}):{' '}
+          {costLine(second)}
+        </p>
+      )}
+      <p className="dim">
+        <strong>What I can&rsquo;t see:</strong> putting, chipping, sand, the
+        course. Strokes are against a tour table on a made-up hole: a rough
+        guide to order, not a target.
+      </p>
+
+      <table className="strokes-table">
+        <thead>
+          <tr>
+            <th>Miss</th>
+            <th>Strokes a round</th>
+            <th>Back in 10 days</th>
+            <th>Value</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {strokes.misses.map((m) => (
+            <tr key={m.id + m.clubId} className={m === miss ? 'chosen' : ''}>
+              <td>
+                {m.label} ({m.kind})
+              </td>
+              <td>
+                {two(m.cost)} ({two(m.costRange[0])}–{two(m.costRange[1])})
+              </td>
+              <td>{pct(m.share)}%</td>
+              <td>{two(m.value)}</td>
+              <td>
+                <button
+                  className="small"
+                  onClick={() => {
+                    setMissId(m.id);
+                    setChoice(null);
+                  }}
+                >
+                  {m === miss ? 'Chosen' : 'Choose'}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h3>The move for {miss.label}</h3>
+      {miss.moves.length === 0 && (
+        <p className="dim">
+          Your good and bad balls don&rsquo;t back any move for this miss. You
+          can set one with your coach.
+        </p>
+      )}
+      <div className="strokes-moves">
+        {miss.moves.map((o) => (
+          <label key={o.move}>
+            <input
+              type="radio"
+              name="move"
+              checked={move === o.move && choice !== 'coach'}
+              onChange={() => setChoice(o.move)}
+            />{' '}
+            {o.label}: {one(o.baseline)}
+            {o.unit} now, {one(o.target)}
+            {o.unit} on your good balls (spread {one(o.spread)}
+            {o.unit})
+          </label>
+        ))}
+        <label>
+          <input
+            type="radio"
+            name="move"
+            checked={choice === 'coach'}
+            onChange={() => setChoice('coach')}
+          />{' '}
+          Set with your coach:{' '}
+          <select
+            value={coachMove}
+            onChange={(e) => {
+              const picked = strokes.allMoves.find(
+                (x) => x.move === e.target.value,
+              );
+              if (picked) setCoachMove(picked.move);
+              setChoice('coach');
+            }}
+          >
+            {strokes.allMoves.map((x) => (
+              <option key={x.move} value={x.move}>
+                {x.label}
+              </option>
+            ))}
+          </select>{' '}
+          target{' '}
+          <input
+            className="narrow"
+            inputMode="decimal"
+            value={coachTarget}
+            onChange={(e) => {
+              setCoachTarget(e.target.value);
+              setChoice('coach');
+            }}
+          />
+          {unitOf(coachMove)}
+        </label>
+      </div>
+
+      <h3>Two cues to try</h3>
+      <p className="dim">
+        A few words you can hum through the swing, from how your good swings
+        feel. The first two days alternate them, and the closer one stays.
+      </p>
+      <div className="focus-cue-form">
+        <input
+          maxLength={strokes.cueMaxChars}
+          placeholder="First cue"
+          value={cueA}
+          onChange={(e) => setCueA(e.target.value)}
+        />
+        <input
+          maxLength={strokes.cueMaxChars}
+          placeholder="Second cue"
+          value={cueB}
+          onChange={(e) => setCueB(e.target.value)}
+        />
+      </div>
+      <p>
+        <button
+          className="primary"
+          disabled={!ready}
+          onClick={() => {
+            if (move === undefined) return;
+            send({
+              cmd: 'startFocus',
+              clubId: miss.clubId,
+              missId: miss.id,
+              move,
+              target: choice === 'coach' ? target : null,
+              cues: [cueA, cueB],
+            });
+          }}
+        >
+          Start from tomorrow
+        </button>
+      </p>
+      {refused && <p className="warn">{refused}</p>}
+    </section>
+  );
+}

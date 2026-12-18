@@ -8,6 +8,7 @@ import {
   ShotRowDto,
   TrainingDayWire,
   FocusWire,
+  StrokesWire,
   WedgeGameWire,
   WristCalibrationWire,
 } from './shared/protocol';
@@ -28,6 +29,8 @@ export interface SnapshotExtras {
   trainingDay: TrainingDayWire | null;
   wedgeGame: WedgeGameWire | null;
   focus: FocusWire | null;
+  strokes: StrokesWire | null;
+  focusRefused: string | null;
 }
 
 /** The visit in progress: how far along, and what the next ball is. */
@@ -141,5 +144,7 @@ export function buildSnapshot(
     activeVisit: activeVisitWire(state, extras.clubs),
     wedgeGame: extras.wedgeGame,
     focus: extras.focus,
+    strokes: extras.strokes,
+    focusRefused: extras.focusRefused,
   };
 }

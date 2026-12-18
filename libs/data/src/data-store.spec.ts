@@ -520,6 +520,7 @@ describe('createDataStore', () => {
       move: 'path',
       miss: 'startLine',
       target: 1,
+      targetFrom: 'good-balls',
       baselineMornings: [3, 2.9],
       baselineBalls: [10, 9],
       baselineSpread: 1.2,

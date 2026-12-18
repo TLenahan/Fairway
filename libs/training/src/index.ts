@@ -8,6 +8,8 @@ export * from './focus';
 export * from './learning-model';
 export * from './proof';
 export * from './random';
+export * from './ranking';
+export * from './strokes';
 export * from './trial';
 export * from './warm-up';
 export * from './wedge-game';

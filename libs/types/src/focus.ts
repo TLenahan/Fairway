@@ -8,6 +8,10 @@ import { z } from 'zod';
 export const MoveSchema = z.enum(['path', 'attack', 'clubSpeed', 'leadWrist']);
 export type Move = z.infer<typeof MoveSchema>;
 
+/** Where a focus's target came from. */
+export const TargetFromSchema = z.enum(['good-balls', 'coach']);
+export type TargetFrom = z.infer<typeof TargetFromSchema>;
+
 /** The after-visit tap: what was in your head (§1, work visit step 7). */
 export const CueInHeadSchema = z.enum(['cue', 'other', 'nothing']);
 export type CueInHead = z.infer<typeof CueInHeadSchema>;
@@ -25,6 +29,9 @@ export interface Focus {
   miss: string | null;
   /** where the move's number is headed, raw units */
   target: number;
+  /** where the target came from: the golfer's good balls, or set with a
+      coach when the balls can't back the move (§12) */
+  targetFrom: TargetFrom;
   /** the club's last 10 morning averages of the move's number, oldest first */
   baselineMornings: number[];
   /** readings behind each of them */

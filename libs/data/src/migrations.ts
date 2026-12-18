@@ -531,6 +531,7 @@ export const MIGRATIONS: Migration[] = [
           move TEXT NOT NULL,
           miss TEXT,
           target REAL NOT NULL,
+          target_from TEXT NOT NULL,
           baseline_mornings TEXT NOT NULL,
           baseline_balls TEXT NOT NULL,
           baseline_spread REAL NOT NULL,

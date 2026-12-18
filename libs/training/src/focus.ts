@@ -50,6 +50,8 @@ export interface MoveInfo {
   read(shot: ShotRecord): number | null;
   /** raw units to the units shown */
   shown(raw: number): number;
+  /** the units shown back to raw units */
+  raw(shown: number): number;
 }
 
 const MPH_PER_MS = 2.236936;
@@ -60,18 +62,21 @@ export const MOVES: Readonly<Record<Move, MoveInfo>> = {
     unit: '°',
     read: (s) => s.measured.club.pathDeg,
     shown: (x) => x,
+    raw: (x) => x,
   },
   attack: {
     label: 'Attack angle',
     unit: '°',
     read: (s) => s.measured.club.attackAngleDeg,
     shown: (x) => x,
+    raw: (x) => x,
   },
   clubSpeed: {
     label: 'Club speed',
     unit: 'mph',
     read: (s) => s.measured.club.speedMs,
     shown: (x) => x * MPH_PER_MS,
+    raw: (x) => x / MPH_PER_MS,
   },
   leadWrist: {
     label: 'Lead wrist at impact',
@@ -80,6 +85,7 @@ export const MOVES: Readonly<Record<Move, MoveInfo>> = {
     read: (s) =>
       s.wrist?.calibrated ? s.wrist.impact.angles.extensionDeg : null,
     shown: (x) => x,
+    raw: (x) => x,
   },
 };
 

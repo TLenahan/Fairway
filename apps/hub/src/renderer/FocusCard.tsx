@@ -140,9 +140,15 @@ export function FocusCard({
       <p>
         From {one(focus.baseline)}
         {u} to {one(focus.target)}
-        {u}, where it sits on your good balls. Your spread is{' '}
-        {one(focus.spread)}
-        {u}, so that is {one(focus.agreed)} spreads. Day {focus.day}.
+        {u}
+        {focus.targetFromCoach
+          ? ', a target you set with your coach: your call, not your data'
+          : ', where it sits on your good balls'}
+        . Your spread is {one(focus.spread)}
+        {u}, so that is {one(focus.agreed)} spreads.
+        {focus.waiting
+          ? ` Starts tomorrow: the cue pick runs on its first two days.`
+          : ` Day ${focus.day}.`}
       </p>
 
       {focus.workCue ? (

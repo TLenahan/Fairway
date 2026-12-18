@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer, Server } from 'node:http';
 import { join } from 'node:path';
 
+import { flightModel } from '@golf/flight-model';
 import { Environment, WristDevice } from '@golf/types';
 import { WebSocket, WebSocketServer } from 'ws';
 
@@ -16,6 +17,7 @@ import {
   SnapshotMessage,
   WedgeGameWire,
 } from './shared/protocol';
+import { FocusPick } from './focus-pick';
 import { FocusWork } from './focus-work';
 import { buildSnapshot } from './snapshot';
 import { TrainingDay } from './training-day';
@@ -83,6 +85,11 @@ export async function startHubServer(
   const trainingDay = new TrainingDay(services.data, clubs);
   const wedgeGame = new WedgeGame(services.data, clubs);
   const focusWork = new FocusWork(services.data, clubs);
+  // the ranking flies each check ball again, as it was and as a what-if
+  const focusPick = new FocusPick(services.data, clubs, (launch) =>
+    flightModel.simulate(launch, config.environment),
+  );
+  let focusRefused: string | null = null;
   let wedgeWire: WedgeGameWire | null = null;
   let planGeneration = 0;
   // the wedge game first: it sets its two visits in the plan
@@ -91,6 +98,7 @@ export async function startHubServer(
     const generation = planGeneration;
     const wedge = await wedgeGame.wire();
     await focusWork.refresh();
+    await focusPick.refresh();
     await trainingDay.refresh(
       services.store.getState().dayEndedAt,
       wedge,
@@ -221,6 +229,8 @@ export async function startHubServer(
         trainingDay: trainingDay.wire(),
         wedgeGame: wedgeWire,
         focus: focusWork.wire(),
+        strokes: focusPick.wire(),
+        focusRefused,
       }),
     };
     return JSON.stringify(message);
@@ -347,6 +357,15 @@ export async function startHubServer(
         return refreshPlan();
       case 'writeCue':
         await focusWork.writeCue(command.text);
+        return refreshPlan();
+      case 'startFocus':
+        focusRefused = await focusPick.start({
+          clubId: command.clubId,
+          missId: command.missId,
+          move: command.move,
+          target: command.target,
+          cues: command.cues,
+        });
         return refreshPlan();
       case 'setCueInHead':
         await focusWork.setCueInHead(command.sessionId, command.answer);

@@ -14,6 +14,7 @@ import {
   Focus,
   FocusCue,
   MoveSchema,
+  TargetFromSchema,
   MeasuredShot,
   PredictionSchema,
   Session,
@@ -556,15 +557,17 @@ export function createDataStore(
         createdAt: now(),
       };
       await db.runAsync(
-        `INSERT INTO focuses (id, club_id, move, miss, target, baseline_mornings,
-           baseline_balls, baseline_spread, started_day, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO focuses (id, club_id, move, miss, target, target_from,
+           baseline_mornings, baseline_balls, baseline_spread, started_day,
+           created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           focus.id,
           focus.clubId,
           focus.move,
           focus.miss,
           focus.target,
+          focus.targetFrom,
           JSON.stringify(focus.baselineMornings),
           JSON.stringify(focus.baselineBalls),
           focus.baselineSpread,
@@ -582,6 +585,7 @@ export function createDataStore(
         move: string;
         miss: string | null;
         target: number;
+        target_from: string;
         baseline_mornings: string;
         baseline_balls: string;
         baseline_spread: number;
@@ -596,6 +600,7 @@ export function createDataStore(
         move: MoveSchema.parse(r.move),
         miss: r.miss,
         target: r.target,
+        targetFrom: TargetFromSchema.parse(r.target_from),
         baselineMornings: numbers(r.baseline_mornings),
         baselineBalls: numbers(r.baseline_balls),
         baselineSpread: r.baseline_spread,
