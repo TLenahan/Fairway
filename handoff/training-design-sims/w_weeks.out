@@ -1,0 +1,4 @@
+alternate by day, compare next-day scores: the leader is the better method 51% of the time after 40 days (50% = a coin flip)
+alternate in blocks of  5 days, compare slopes: the leader is the better method 53% of the time after 40 days
+alternate in blocks of 10 days, compare slopes: the leader is the better method 56% of the time after 40 days
+alternate in blocks of 20 days, compare slopes: the leader is the better method 58% of the time after 40 days

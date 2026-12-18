@@ -1,0 +1,9 @@
+one look at 20 pairs: 5% false "better"
+a look each week (after 5, 10, 15 and 20 pairs): 9%
+a look after every pair from pair 6: 16%
+textbook z-test, 2 equally spaced looks: 8%
+textbook z-test, 3: 11%
+textbook z-test, 4 (weekly): 13%
+textbook z-test, 5: 14%
+textbook z-test, 10: 19%
+textbook z-test, 20: 25%

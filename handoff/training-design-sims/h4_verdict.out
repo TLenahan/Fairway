@@ -1,0 +1,24 @@
+--- 20 pairs, 2 test balls per target
+  real difference  0%: proven right   3% | leaning right  10% | no clear difference  74% | leaning wrong  10% | proven wrong  2.3%   (leader right 50%)
+  real difference 10%: proven right   7% | leaning right  18% | no clear difference  70% | leaning wrong   5% | proven wrong  0.8%   (leader right 68%)
+  real difference 20%: proven right  17% | leaning right  29% | no clear difference  53% | leaning wrong   2% | proven wrong  0.2%   (leader right 84%)
+  real difference 30%: proven right  35% | leaning right  34% | no clear difference  31% | leaning wrong   0% | proven wrong  0.0%   (leader right 95%)
+  real difference 40%: proven right  60% | leaning right  26% | no clear difference  13% | leaning wrong   0% | proven wrong  0.0%   (leader right 99%)
+--- 40 pairs, 2 test balls per target
+  real difference  0%: proven right   2% | leaning right  15% | no clear difference  65% | leaning wrong  15% | proven wrong  2.7%   (leader right 51%)
+  real difference 10%: proven right  10% | leaning right  31% | no clear difference  54% | leaning wrong   5% | proven wrong  0.4%   (leader right 76%)
+  real difference 20%: proven right  29% | leaning right  41% | no clear difference  30% | leaning wrong   1% | proven wrong  0.0%   (leader right 92%)
+  real difference 30%: proven right  62% | leaning right  30% | no clear difference   9% | leaning wrong   0% | proven wrong  0.0%   (leader right 99%)
+  real difference 40%: proven right  89% | leaning right  10% | no clear difference   1% | leaning wrong   0% | proven wrong  0.0%   (leader right 100%)
+--- 20 pairs, 3 test balls per target
+  real difference  0%: proven right   3% | leaning right  13% | no clear difference  69% | leaning wrong  13% | proven wrong  2.4%   (leader right 49%)
+  real difference 10%: proven right   8% | leaning right  26% | no clear difference  61% | leaning wrong   5% | proven wrong  0.4%   (leader right 73%)
+  real difference 20%: proven right  23% | leaning right  38% | no clear difference  38% | leaning wrong   1% | proven wrong  0.1%   (leader right 90%)
+  real difference 30%: proven right  50% | leaning right  34% | no clear difference  16% | leaning wrong   0% | proven wrong  0.0%   (leader right 98%)
+  real difference 40%: proven right  79% | leaning right  18% | no clear difference   3% | leaning wrong   0% | proven wrong  0.0%   (leader right 100%)
+--- 40 pairs, 3 test balls per target
+  real difference  0%: proven right   3% | leaning right  17% | no clear difference  61% | leaning wrong  16% | proven wrong  2.8%   (leader right 50%)
+  real difference 10%: proven right  13% | leaning right  37% | no clear difference  46% | leaning wrong   4% | proven wrong  0.4%   (leader right 81%)
+  real difference 20%: proven right  43% | leaning right  40% | no clear difference  17% | leaning wrong   0% | proven wrong  0.0%   (leader right 96%)
+  real difference 30%: proven right  79% | leaning right  18% | no clear difference   2% | leaning wrong   0% | proven wrong  0.0%   (leader right 100%)
+  real difference 40%: proven right  98% | leaning right   2% | no clear difference   0% | leaning wrong   0% | proven wrong  0.0%   (leader right 100%)

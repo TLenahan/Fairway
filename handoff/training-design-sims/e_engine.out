@@ -1,0 +1,321 @@
+e_engine.out - produced by e_engine.cjs (built from e_engine.ts). Fixed seeds; a rerun gives the same file.
+Code under test: /Users/tim/Documents/Fairway/.claude/worktrees/fairway-training-design-45c42d
+(commit fd42de5), unmodified.
+
+================================================================================================================
+CLAIM 1  "The engine almost never prescribes. 180 simulated golfers who never improve, 40 sessions of 20 shots
+          each, got one drill prescribed between them."
+================================================================================================================
+CALL CHAIN, run after every session on all shots so far (what apps/hub/src/program-runner.ts:35 does):
+  analyzeShots (libs/insights/src/engine.ts:49) -> planTrainingBlocks (libs/program/src/session-plan.ts:164)
+  -> prescribe (libs/program/src/prescribe.ts:99) for new blocks, evaluateBlock (prescribe.ts:215) for open
+  ones.
+A finding becomes a drill only if ALL of these hold (prescribe.ts:108-129):
+  1 no block already covers it;
+  2 its metric is a "variance driver" for that club: one of 7 delivery numbers (smash, club speed, launch
+    angle, backspin, 3 lead-wrist angles) whose distance from typical tracks the same ball's left-right
+    distance from typical at |r| >= 0.4 (libs/insights/src/bias-variance.ts:73-105). This is tested against
+    left-right miss only, even when the finding is about distance (short / long);
+  3 the library has a drill for that miss and club;
+  4 the golfer's own great shots give a band for the drill's metric.
+
+ASSUMPTIONS
+  - Each golfer: right-handed, every shot tagged "stock", 40 sessions x 20 shots, true numbers never change.
+  - The loop runs once after each session; blocks and verdicts are kept between sessions the way the hub
+    stores them. The hub also runs the loop on every insights request: arm D6m repeats D6 with four looks a
+    session.
+  - A session's engine pass is skipped only when the plan is certain to be empty (no delivery number over
+    the bar for any club, and no open block). The first golfers of every arm were also run with a pass at
+    every session, and both ways gave the same blocks (counts at the end of this section).
+  - R = the repo's own generator (libs/insights/src/synthetic.ts:189). It has no day-to-day wobble, never
+    starts a ball outside the start-line corridor, and draws offline independently of every other number.
+      R1: carry 150 m SD 4.5, smash 1.35 SD 0.02, offline SD 6 m (the repo's own acceptance-spec iron).
+      R2: carry 135 m SD 8, smash 1.33 SD 0.05, offline SD 10 m (mid-handicap 7-iron).
+      R3: R2 plus the acceptance spec's planted fault: 15% of shots are low-smash and carry +1.5 SD of
+          lead-wrist extension on the way down. A real, detectable fault that never gets fixed.
+      R4: four clubs x 5 shots a session (driver, hybrid, 7-iron, wedge) at mid-handicap spreads.
+  - D = mid-handicap 7-iron built directly as InsightShot rows. Ball-to-ball SDs: club speed 36 m/s SD 1.0;
+    smash 1.33 SD 0.05; launch 18 deg SD 2; backspin 6200 SD 700; start direction 0 deg SD 3; curve 0 m SD 6;
+    lead wrist: top 22 SD 4, impact -4 SD 3, peak on the way down -14 SD 4 deg. Derived:
+    carry = 135 + 3.3 x ball-speed error + 0.8 x launch error + residual SD 3 (carry SD about 8 m);
+    offline = carry x sin(start direction) + curve (SD about 9 m). Nothing else is linked.
+  - Day-to-day wobble w: each session every cause's mean shifts by Normal(0, w x its ball-to-ball SD) and,
+    when w > 0, its spread is multiplied by exp(Normal(0, 0.17)); independent across causes and sessions.
+  - E = the golfer of the earlier run's script (scratchpad/branch/null-sim.ts, seed 7), same seeds and
+    formulas, 60 golfers at each of w = 0.3, 0.6, 1.0. That script ran on a NEWER copy of the code
+    (scratchpad/branch/libs = branch origin/claude/zealous-hopper-czsfk7: six extra club-delivery metrics,
+    five extra drills). Here the same golfers are judged by THIS checkout, which has no club-path or
+    attack-angle fields.
+  - L = D at w = 0.6 with lead-wrist extension at impact made to steer the face: its correlation with
+    start direction and with curve is set to the "link" shown. The only arms with a real link between a
+    delivery number and the left-right miss.
+
+COLUMNS  n = golfers; withF = golfers with at least one finding on file after session 40; F/glf = findings
+per golfer then; gotRx = golfers EVER prescribed a drill in the 40 sessions; drills = blocks prescribed in
+total; gate / gateMx = mean / highest across golfers of the best |r| any delivery number had at session 40
+(the bar is 0.40).
+
+GOLFERS WITH NO REAL LINK between any delivery number and the left-right miss
+arm  golfers who never change (40 sessions x 20 shots)             n  withF  F/glf  gotRx  drills   gate  gateMx
+R1   repo generator, its acceptance-spec iron values             180      8    0.1      0       0   0.06    0.12
+R2   repo generator, mid-handicap 7-iron spreads                 180    180    7.0      1       1   0.06    0.13
+R3   R2 + planted fault that is never fixed                      180    180    9.0      3       3   0.06    0.12
+R4   repo generator, 4 clubs x 5 shots a session                 180    180   26.7      7      13   0.16    0.26
+D0   direct mid-handicap 7-iron, no wobble                       180    180   16.9      2       2   0.06    0.11
+D3   direct mid-handicap 7-iron, wobble 0.3                      180    180   16.3      1       2   0.06    0.10
+D6   direct mid-handicap 7-iron, wobble 0.6                      180    180   15.8      2       2   0.07    0.13
+D10  direct mid-handicap 7-iron, wobble 1.0                      180    180   15.3      5      10   0.08    0.22
+D6b  as D6 but two irons x 10 shots a session                    180    180   32.2      5       6   0.11    0.20
+E    earlier run's golfer, 60 each at wobble 0.3 / 0.6 / 1.0     180    180   16.8      2       2   0.06    0.15
+     ALL TEN ARMS                                               1800   1628   15.6     28      41   0.08    0.26
+
+Every drill those arms issued (first six per arm):
+  R2   session  3,  60 shots of that club on file: tempo-ladder for i7|stock|long|smash
+  R3   session  2,  40 shots of that club on file: tempo-ladder for i7|stock|long|clubSpeedMs
+  R3   session  2,  40 shots of that club on file: tempo-ladder for i7|stock|low-smash|clubSpeedMs
+  R3   session  2,  40 shots of that club on file: flexion-through-impact for i7|stock|low-smash|wristExtImpact
+  R4   session  8,  40 shots of that club on file: tempo-ladder for i7|stock|short|clubSpeedMs
+  R4   session  8,  40 shots of that club on file: flexion-through-impact for i7|stock|short|smash
+  R4   session 11,  55 shots of that club on file: tempo-ladder for dr|stock|long|clubSpeedMs
+  R4   session  6,  30 shots of that club on file: tempo-ladder for dr|stock|long|clubSpeedMs
+  R4   session  6,  30 shots of that club on file: tempo-ladder for dr|stock|long|smash
+  R4   session  6,  30 shots of that club on file: tempo-ladder for dr|stock|short|clubSpeedMs
+  R4   ... and 7 more
+  D0   session  2,  40 shots of that club on file: flexion-through-impact for i7|stock|short|smash
+  D0   session  2,  40 shots of that club on file: tempo-ladder for i7|stock|long|clubSpeedMs
+  D3   session  2,  40 shots of that club on file: start-line-gate for i7|stock|push|backspinRpm
+  D3   session  4,  80 shots of that club on file: curve-control for i7|stock|over-curve|backspinRpm
+  D6   session  2,  40 shots of that club on file: flexion-through-impact for i7|stock|short|launchDeg
+  D6   session  2,  40 shots of that club on file: tempo-ladder for i7|stock|long|smash
+  D10  session  5, 100 shots of that club on file: start-line-gate for i7|stock|pull|wristExtImpact
+  D10  session  4,  80 shots of that club on file: start-line-gate for i7|stock|push|wristExtImpact
+  D10  session  6, 120 shots of that club on file: tempo-ladder for i7|stock|long|wristExtImpact
+  D10  session  4,  80 shots of that club on file: flexion-through-impact for i7|stock|short|smash
+  D10  session  3,  60 shots of that club on file: tempo-ladder for i7|stock|long|smash
+  D10  session  3,  60 shots of that club on file: curve-control for i7|stock|over-curve|smash
+  D10  ... and 4 more
+  D6b  session  4,  40 shots of that club on file: start-line-gate for i7-2|stock|pull|wristExtImpact
+  D6b  session  9,  90 shots of that club on file: start-line-gate for i7-2|stock|push|launchDeg
+  D6b  session  5,  50 shots of that club on file: tempo-ladder for i7-1|stock|long|clubSpeedMs
+  D6b  session  5,  50 shots of that club on file: tempo-ladder for i7-1|stock|long|smash
+  D6b  session  5,  50 shots of that club on file: start-line-gate for i7-1|stock|pull|smash
+  D6b  session  5,  50 shots of that club on file: start-line-gate for i7-2|stock|push|backspinRpm
+  E    session  2,  40 shots of that club on file: start-line-gate for c7|stock|push|backspinRpm
+  E    session  3,  60 shots of that club on file: tempo-ladder for c7|stock|long|clubSpeedMs
+
+  28 of 1800 golfers (1.6%) were ever prescribed a drill: 41 drills, 4.1 per 180 golfers (per arm: R1 0, R2 1,
+  R3 3, R4 13, D0 2, D3 2, D6 2, D10 10, D6b 6, E 2).
+  All 41 were issued between session 2 and session 11, with at most 120 shots of that club on file; none later.
+  A delivery number was over the 0.4 bar at 1699 of 72000 golfer-sessions (2.4%), never with more than 160 shots
+  of that club on file.
+  By session 40 those 41 blocks, all issued to golfers who never changed, had: graduated 21, escalated 20, still
+  open 0.
+  R3: the planted fault's own finding (low-smash / wristExtPeakDown) was on file for 180 of 180 golfers after
+  session 40; drills issued for it: 0.
+
+LOOKING MORE OFTEN: the hub also runs the loop whenever the insights screen is asked for. The same 180 golfers
+as D6, with the loop run after every 5th shot (4 looks a session) instead of once a session:
+arm  golfers who never change (40 sessions x 20 shots)             n  withF  F/glf  gotRx  drills   gate  gateMx
+D6   direct mid-handicap 7-iron, wobble 0.6                      180    180   15.8      2       2   0.07    0.13
+D6m  the D6 golfers, loop also run after every 5th shot          180    180   15.8      7       8   0.07    0.13
+  D6m  session  2,  40 shots of that club on file: flexion-through-impact for i7|stock|short|launchDeg
+  D6m  session  3,  50 shots of that club on file: tempo-ladder for i7|stock|long|smash
+  D6m  session  2,  25 shots of that club on file: start-line-gate for i7|stock|pull|wristExtImpact
+  D6m  session  2,  40 shots of that club on file: tempo-ladder for i7|stock|long|smash
+  D6m  session  3,  50 shots of that club on file: curve-control for i7|stock|over-curve|clubSpeedMs
+  D6m  session  3,  50 shots of that club on file: start-line-gate for i7|stock|pull|clubSpeedMs
+  D6m  ... and 2 more
+
+WHERE THE FINDINGS STOP (each finding on file after session 40, by the first gate that rejects it)
+  R2  repo generator, mid-handicap 7-iron spreads: 1266 findings on file after session 40
+           366   29%  not a delivery metric (can never be a variance driver)
+           900   71%  delivery metric below the 0.4 link-to-offline bar
+             0    0%  no drill for that miss and club
+             0    0%  no band from the golfer's own great shots
+             0    0%  passes every gate (would be prescribed)
+        most common (miss / metric, count): low-smash / clubSpeedMs 180; short / apexM 180; long / clubSpeedMs
+        180; long / apexM 180; long / smash 179; short / smash 178
+  R3  R2 + planted fault that is never fixed: 1625 findings on file after session 40
+           540   33%  not a delivery metric (can never be a variance driver)
+          1085   67%  delivery metric below the 0.4 link-to-offline bar
+             0    0%  no drill for that miss and club
+             0    0%  no band from the golfer's own great shots
+             0    0%  passes every gate (would be prescribed)
+        most common (miss / metric, count): low-smash / clubSpeedMs 180; low-smash / wristExtPeakDown 180; short
+        / smash 180; short / apexM 180; long / smash 180; long / apexM 180
+  D6  direct mid-handicap 7-iron, wobble 0.6: 2846 findings on file after session 40
+          1590   56%  not a delivery metric (can never be a variance driver)
+          1256   44%  delivery metric below the 0.4 link-to-offline bar
+             0    0%  no drill for that miss and club
+             0    0%  no band from the golfer's own great shots
+             0    0%  passes every gate (would be prescribed)
+        most common (miss / metric, count): pull / offlineM 180; push / offlineM 180; low-smash / carryM 180;
+        low-smash / apexM 180; short / smash 180; short / ballSpeedMs 180
+  E   earlier run's golfer, 60 each at wobble 0.3 / 0.6 / 1.0: 3018 findings on file after session 40
+          2256   75%  not a delivery metric (can never be a variance driver)
+           762   25%  delivery metric below the 0.4 link-to-offline bar
+             0    0%  no drill for that miss and club
+             0    0%  no band from the golfer's own great shots
+             0    0%  passes every gate (would be prescribed)
+        most common (miss / metric, count): short / smash 180; short / ballSpeedMs 180; long / smash 180; long /
+        ballSpeedMs 180; long / clubSpeedMs 180; push / sidespinRpm 176
+
+WHAT IT TAKES TO GET A DRILL: D golfers at wobble 0.6 whose lead-wrist extension at impact steers the face.
+60 golfers per row. "explains" = share of the left-right miss (offline) that this one wrist number
+accounts for, as measured (plain r squared).
+arm  link   explains    n  gotRx  share  drills   gate  gateMx   verdicts by session 40
+L1   0.3         17%   60      2     3%       5   0.15    0.27   graduated 4, escalated 1, open 0
+L2   0.4         28%   60     10    17%      19   0.25    0.36   graduated 8, escalated 11, open 0
+L3   0.5         40%   60     47    78%     121   0.37    0.47   graduated 55, escalated 66, open 0
+L4   0.6         53%   60     60   100%     167   0.50    0.59   graduated 67, escalated 100, open 0
+  L1 drills: start-line-gate x4, tempo-ladder x1.
+  L2 drills: curve-control x3, flexion-through-impact x1, start-line-gate x15.
+  L3 drills: curve-control x8, flexion-through-impact x19, start-line-gate x86, tempo-ladder x8.
+  L4 drills: curve-control x20, flexion-through-impact x15, start-line-gate x120, tempo-ladder x12.
+  The loop looks after every session, so a number that hovers near the bar gets many chances to cross it;
+  that is why golfers are prescribed in arms whose gate value at session 40 averages below 0.40.
+
+CHECK OF THE SKIP RULE: 85 golfers (the first 5 of every arm, D6m included) were also run with an engine pass at
+every look, 4000 passes; the plan was empty at every pass the rule would have skipped, and both ways ended with
+identical blocks.
+
+================================================================================================================
+CLAIM 2  "Graduation is close to luck. With realistic day-to-day wobble, evaluateBlock passed 34% of golfers
+          who learned nothing and 58% of those whose spread really fell 30%."
+================================================================================================================
+WHAT evaluateBlock (libs/program/src/prescribe.ts:215-290) COMPARES. It never looks at spread. Once the club
+has remeasureShots balls on file since the block was issued (25, 27 or 30 depending on the drill; every ball
+since issue is used), it graduates the block only if BOTH hold, and otherwise escalates it:
+  (a) the MEDIAN of the drill's band metric since issue lies inside the band, or outside it by no more than
+      half of the band's half-width (curve control: 0.6 of it). The band is the median of the golfer's own
+      great shots at issue, plus or minus 1 x their interquartile range (libs/program/src/library.ts:136);
+  (b) the share of balls carrying the miss since issue is at least 25% (speed ladder, wedge ladder, flat
+      wrist) or 30% (start-line gate, curve control, strike) lower, in relative terms, than the share over
+      every ball before issue.
+The two shares come from libs/program/src/session-plan.ts:203-241 (labelFailureModes, findings.ts:104).
+
+ASSUMPTIONS
+  - Golfer: the D mid-handicap 7-iron above, 200 shots on file (10 sessions x 20, or 20 x 10). Then a block
+    is FORCED onto every golfer through the repo's prescribe() (finding and variance-driver gate supplied
+    by hand, since the engine itself almost never issues one); the band is the golfer's own, as in production.
+  - "same" = nothing changes after issue. "tighter" = the ball-to-ball SD of the trained cause is x0.7 after
+    issue. Two readings of "really fell 30%": the day-to-day wobble keeps its old size, or shrinks x0.7 too.
+    All three cases replay the same random draws, so differences between them are not sampling noise.
+  - Four blocks. A: start-line gate for "push", start direction tightened. B: curve control for
+    "over-curve", curve tightened. C: speed ladder for "short" with only its band metric, club speed,
+    tightened (carry spread then falls about 8%). D: speed ladder for "short" with every cause of carry
+    tightened (carry spread falls 30%). The wedge ladder has the same window and pass mark as the speed ladder.
+  - When the verdict is read: at the end of the first session after the window fills (20 shots a session =
+    40 balls over 2 sessions; 10 shots a session with that club = 30 balls over 3 sessions), or on the very
+    ball the window fills (27 or 30 balls; the hub also runs the loop on every insights request).
+  - 1000 golfers per row (so each percentage is good to about +/- 3 points). Every verdict is computed
+    twice, by planTrainingBlocks and by a direct evaluateBlock call, and the two must match (status and note).
+
+PASS RATES = share of golfers whose block GRADUATED. Each cell reads:
+  changed nothing / spread -30%, day wobble unchanged / spread -30%, day wobble shrinks too
+"miss rate" = share of balls carrying the block's miss: over the balls on file before issue -> over the
+balls since issue when nothing changed; "if tighter" = since issue when the spread fell 30% (day wobble
+unchanged). All three are averages over golfers, for the end-of-2nd-session read.
+   wobble miss rate         if tighter 20 a session,       20 a session,       10 a session,
+          before -> since              end of 2nd session  ball window fills   end of 3rd session
+A  start-line gate, miss = push; start-direction spread -30%
+   0.0    9.1% -> 9.1%      2.7%       30% / 88% / 88%     32% / 83% / 83%     28% / 85% / 85%
+   0.3    10.4% -> 10.3%    4.2%       37% / 77% / 82%     38% / 77% / 80%     35% / 75% / 80%
+   0.6    12.7% -> 12.5%    7.3%       41% / 67% / 77%     43% / 69% / 76%     36% / 65% / 76%
+   1.0    17.6% -> 16.8%    13.4%      42% / 54% / 68%     42% / 53% / 68%     41% / 55% / 72%
+B  curve control, miss = over-curve; curve spread -30%
+   0.0    4.6% -> 4.6%      0.4%       38% / 94% / 94%     39% / 92% / 92%     40% / 93% / 93%
+   0.3    6.3% -> 6.2%      1.2%       40% / 89% / 92%     43% / 89% / 91%     40% / 88% / 91%
+   0.6    9.3% -> 9.2%      3.3%       41% / 80% / 91%     41% / 78% / 90%     39% / 80% / 90%
+   1.0    16.2% -> 16.2%    10.4%      41% / 67% / 86%     42% / 67% / 86%     34% / 60% / 86%
+C  speed ladder, miss = short; ONLY club-speed spread -30% (carry spread then about -8%)
+   0.0    8.9% -> 8.8%      7.2%       35% / 48% / 48%     40% / 51% / 51%     38% / 51% / 51%
+   0.3    10.3% -> 10.3%    8.7%       39% / 50% / 49%     39% / 49% / 49%     39% / 49% / 48%
+   0.6    12.5% -> 12.9%    11.4%      41% / 49% / 50%     44% / 51% / 52%     42% / 50% / 52%
+   1.0    17.0% -> 15.7%    14.7%      47% / 51% / 54%     49% / 53% / 58%     41% / 44% / 48%
+D  speed ladder, miss = short; every cause of carry -30% (carry spread -30%)
+   0.0    8.9% -> 8.8%      2.7%       35% / 90% / 90%     40% / 88% / 88%     38% / 88% / 88%
+   0.3    10.3% -> 10.3%    4.2%       39% / 81% / 86%     39% / 79% / 83%     39% / 81% / 85%
+   0.6    12.5% -> 12.9%    7.2%       41% / 68% / 79%     44% / 68% / 78%     42% / 70% / 81%
+   1.0    17.0% -> 15.7%    11.6%      47% / 60% / 73%     49% / 62% / 73%     41% / 55% / 71%
+  (4 golfer-blocks had too few great shots on file for a band and are left out.)
+
+Check (a), the band-metric median, failed in 1.1% of the 143976 verdicts above (changed nothing, wobble 0.6: A
+1.9%, B 0.1%, C 0.4%, D 0.4%). So the verdict is decided almost entirely by check (b): a count of misses in 27
+to 40 balls.
+
+SENSITIVITY for block A at wobble 0.6 (same three numbers per cell):
+                                                            end of 2nd        ball window       golfers   pushes
+                                                            session           fills             counted   before
+  as above: 10 sessions (200 shots) on file, fresh seeds    38% / 65% / 74%   38% / 63% / 71%      1000    12.7%
+  3 sessions (60 shots) on file                             36% / 61% / 69%   38% / 61% / 71%       989    12.9%
+  40 sessions (800 shots) on file                           41% / 69% / 79%   41% / 68% / 78%      1000    12.9%
+  3 sessions on file, only golfers with 8+ pushes on file   57% / 74% / 84%   53% / 72% / 83%       439    20.0%
+  10 sessions on file, only golfers with 8+ pushes on file  41% / 67% / 77%   42% / 66% / 75%       997    13.1%
+  golfer starts it 1.5 deg right on average (pushes often)  33% / 52% / 61%   35% / 54% / 60%      1000    23.6%
+  start-direction SD 4 deg instead of 3                     36% / 57% / 67%   35% / 57% / 68%      1000    20.0%
+  start-direction SD 2.5 deg instead of 3                   43% / 71% / 82%   47% / 71% / 80%      1000     8.7%
+  ("golfers counted" below 1000 = the rest are left out: too few pushes on file, or too few great shots
+  for a band. "8+ pushes on file", in at least 2 sessions, is the least the engine needs before it can raise
+  a "push" finding at all: findings.minBadBucket and minSessions in libs/insights/src/config.ts.)
+
+THE EARLIER RUN'S OWN GOLFER (scratchpad/branch/grad.ts replayed on this checkout, same seeds and formulas):
+a 7-iron golfer who starts it 1.5 deg right on average, start-direction SD 2.7 deg, no session-spread wobble,
+ten sessions on file, a forced start-line-gate block for "push", judged at the end of the first session that
+fills the 30-ball window; the day wobble keeps its size when the spread shrinks.
+1000 golfers per cell.
+  wobble   shots a session   changed nothing  spread -30%
+  0.0      20                            20%          73%
+  0.3      20                            27%          65%
+  0.6      20                            35%          56%
+  1.0      20                            39%          50%
+  0.0      30                            23%          70%
+  0.3      30                            32%          62%
+  0.6      30                            43%          62%
+  1.0      30                            46%          57%
+
+CROSS-CHECK WITH BLOCKS THE ENGINE ISSUED ITSELF (claim 1 runs; every golfer there changed nothing, and each
+block was judged at the end of the first session that filled its window):
+  L arms (real link): 134 of 312 judged blocks graduated (43%). No-link arms (blocks issued by chance): 21 of 41
+  (51%).
+
+================================================================================================================
+MEASURED SUMMARY
+================================================================================================================
+Claim 1
+  The earlier run's 180 golfers, judged by this checkout (arm E): 2 drills, to 2 golfers. The other one-club
+  groups of 180 at wobble 0 to 0.6: R1 0, R2 1, R3 3, D0 2, D3 2, D6 2 drills. At wobble 1.0 (D10): 10. Two
+  irons (D6b): 6. Four clubs (R4): 13.
+  All ten no-link arms: 28 of 1800 golfers (1.6%) ever got a drill, 41 drills in all, 0 to 13 per group of 180.
+  Every drill came in sessions 2 to 11, with at most 120 shots of the club on file. After session 40, 1628 of
+  1800 golfers had findings on file (15.6 each on average) and none of those findings passed the gates: the best
+  link-to-offline |r| averaged 0.08, highest 0.26, against a bar of 0.40.
+  Looking four times a session instead of once (D6m, the D6 golfers): 8 drills to 7 golfers, against 2 to 2.
+  With a real link (L arms, 60 golfers each): when the wrist number explains 17% / 28% / 40% / 53% of the
+  left-right miss, 3% / 17% / 78% / 100% of golfers are prescribed a drill.
+Claim 2
+  Earlier run's golfer (starts it 1.5 deg right, start-line gate for "push"), wobble 0.6, 20 shots a session:
+  passed 35% of golfers who changed nothing and 56% of those whose spread fell 30%.
+  D golfer, block A, wobble 0.6, 20 shots a session, read at the end of the 2nd session: passed 41% of golfers
+  who changed nothing and 67% of those whose spread fell 30% (77% if the day wobble shrank too).
+  Lowest to highest over blocks A, B, D and the three read timings (D golfer):
+    wobble 0.3: changed nothing 35% to 43%; spread -30% 75% to 89% (wobble unchanged), 80% to 92% (shrinks too)
+    wobble 0.6: changed nothing 36% to 44%; spread -30% 65% to 80% (wobble unchanged), 76% to 91% (shrinks too)
+    wobble 1.0: changed nothing 34% to 49%; spread -30% 53% to 67% (wobble unchanged), 68% to 86% (shrinks too)
+  With no wobble at all: changed nothing 28% to 40%; spread -30% 83% to 94%.
+  Block A at wobble 0.6 across the sensitivity rows (3 to 40 sessions on file, golfers who push more or less
+  often): changed nothing 33% to 57%; spread -30% 52% to 74% (wobble unchanged), 60% to 84% (shrinks too).
+  Block C (only the drill's own band metric, club speed, tightens 30%), wobble 0.3 to 1.0: changed nothing 39%
+  to 49%; tightened 44% to 58%.
+  Blocks the engine issued by itself to golfers who changed nothing: 43% graduated (134 of 312, L arms) and 51%
+  (21 of 41, no-link arms).
+
+NOT TESTED
+  - runProgramLoop itself, the database, and toInsightShots (stored shot -> engine shot).
+  - Real shot data; draw / fade intents; left-handers; strike-location data (always null here, as in the
+    repo generator, so the strike-centering drill can never get a band).
+  - The loop run more often than after every 5th shot (the hub runs it on every insights request).
+  - Graduation of the flat-wrist, wedge-ladder and strike drills (claim 2 simulates the start-line gate,
+    curve control and the speed ladder).
+  - The newer code copy the earlier figures were produced on (scratchpad/branch/libs: six extra club-delivery
+    metrics, five extra drills). This file measures the checkout named at the top.

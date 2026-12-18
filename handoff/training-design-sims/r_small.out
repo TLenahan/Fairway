@@ -1,0 +1,54 @@
+STEP 3, last 10 mornings vs 10 baseline mornings, weekly looks from day 10, 11 morning balls. % passed by day 10/15/20/30/40/60
+  change 0.5 spreads, wobble 0.3, 90% sure, all kept, halfway in 3 days :  20% /  43% /  58% /  74% /  81% /  89%
+  change 0.5 spreads, wobble 0.3, 90% sure, all kept, halfway in 8 days :   5% /  16% /  30% /  54% /  70% /  84%
+  change 0.5 spreads, wobble 0.3, 90% sure, half kept                   :   4% /  10% /  14% /  22% /  28% /  37%
+  change 0.5 spreads, wobble 0.3, 90% sure, nothing                     :   0% /   1% /   1% /   2% /   2% /   3%
+  change 0.5 spreads, wobble 0.3, 95% sure, all kept, halfway in 3 days :  11% /  30% /  43% /  60% /  69% /  78%
+  change 0.5 spreads, wobble 0.3, 95% sure, all kept, halfway in 8 days :   2% /   9% /  18% /  39% /  54% /  72%
+  change 0.5 spreads, wobble 0.3, 95% sure, half kept                   :   2% /   4% /   7% /  12% /  15% /  22%
+  change 0.5 spreads, wobble 0.3, 95% sure, nothing                     :   0% /   0% /   0% /   1% /   1% /   1%
+  change 0.5 spreads, wobble 0.6, 90% sure, all kept, halfway in 3 days :  15% /  30% /  42% /  56% /  65% /  75%
+  change 0.5 spreads, wobble 0.6, 90% sure, all kept, halfway in 8 days :   6% /  15% /  25% /  42% /  55% /  69%
+  change 0.5 spreads, wobble 0.6, 90% sure, half kept                   :   5% /  11% /  16% /  23% /  29% /  37%
+  change 0.5 spreads, wobble 0.6, 90% sure, nothing                     :   2% /   3% /   4% /   5% /   7% /   9%
+  change 0.5 spreads, wobble 0.6, 95% sure, all kept, halfway in 3 days :   8% /  19% /  28% /  41% /  49% /  59%
+  change 0.5 spreads, wobble 0.6, 95% sure, all kept, halfway in 8 days :   3% /   8% /  14% /  27% /  38% /  52%
+  change 0.5 spreads, wobble 0.6, 95% sure, half kept                   :   3% /   5% /   8% /  12% /  16% /  22%
+  change 0.5 spreads, wobble 0.6, 95% sure, nothing                     :   1% /   1% /   1% /   2% /   3% /   4%
+  change 0.5 spreads, wobble 1.0, 90% sure, all kept, halfway in 3 days :  13% /  24% /  33% /  45% /  53% /  63%
+  change 0.5 spreads, wobble 1.0, 90% sure, all kept, halfway in 8 days :   7% /  15% /  22% /  35% /  45% /  58%
+  change 0.5 spreads, wobble 1.0, 90% sure, half kept                   :   7% /  12% /  17% /  24% /  30% /  38%
+  change 0.5 spreads, wobble 1.0, 90% sure, nothing                     :   4% /   6% /   7% /  11% /  13% /  17%
+  change 0.5 spreads, wobble 1.0, 95% sure, all kept, halfway in 3 days :   7% /  14% /  21% /  30% /  36% /  46%
+  change 0.5 spreads, wobble 1.0, 95% sure, all kept, halfway in 8 days :   3% /   7% /  12% /  21% /  29% /  40%
+  change 0.5 spreads, wobble 1.0, 95% sure, half kept                   :   3% /   6% /   9% /  13% /  17% /  23%
+  change 0.5 spreads, wobble 1.0, 95% sure, nothing                     :   1% /   2% /   3% /   5% /   6% /   8%
+  change 1.0 spreads, wobble 0.3, 90% sure, all kept, halfway in 3 days :  33% /  80% /  92% /  98% /  99% / 100%
+  change 1.0 spreads, wobble 0.3, 90% sure, all kept, halfway in 8 days :   2% /  20% /  50% /  86% /  96% /  99%
+  change 1.0 spreads, wobble 0.3, 90% sure, half kept                   :   1% /   6% /  12% /  20% /  27% /  36%
+  change 1.0 spreads, wobble 0.3, 90% sure, nothing                     :   0% /   0% /   0% /   0% /   0% /   0%
+  change 1.0 spreads, wobble 0.3, 95% sure, all kept, halfway in 3 days :  21% /  69% /  85% /  95% /  98% /  99%
+  change 1.0 spreads, wobble 0.3, 95% sure, all kept, halfway in 8 days :   1% /  12% /  36% /  74% /  90% /  98%
+  change 1.0 spreads, wobble 0.3, 95% sure, half kept                   :   0% /   3% /   5% /  10% /  15% /  21%
+  change 1.0 spreads, wobble 0.3, 95% sure, nothing                     :   0% /   0% /   0% /   0% /   0% /   0%
+  change 1.0 spreads, wobble 0.6, 90% sure, all kept, halfway in 3 days :  23% /  54% /  71% /  85% /  91% /  95%
+  change 1.0 spreads, wobble 0.6, 90% sure, all kept, halfway in 8 days :   4% /  17% /  34% /  64% /  80% /  92%
+  change 1.0 spreads, wobble 0.6, 90% sure, half kept                   :   3% /   8% /  13% /  22% /  28% /  36%
+  change 1.0 spreads, wobble 0.6, 90% sure, nothing                     :   0% /   0% /   0% /   1% /   1% /   1%
+  change 1.0 spreads, wobble 0.6, 95% sure, all kept, halfway in 3 days :  13% /  40% /  56% /  74% /  81% /  89%
+  change 1.0 spreads, wobble 0.6, 95% sure, all kept, halfway in 8 days :   2% /   9% /  22% /  49% /  67% /  83%
+  change 1.0 spreads, wobble 0.6, 95% sure, half kept                   :   1% /   4% /   7% /  12% /  15% /  22%
+  change 1.0 spreads, wobble 0.6, 95% sure, nothing                     :   0% /   0% /   0% /   0% /   0% /   0%
+  change 1.0 spreads, wobble 1.0, 90% sure, all kept, halfway in 3 days :  17% /  37% /  51% /  66% /  74% /  83%
+  change 1.0 spreads, wobble 1.0, 90% sure, all kept, halfway in 8 days :   6% /  15% /  27% /  48% /  62% /  77%
+  change 1.0 spreads, wobble 1.0, 90% sure, half kept                   :   5% /  10% /  15% /  22% /  28% /  36%
+  change 1.0 spreads, wobble 1.0, 90% sure, nothing                     :   1% /   1% /   2% /   3% /   4% /   6%
+  change 1.0 spreads, wobble 1.0, 95% sure, all kept, halfway in 3 days :  10% /  24% /  35% /  50% /  59% /  70%
+  change 1.0 spreads, wobble 1.0, 95% sure, all kept, halfway in 8 days :   2% /   8% /  16% /  32% /  46% /  62%
+  change 1.0 spreads, wobble 1.0, 95% sure, half kept                   :   2% /   5% /   8% /  13% /  17% /  23%
+  change 1.0 spreads, wobble 1.0, 95% sure, nothing                     :   0% /   0% /   1% /   1% /   1% /   2%
+
+SPREAD READING NOISE (variance of the log reading, no wobble), misses from the true centre vs from the morning average, and with the sqrt(n/(n-1)) factor
+  n= 6: model 0.571/n = 0.095   true centre 0.107   own average 0.130   mean shift with the factor -0.010
+  n=10: model 0.571/n = 0.057   true centre 0.061   own average 0.068   mean shift with the factor -0.003
+  n=11: model 0.571/n = 0.052   true centre 0.055   own average 0.060   mean shift with the factor -0.002

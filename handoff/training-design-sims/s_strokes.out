@@ -1,0 +1,35 @@
+normal course: 209 yd shot, loses 0.42 a shot vs tour, hits green 16%, median finish 30 yd = 15% of distance, worst 10% of shots give 24% of the loss
+    start direction spread -20%        saves 0.29 per 10 shots
+    curve (sidespin) spread -20%       saves 0.38 per 10 shots
+    ball speed spread -20%             saves 0.27 per 10 shots
+    launch and backspin spread -20%    saves 0.06 per 10 shots
+    all spreads -20%                   saves 1.10 per 10 shots
+    +5 mph ball speed                  saves -0.69 per 10 shots
+small greens: 209 yd shot, loses 0.44 a shot vs tour, hits green 11%, median finish 31 yd = 15% of distance, worst 10% of shots give 24% of the loss
+    start direction spread -20%        saves 0.28 per 10 shots
+    curve (sidespin) spread -20%       saves 0.39 per 10 shots
+    ball speed spread -20%             saves 0.24 per 10 shots
+    launch and backspin spread -20%    saves 0.05 per 10 shots
+    all spreads -20%                   saves 1.07 per 10 shots
+    +5 mph ball speed                  saves -0.70 per 10 shots
+tight course: 209 yd shot, loses 0.65 a shot vs tour, hits green 16%, median finish 30 yd = 15% of distance, worst 10% of shots give 25% of the loss
+    start direction spread -20%        saves 0.56 per 10 shots
+    curve (sidespin) spread -20%       saves 0.80 per 10 shots
+    ball speed spread -20%             saves 0.27 per 10 shots
+    launch and backspin spread -20%    saves -0.05 per 10 shots
+    all spreads -20%                   saves 1.73 per 10 shots
+    +5 mph ball speed                  saves -1.04 per 10 shots
+
+how steady is the estimate? 95% range, strokes per 10 shots, by number of shots recorded
+    22 shots: lost 2.6 to 5.8 | start line fix 0.10 to 0.52 | curve fix 0.17 to 0.70 | speed fix -0.06 to 0.68
+    50 shots: lost 3.1 to 5.2 | start line fix 0.14 to 0.41 | curve fix 0.23 to 0.58 | speed fix 0.04 to 0.53
+   100 shots: lost 3.4 to 5.0 | start line fix 0.17 to 0.37 | curve fix 0.27 to 0.52 | speed fix 0.10 to 0.46
+   200 shots: lost 3.7 to 4.7 | start line fix 0.20 to 0.33 | curve fix 0.30 to 0.47 | speed fix 0.15 to 0.40
+   400 shots: lost 3.8 to 4.6 | start line fix 0.22 to 0.31 | curve fix 0.32 to 0.45 | speed fix 0.18 to 0.36
+
+does the yardstick change the order?
+tour               start direction: 0.29  curve (sidespin): 0.38  ball speed: 0.27  launch and backspin: 0.06  all spreads -20%: 1.10  order: curve > start > ball > launch
+scratch-like       start direction: 0.30  curve (sidespin): 0.41  ball speed: 0.29  launch and backspin: 0.07  all spreads -20%: 1.18  order: curve > start > ball > launch
+15-handicap-like   start direction: 0.36  curve (sidespin): 0.49  ball speed: 0.37  launch and backspin: 0.10  all spreads -20%: 1.46  order: curve > ball > start > launch
+balls more than 40 yd offline: 15 % of shots, 35 % of strokes lost
+real 22 shots: carry mean 204 sd 20, offline mean -2 sd 26

@@ -1,0 +1,40 @@
+A) SPREAD. "improved" = 90% sure the pattern is at least 10% tighter. looked at once a week (every 5 practice days). 10 baseline days, 6 morning balls a day
+ whole-day sd 0.12, per-visit sd 0.12 (log units)
+   nothing learned                    called by day 10/20/30/40/60:   0% /   0% /   1% /   1% /   2%
+   20% tighter, halfway in 12 days    called by day 10/20/30/40/60:   0% /   4% /  11% /  20% /  34%
+   30% tighter, halfway in 12 days    called by day 10/20/30/40/60:   0% /   8% /  30% /  48% /  72%
+   30% tighter, halfway in 30 days    called by day 10/20/30/40/60:   0% /   2% /   7% /  18% /  40%
+   40% tighter, halfway in 6 days     called by day 10/20/30/40/60:   2% /  46% /  82% /  92% /  98%
+ whole-day sd 0.2, per-visit sd 0.2 (log units)
+   nothing learned                    called by day 10/20/30/40/60:   0% /   1% /   2% /   3% /   4%
+   20% tighter, halfway in 12 days    called by day 10/20/30/40/60:   0% /   4% /  12% /  20% /  31%
+   30% tighter, halfway in 12 days    called by day 10/20/30/40/60:   0% /   9% /  28% /  43% /  64%
+   30% tighter, halfway in 30 days    called by day 10/20/30/40/60:   0% /   4% /  12% /  20% /  40%
+   40% tighter, halfway in 6 days     called by day 10/20/30/40/60:   2% /  44% /  74% /  88% /  95%
+
+B) AVERAGE, step 3 gate: mean of the last W mornings minus the 10-day baseline; pass = 90% sure at least half the agreed change is there (day sd known from baseline)
+   visit-to-visit wobble 0.3 shot sds, agreed change 1 sd | pass % with 5/10/15 mornings | kept   0%:   0/  0/  0 | kept  50%:  10/ 10/ 10 | kept 100%:  72/ 84/ 88
+   visit-to-visit wobble 0.3 shot sds, agreed change 2 sd | pass % with 5/10/15 mornings | kept   0%:   0/  0/  0 | kept  50%:  10/ 10/ 10 | kept 100%:  99/100/100
+   visit-to-visit wobble 0.6 shot sds, agreed change 1 sd | pass % with 5/10/15 mornings | kept   0%:   0/  0/  0 | kept  50%:  10/ 10/ 10 | kept 100%:  51/ 63/ 69
+   visit-to-visit wobble 0.6 shot sds, agreed change 2 sd | pass % with 5/10/15 mornings | kept   0%:   0/  0/  0 | kept  50%:  10/ 10/ 10 | kept 100%:  91/ 97/ 99
+   visit-to-visit wobble 1.0 shot sds, agreed change 1 sd | pass % with 5/10/15 mornings | kept   0%:   1/  1/  1 | kept  50%:  10/ 10/ 10 | kept 100%:  35/ 43/ 47
+   visit-to-visit wobble 1.0 shot sds, agreed change 2 sd | pass % with 5/10/15 mornings | kept   0%:   0/  0/  0 | kept  50%:  10/ 10/ 10 | kept 100%:  70/ 82/ 87
+
+B2) AVERAGE while it is being learned: weekly look at the last 5 mornings. % passed step 3 by day 5/10/15/20
+   wobble 0.3, agreed 1 sd, halfway in 3 days:   8% /  50% /  77% /  89%
+   wobble 0.3, agreed 1 sd, halfway in 8 days:   1% /  10% /  32% /  54%
+   wobble 0.3, agreed 2 sd, halfway in 3 days:   7% /  89% /  99% / 100%
+   wobble 0.3, agreed 2 sd, halfway in 8 days:   0% /   9% /  52% /  87%
+   wobble 0.6, agreed 1 sd, halfway in 3 days:   9% /  38% /  61% /  74%
+   wobble 0.6, agreed 1 sd, halfway in 8 days:   2% /  11% /  27% /  44%
+   wobble 0.6, agreed 2 sd, halfway in 3 days:   8% /  70% /  93% /  98%
+   wobble 0.6, agreed 2 sd, halfway in 8 days:   0% /  10% /  39% /  70%
+   wobble 1.0, agreed 1 sd, halfway in 3 days:   9% /  30% /  47% /  60%
+   wobble 1.0, agreed 1 sd, halfway in 8 days:   4% /  12% /  25% /  38%
+   wobble 1.0, agreed 2 sd, halfway in 3 days:   8% /  49% /  75% /  88%
+   wobble 1.0, agreed 2 sd, halfway in 8 days:   1% /  11% /  31% /  54%
+
+B3) AVERAGE, false pass when nothing moved, weekly looks over 20 days (5-morning window):
+   wobble 0.3: agreed 1 sd, nothing moved: 0.4%
+   wobble 0.6: agreed 1 sd, nothing moved: 1.6%
+   wobble 1.0: agreed 1 sd, nothing moved: 5.1%

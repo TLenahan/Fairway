@@ -1,0 +1,73 @@
+C) SLIP CHECK, 6 morning balls a day. spread: 90% sure at least 10% wider than when parked (last 10 mornings vs the 10 when parked), and the same again a week later
+   day wobble 0.17: nothing slipped    called within 4 wk   2%   8 wk   5%   20 wk  10%
+   day wobble 0.17: 15% wider          called within 4 wk  13%   8 wk  25%   20 wk  41%
+   day wobble 0.17: 30% wider          called within 4 wk  37%   8 wk  58%   20 wk  77%
+   day wobble 0.17: 50% wider          called within 4 wk  73%   8 wk  90%   20 wk  97%
+   day wobble 0.28: nothing slipped    called within 4 wk   2%   8 wk   6%   20 wk  12%
+   day wobble 0.28: 15% wider          called within 4 wk  12%   8 wk  23%   20 wk  38%
+   day wobble 0.28: 30% wider          called within 4 wk  31%   8 wk  52%   20 wk  71%
+   day wobble 0.28: 50% wider          called within 4 wk  62%   8 wk  81%   20 wk  92%
+   average: 90% sure it has moved back by more than 0.3 shot sds (last 5 mornings), and again a week later
+   day wobble 0.3: nothing slipped    2 wk   0%   4 wk   0%   20 wk   1%
+   day wobble 0.3: half a shot sd     2 wk  11%   4 wk  23%   20 wk  57%
+   day wobble 0.3: 1 shot sd          2 wk  82%   4 wk  94%   20 wk 100%
+   day wobble 0.3: 2 shot sds         2 wk 100%   4 wk 100%   20 wk 100%
+   day wobble 0.6: nothing slipped    2 wk   0%   4 wk   1%   20 wk   2%
+   day wobble 0.6: half a shot sd     2 wk   8%   4 wk  17%   20 wk  45%
+   day wobble 0.6: 1 shot sd          2 wk  51%   4 wk  72%   20 wk  96%
+   day wobble 0.6: 2 shot sds         2 wk 100%   4 wk 100%   20 wk 100%
+   day wobble 1.0: nothing slipped    2 wk   1%   4 wk   2%   20 wk   6%
+   day wobble 1.0: half a shot sd     2 wk   6%   4 wk  12%   20 wk  36%
+   day wobble 1.0: 1 shot sd          2 wk  26%   4 wk  44%   20 wk  81%
+   day wobble 1.0: 2 shot sds         2 wk  90%   4 wk  98%   20 wk 100%
+   one look only (no second look a week later), nothing slipped, 20 weeks: spread 9 %  average 3 %
+   weekly club (10 balls on Friday only): spread 30% wider, 20 weeks; window 4 Fridays vs 4 Fridays, confirmed next Friday
+      nothing slipped 13%   30% wider 64%   50% wider 88%
+
+D) BIG CHANGE on a 20-day trial. process number should move 2 shot sds (halfway in 3 days). outcome (typical miss) worse first by `dip`, recovering with halfway in 6 days. 10 baseline days
+   process day wobble 0.6 shot sds:   % stopped at day 10 / % sent back at day 20 / % kept
+     move happens, shots end 25% tighter       2    3   96
+     move happens, shots end 10% tighter       2   13   85
+     move happens, shots end the same          1   27   72
+     move happens, shots end 20% wider         1   58   41
+     move happens, shots end 35% wider         2   76   22
+     move does not happen at all              98    1    1
+     only a third of the move happens         70    8   22
+   process day wobble 1.0 shot sds:   % stopped at day 10 / % sent back at day 20 / % kept
+     move happens, shots end 25% tighter       7    2   90
+     move happens, shots end 10% tighter       7   13   80
+     move happens, shots end the same          7   25   68
+     move happens, shots end 20% wider         7   54   39
+     move happens, shots end 35% wider         7   71   22
+     move does not happen at all              92    5    3
+     only a third of the move happens         65   10   26
+   dip size check (move happens, shots end 25% tighter): kept % when the first-day dip is 20% / 35% / 60% worse: 96 / 96 / 95
+   judged on days 1-5 instead: a change that ends 25% tighter looks worse than before in 80% of cases, "80% sure worse" in 51%
+   judged on days 6-10 instead: a change that ends 25% tighter looks worse than before in 43% of cases, "80% sure worse" in 16%
+
+E) AUTOMATIC? 5 balls a week with a second task (or pressure) against that week's 30 plain morning balls
+   average, change was 2 shot sds, wobble 0.6: loses   0% under the task: flagged after 1/2/4/8 weekly tests   5% /   5% /   5% /   5%
+   average, change was 2 shot sds, wobble 0.6: loses  25% under the task: flagged after 1/2/4/8 weekly tests  16% /  22% /  34% /  54%
+   average, change was 2 shot sds, wobble 0.6: loses  50% under the task: flagged after 1/2/4/8 weekly tests  34% /  54% /  80% /  97%
+   average, change was 2 shot sds, wobble 0.6: loses 100% under the task: flagged after 1/2/4/8 weekly tests  80% /  97% / 100% / 100%
+   average, change was 2 shot sds, wobble 1.0: loses   0% under the task: flagged after 1/2/4/8 weekly tests   5% /   5% /   5% /   5%
+   average, change was 2 shot sds, wobble 1.0: loses  25% under the task: flagged after 1/2/4/8 weekly tests  11% /  15% /  21% /  32%
+   average, change was 2 shot sds, wobble 1.0: loses  50% under the task: flagged after 1/2/4/8 weekly tests  21% /  32% /  51% /  77%
+   average, change was 2 shot sds, wobble 1.0: loses 100% under the task: flagged after 1/2/4/8 weekly tests  51% /  77% /  96% / 100%
+   spread: misses 1.00x as wide under the task: flagged after 1/2/4/8 weekly tests   4% /   4% /   5% /   5%
+   spread: misses 1.25x as wide under the task: flagged after 1/2/4/8 weekly tests  14% /  19% /  28% /  44%
+   spread: misses 1.50x as wide under the task: flagged after 1/2/4/8 weekly tests  27% /  41% /  62% /  85%
+   spread: misses 2.00x as wide under the task: flagged after 1/2/4/8 weekly tests  53% /  76% /  94% / 100%
+
+F) "CAN DO IT": at least half of 24 cued balls inside target +-1 shot sd
+   on target              in window 68%  passes 98%
+   a quarter short        in window 62%  passes 93%
+   half way               in window 48%  passes 49%
+   a quarter of the way   in window 30%  passes 3%
+   has not moved          in window 16%  passes 0%
+   step 2, "turns up without the cue": mean of 10 first balls (2 a day over 5 days... or 3 a day) at least halfway (point estimate), change 2 sd, wobble .6
+      really there   0%: passes   1%
+      really there  25%: passes  12%
+      really there  50%: passes  50%
+      really there  75%: passes  87%
+      really there 100%: passes  99%

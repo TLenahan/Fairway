@@ -1,0 +1,18 @@
+--- 10 pairs (10 practice days)
+  real difference  0%: B better   0% | leaning B   8% | no clear difference  84% | leaning A   8% | A better  0.0%   || plain randomisation test p<.05: right   3%, wrong 2.2%
+  real difference 10%: B better   0% | leaning B  15% | no clear difference  81% | leaning A   4% | A better  0.0%   || plain randomisation test p<.05: right   5%, wrong 1.3%
+  real difference 20%: B better   0% | leaning B  24% | no clear difference  74% | leaning A   2% | A better  0.0%   || plain randomisation test p<.05: right   9%, wrong 0.5%
+  real difference 30%: B better   1% | leaning B  39% | no clear difference  60% | leaning A   1% | A better  0.0%   || plain randomisation test p<.05: right  18%, wrong 0.1%
+  real difference 40%: B better   3% | leaning B  56% | no clear difference  42% | leaning A   0% | A better  0.0%   || plain randomisation test p<.05: right  34%, wrong 0.0%
+--- 20 pairs (20 practice days)
+  real difference  0%: B better   0% | leaning B  13% | no clear difference  74% | leaning A  13% | A better  0.2%   || plain randomisation test p<.05: right   2%, wrong 2.2%
+  real difference 10%: B better   1% | leaning B  25% | no clear difference  69% | leaning A   6% | A better  0.0%   || plain randomisation test p<.05: right   6%, wrong 0.8%
+  real difference 20%: B better   2% | leaning B  43% | no clear difference  53% | leaning A   2% | A better  0.0%   || plain randomisation test p<.05: right  18%, wrong 0.3%
+  real difference 30%: B better   8% | leaning B  60% | no clear difference  32% | leaning A   0% | A better  0.0%   || plain randomisation test p<.05: right  34%, wrong 0.0%
+  real difference 40%: B better  21% | leaning B  66% | no clear difference  13% | leaning A   0% | A better  0.0%   || plain randomisation test p<.05: right  60%, wrong 0.0%
+--- 40 pairs (40 practice days)
+  real difference  0%: B better   0% | leaning B  17% | no clear difference  65% | leaning A  17% | A better  0.5%   || plain randomisation test p<.05: right   2%, wrong 2.5%
+  real difference 10%: B better   3% | leaning B  37% | no clear difference  55% | leaning A   5% | A better  0.1%   || plain randomisation test p<.05: right  11%, wrong 0.3%
+  real difference 20%: B better  11% | leaning B  57% | no clear difference  31% | leaning A   1% | A better  0.0%   || plain randomisation test p<.05: right  28%, wrong 0.0%
+  real difference 30%: B better  34% | leaning B  57% | no clear difference   9% | leaning A   0% | A better  0.0%   || plain randomisation test p<.05: right  61%, wrong 0.0%
+  real difference 40%: B better  68% | leaning B  30% | no clear difference   1% | leaning A   0% | A better  0.0%   || plain randomisation test p<.05: right  88%, wrong 0.0%
