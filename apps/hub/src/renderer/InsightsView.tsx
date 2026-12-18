@@ -44,7 +44,10 @@ export function InsightsView({
             Loading the coach&rsquo;s recap…
           </section>
         )}
-        {focus ? (
+        {strokes && (focus === null || strokes.chosen) && (
+          <StrokesCard strokes={strokes} refused={focusRefused} send={send} />
+        )}
+        {focus && (
           <FocusCard
             focus={focus}
             full
@@ -54,10 +57,6 @@ export function InsightsView({
               send({ cmd: 'setCueInHead', sessionId, answer })
             }
           />
-        ) : (
-          strokes && (
-            <StrokesCard strokes={strokes} refused={focusRefused} send={send} />
-          )
         )}
         <WarmUpCard plan={plan} />
         {wedgeGame && (

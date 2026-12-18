@@ -4,7 +4,7 @@ import { LaunchConditions, Move, ShotRecord } from '@golf/types';
 import { MOVES } from './focus';
 import { expectedShareInNext, priorGrid, SkillKind } from './learning-model';
 import { Rng } from './random';
-import { finishOf, Fly, patternLoss, ShotRole } from './strokes';
+import { Finish, finishOf, Fly, patternLoss, ShotRole } from './strokes';
 
 /**
  * What to work on (training design §3 and §12): each main club's misses,
@@ -94,12 +94,12 @@ export const RANKING_DEFAULTS: RankingSettings = {
   moveSure: 0.8,
 };
 
-/** One club's baseline balls: check balls with a measurement and a flight. */
+/** One club's baseline: its last mornings' balls (see `morningBallsOf`). */
 export interface ClubBalls {
   clubId: string;
   role: ShotRole;
-  /** each with its morning (session) for a spread's own average */
-  balls: ShotRecord[];
+  /** a morning's balls; a spread is measured from each morning's own average */
+  mornings: ShotRecord[][];
 }
 
 /** A move the golfer's good and bad balls back for a miss. */
@@ -156,25 +156,38 @@ const sampleVar = (xs: readonly number[]): number => {
   return xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1);
 };
 
-/** Each ball's morning average of a reading, by session. */
+/** Which morning each ball belongs to. */
+type MorningOf = ReadonlyMap<ShotRecord, number>;
+
+const morningIndex = (mornings: readonly ShotRecord[][]): MorningOf =>
+  new Map(mornings.flatMap((m, i) => m.map((b) => [b, i] as const)));
+
+/** Each morning's average of a reading. */
 function morningMeans(
   balls: readonly ShotRecord[],
   read: Reading,
-): Map<string, number> {
-  const by = new Map<string, number[]>();
+  morningOf: MorningOf,
+): Map<number, number> {
+  const by = new Map<number, number[]>();
   for (const b of balls) {
     const v = read(b);
-    if (v !== null) by.set(b.sessionId, [...(by.get(b.sessionId) ?? []), v]);
+    const m = morningOf.get(b) ?? -1;
+    if (v !== null) by.set(m, [...(by.get(m) ?? []), v]);
   }
   return new Map([...by].map(([k, v]) => [k, mean(v)]));
 }
 
 /** The pooled within-morning spread of a reading; 0 with none. */
-function pooledSpread(balls: readonly ShotRecord[], read: Reading): number {
-  const by = new Map<string, number[]>();
+function pooledSpread(
+  balls: readonly ShotRecord[],
+  read: Reading,
+  morningOf: MorningOf,
+): number {
+  const by = new Map<number, number[]>();
   for (const b of balls) {
     const v = read(b);
-    if (v !== null) by.set(b.sessionId, [...(by.get(b.sessionId) ?? []), v]);
+    const m = morningOf.get(b) ?? -1;
+    if (v !== null) by.set(m, [...(by.get(m) ?? []), v]);
   }
   let ss = 0;
   let df = 0;
@@ -194,8 +207,9 @@ function badness(
   balls: readonly ShotRecord[],
   read: Reading,
   kind: SkillKind,
+  morningOf: MorningOf,
 ): Map<ShotRecord, number> {
-  const own = morningMeans(balls, read);
+  const own = morningMeans(balls, read, morningOf);
   const out = new Map<ShotRecord, number>();
   for (const b of balls) {
     const v = read(b);
@@ -204,7 +218,7 @@ function badness(
       b,
       kind === 'average'
         ? Math.abs(v)
-        : Math.abs(v - (own.get(b.sessionId) ?? v)),
+        : Math.abs(v - (own.get(morningOf.get(b) ?? -1) ?? v)),
     );
   }
   return out;
@@ -214,6 +228,7 @@ function badness(
 export function movesFor(
   balls: readonly ShotRecord[],
   bad: ReadonlyMap<ShotRecord, number>,
+  morningOf: MorningOf,
   sure = RANKING_DEFAULTS.moveSure,
 ): MoveOffer[] {
   const ranked = [...bad].sort(([, a], [, b]) => a - b).map(([s]) => s);
@@ -224,11 +239,20 @@ export function movesFor(
   const offers: MoveOffer[] = [];
   for (const move of Object.keys(MOVES) as Move[]) {
     const read = MOVES[move].read;
-    const g = good.flatMap((s) => (read(s) === null ? [] : [read(s) ?? 0]));
-    const w = worst.flatMap((s) => (read(s) === null ? [] : [read(s) ?? 0]));
-    const all = balls.flatMap((s) => (read(s) === null ? [] : [read(s) ?? 0]));
+    const g = good.flatMap((s) => {
+      const x = read(s);
+      return x === null ? [] : [x];
+    });
+    const w = worst.flatMap((s) => {
+      const x = read(s);
+      return x === null ? [] : [x];
+    });
+    const all = balls.flatMap((s) => {
+      const x = read(s);
+      return x === null ? [] : [x];
+    });
     if (g.length < 2 || w.length < 2) continue;
-    const spread = pooledSpread(balls, read);
+    const spread = pooledSpread(balls, read, morningOf);
     if (spread <= 0) continue;
     const diff = mean(g) - mean(w);
     const se = Math.sqrt(sampleVar(g) / g.length + sampleVar(w) / w.length);
@@ -258,77 +282,101 @@ const quantile = (sorted: readonly number[], q: number): number =>
     )
   ];
 
-/** One miss priced (§3): now against the what-if, on the same hole. */
-function price(
-  club: ClubBalls,
-  number: MissNumber,
-  kind: SkillKind,
-  fly: Fly,
-  rng: Rng,
-  settings: RankingSettings,
-): RankedMiss | null {
-  const read = fieldOf(number);
-  const balls = club.balls.filter((b) => b.flight !== null && read(b) !== null);
-  if (balls.length < 6) return null;
-  const bad = badness(balls, read, kind);
-  const values = balls.map((b) => read(b) ?? 0);
-  const own = morningMeans(balls, read);
-  // the what-if: an average moved to where it sits on the good balls, or a
-  // spread made tighter about each morning's own average
-  const ranked = [...bad].sort(([, a], [, b]) => a - b).map(([s]) => s);
-  const goodMean = mean(
-    ranked
-      .slice(0, Math.max(1, Math.floor(ranked.length / 3)))
-      .map((s) => read(s) ?? 0),
+/** A miss to price: one launch number of one club, as an average or a spread. */
+export interface MissVariant {
+  club: ClubBalls;
+  number: MissNumber;
+  kind: SkillKind;
+}
+
+/** Every miss of the main clubs. */
+export const missVariants = (clubs: readonly ClubBalls[]): MissVariant[] =>
+  clubs.flatMap((club) =>
+    (Object.keys(MISS_NUMBERS) as MissNumber[]).flatMap((number) =>
+      MISS_NUMBERS[number].kinds.map((kind) => ({ club, number, kind })),
+    ),
   );
-  const shift = goodMean - mean(values);
-  const field = MISS_NUMBERS[number].field;
-  const changed = balls.map((b) => {
+
+/** A club's balls, oldest first. */
+export const ballsOf = (club: ClubBalls): ShotRecord[] => club.mornings.flat();
+
+/** Every ball as it was hit, to fly: the same flight model as the what-ifs. */
+export const launchesNow = (club: ClubBalls): LaunchConditions[] =>
+  ballsOf(club).map(launchOf);
+
+/**
+ * The what-if's launches (§3, step 4): an average moved to where it sits on
+ * the good balls, or a spread made tighter about each morning's own average.
+ */
+export function whatIfLaunches(
+  v: MissVariant,
+  settings: RankingSettings = RANKING_DEFAULTS,
+): LaunchConditions[] {
+  const read = fieldOf(v.number);
+  const balls = ballsOf(v.club);
+  const morningOf = morningIndex(v.club.mornings);
+  const own = morningMeans(balls, read, morningOf);
+  const bad = badness(balls, read, v.kind, morningOf);
+  const ranked = [...bad].sort(([, a], [, b]) => a - b).map(([b]) => b);
+  const good = ranked
+    .slice(0, Math.max(1, Math.floor(ranked.length / 3)))
+    .map((b) => launchOf(b)[MISS_NUMBERS[v.number].field]);
+  const shift =
+    mean(good) -
+    mean(balls.map((b) => launchOf(b)[MISS_NUMBERS[v.number].field]));
+  const field = MISS_NUMBERS[v.number].field;
+  return balls.map((b) => {
     const launch = launchOf(b);
-    const v = launch[field];
-    const m = own.get(b.sessionId) ?? v;
+    const x = launch[field];
+    const m = own.get(morningOf.get(b) ?? -1) ?? x;
     launch[field] =
-      kind === 'average'
-        ? v + shift
-        : m + (1 - settings.spreadTighter) * (v - m);
-    return finishOf(fly(launch), club.role);
+      v.kind === 'average'
+        ? x + shift
+        : m + (1 - settings.spreadTighter) * (x - m);
+    return launch;
   });
-  const nowFinishes = balls.map((b) => {
-    const f = b.flight;
-    if (!f) throw new Error('flight filtered above');
-    return finishOf(f, club.role);
+}
+
+/**
+ * One miss priced (§3): the balls as hit against the what-if, both flown by
+ * the same model, on the same hole, each with its own best aim.
+ */
+export function priceMiss(
+  v: MissVariant,
+  now: readonly Finish[],
+  whatIf: readonly Finish[],
+  rng: Rng,
+  settings: RankingSettings = RANKING_DEFAULTS,
+): RankedMiss | null {
+  const { club, number, kind } = v;
+  const balls = ballsOf(club);
+  if (balls.length < 6) return null;
+  const read = fieldOf(number);
+  const morningOf = morningIndex(club.mornings);
+  const before = patternLoss(now, club.role);
+  const after = patternLoss(whatIf, club.role, {
+    holeYd: before.holeYd,
+    aimYd: bestAim(whatIf, club.role, before.holeYd),
   });
-  const now = patternLoss(nowFinishes, club.role);
-  const ifAimed = patternLoss(changed, club.role, {
-    holeYd: now.holeYd,
-    aimYd: 0,
-  });
-  // the what-if gets its own best aim on the same hole
-  let after = ifAimed;
-  for (let aim = -15; aim <= 15; aim += 2.5) {
-    const p = patternLoss(changed, club.role, {
-      holeYd: now.holeYd,
-      aimYd: aim,
-    });
-    if (p.perShot < after.perShot) after = p;
-  }
   const perRound =
     club.role === 'approach'
       ? settings.approachesPerRound
       : settings.teeShotsPerRound;
-  const cost = Math.max(0, (now.perShot - after.perShot) * perRound);
+  const cost = Math.max(0, (before.perShot - after.perShot) * perRound);
   // its range: resample the balls, holes and aims held
   const draws: number[] = [];
   for (let i = 0; i < settings.resamples; i += 1) {
     let d = 0;
     for (let k = 0; k < balls.length; k += 1) {
       const j = Math.floor(rng() * balls.length);
-      d += now.perBall[j] - after.perBall[j];
+      d += before.perBall[j] - after.perBall[j];
     }
     draws.push(Math.max(0, (d / balls.length) * perRound));
   }
   draws.sort((a, b) => a - b);
   const share = expectedShareInNext(priorGrid(kind), 0);
+  const values = balls.map((b) => launchOf(b)[MISS_NUMBERS[number].field]);
+  const own = morningMeans(balls, read, morningOf);
   return {
     id: missId(number, kind),
     clubId: club.clubId,
@@ -344,32 +392,44 @@ function price(
         ? mean(values)
         : Math.sqrt(
             sampleVar(
-              values.map((v, i) => v - (own.get(balls[i].sessionId) ?? v)),
+              values.map(
+                (x, i) => x - (own.get(morningOf.get(balls[i]) ?? -1) ?? x),
+              ),
             ),
           ),
     balls: balls.length,
-    moves: movesFor(balls, bad, settings.moveSure),
+    moves: movesFor(
+      balls,
+      badness(balls, read, kind, morningOf),
+      morningOf,
+      settings.moveSure,
+    ),
   };
 }
 
+/** The aim that costs a pattern least on a given hole. */
+function bestAim(
+  finishes: readonly Finish[],
+  role: ShotRole,
+  holeYd: number,
+): number {
+  let best = { aim: 0, loss: Infinity };
+  for (let aim = -15; aim <= 15; aim += 2.5) {
+    const loss = patternLoss(finishes, role, { holeYd, aimYd: aim }).perShot;
+    if (loss < best.loss) best = { aim, loss };
+  }
+  return best.aim;
+}
+
 /**
- * The main clubs' misses, most valuable first. Two too close to call: the
- * 7-iron's (the approach) goes first (§3).
+ * Most valuable first. Two too close to call: the 7-iron's (the approach)
+ * goes first (§3).
  */
-export function rankMisses(
-  clubs: readonly ClubBalls[],
-  fly: Fly,
-  rng: Rng,
+export function orderMisses(
+  misses: readonly RankedMiss[],
   settings: RankingSettings = RANKING_DEFAULTS,
 ): RankedMiss[] {
-  const out: RankedMiss[] = [];
-  for (const club of clubs)
-    for (const number of Object.keys(MISS_NUMBERS) as MissNumber[])
-      for (const kind of MISS_NUMBERS[number].kinds) {
-        const r = price(club, number, kind, fly, rng, settings);
-        if (r) out.push(r);
-      }
-  out.sort((a, b) => b.value - a.value);
+  const out = [...misses].sort((a, b) => b.value - a.value);
   const [first, second] = out;
   if (
     first &&
@@ -382,4 +442,28 @@ export function rankMisses(
     out[1] = first;
   }
   return out;
+}
+
+/** The main clubs' misses ranked, every flight flown here. */
+export function rankMisses(
+  clubs: readonly ClubBalls[],
+  fly: Fly,
+  rng: Rng,
+  settings: RankingSettings = RANKING_DEFAULTS,
+): RankedMiss[] {
+  const flown = (club: ClubBalls, launches: LaunchConditions[]): Finish[] =>
+    launches.map((l) => finishOf(fly(l), club.role));
+  const now = new Map(clubs.map((c) => [c, flown(c, launchesNow(c))]));
+  const out: RankedMiss[] = [];
+  for (const v of missVariants(clubs)) {
+    const priced = priceMiss(
+      v,
+      now.get(v.club) ?? [],
+      flown(v.club, whatIfLaunches(v, settings)),
+      rng,
+      settings,
+    );
+    if (priced) out.push(priced);
+  }
+  return orderMisses(out, settings);
 }

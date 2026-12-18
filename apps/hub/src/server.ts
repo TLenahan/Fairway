@@ -85,9 +85,12 @@ export async function startHubServer(
   const trainingDay = new TrainingDay(services.data, clubs);
   const wedgeGame = new WedgeGame(services.data, clubs);
   const focusWork = new FocusWork(services.data, clubs);
-  // the ranking flies each check ball again, as it was and as a what-if
-  const focusPick = new FocusPick(services.data, clubs, (launch) =>
-    flightModel.simulate(launch, config.environment),
+  // in the background, a slice at a time; its result is pushed when done
+  const focusPick = new FocusPick(
+    services.data,
+    clubs,
+    (launch) => flightModel.simulate(launch, config.environment),
+    () => pushSnapshots(),
   );
   let focusRefused: string | null = null;
   let wedgeWire: WedgeGameWire | null = null;

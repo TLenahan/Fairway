@@ -22,6 +22,7 @@ async function setup() {
   const db = openNodeDatabase(':memory:');
   await runMigrations(db);
   let clock = START;
+  let pushes = 0;
   let id = 0;
   const data = createDataStore(db, {
     now: () => clock,
@@ -34,7 +35,19 @@ async function setup() {
   const pick = new FocusPick(
     data,
     clubs,
-    (l) => flightModel.simulate(l, ENV),
+    // a quick stand-in for the flight model: the ranking flies every ball
+    (l) => ({
+      carryM: l.ballSpeedMs * 2.65,
+      totalM: l.ballSpeedMs * 2.86,
+      offlineM:
+        l.ballSpeedMs *
+          2.65 *
+          Math.sin((l.launchDirectionDeg * Math.PI) / 180) +
+        l.sidespinRpm * 0.012,
+    }),
+    () => {
+      pushes += 1;
+    },
     () => clock,
     seededRng(2),
   );
@@ -44,11 +57,28 @@ async function setup() {
     clubs,
     iron,
     pick,
+    pushes: () => pushes,
     at: (t: number) => {
       clock = t;
     },
+    /** refresh, and wait for the ranking under way */
+    rank: async () => {
+      await pick.refresh();
+      await pick.settled();
+    },
   };
 }
+
+// the ranking flies each ball again from its launch, so the stored flight
+// can be any: one, flown once, keeps the seeding quick
+let stored: ReturnType<typeof flightModel.simulate> | null = null;
+const storedFlight = (): ReturnType<typeof flightModel.simulate> => {
+  stored ??= flightModel.simulate(
+    launchConditionsFrom(measuredShot('stored', {})),
+    ENV,
+  );
+  return stored;
+};
 
 let guid = 0;
 /** A 10-ball 7-iron check: start line 9° right ± 2°, the club path with it. */
@@ -74,22 +104,29 @@ async function check(
     const m = measuredShot(`p-${guid}`, {
       launchDirectionDeg: dir,
       pathDeg: 0.8 * dir + 0.4 * normal(rng),
+      clubSpeedMs: 39.5 + 0.5 * normal(rng),
     });
-    await data.insertShot(
-      s.id,
-      clubId,
-      m,
-      flightModel.simulate(launchConditionsFrom(m), ENV),
-      { visitBall: b, testBall: true },
-    );
+    await data.insertShot(s.id, clubId, m, storedFlight(), {
+      visitBall: b,
+      testBall: true,
+    });
   }
   await data.endSession(s.id);
 }
 
-async function baseline(s: Awaited<ReturnType<typeof setup>>, days = 10) {
+async function baseline(
+  s: Awaited<ReturnType<typeof setup>>,
+  days = 10,
+  driver = false,
+) {
+  const club = s.clubs.find((c) => c.name === 'Driver');
   for (let d = 0; d < days; d += 1) {
     s.at(START + d * DAY);
     await check(s.data, s.iron.id, 100 + d, START + d * DAY);
+    if (driver && club) {
+      s.at(START + d * DAY + 3_600_000);
+      await check(s.data, club.id, 200 + d, START + d * DAY + 3_600_000);
+    }
   }
 }
 
@@ -97,7 +134,7 @@ describe('choosing a focus in the hub (§3, §12)', () => {
   it('waits for the 10 baseline days', async () => {
     const s = await setup();
     await baseline(s, 7);
-    await s.pick.refresh();
+    await s.rank();
     expect(s.pick.wire()).toMatchObject({ daysLeft: 3, misses: [] });
     s.db.close();
   });
@@ -105,7 +142,7 @@ describe('choosing a focus in the hub (§3, §12)', () => {
   it('ranks the misses after the baseline and offers the moves your balls back', async () => {
     const s = await setup();
     await baseline(s);
-    await s.pick.refresh();
+    await s.rank();
     const wire = s.pick.wire();
     expect(wire?.daysLeft).toBe(0);
     const startLine = wire?.misses.find((m) => m.id === 'startLine-average');
@@ -118,7 +155,7 @@ describe('choosing a focus in the hub (§3, §12)', () => {
   it('starts the focus tomorrow with its baseline stored and the two pick cues; today stays plain', async () => {
     const s = await setup();
     await baseline(s);
-    await s.pick.refresh();
+    await s.rank();
     const refused = await s.pick.start({
       clubId: s.iron.id,
       missId: 'startLine-average',
@@ -155,8 +192,15 @@ describe('choosing a focus in the hub (§3, §12)', () => {
     const tomorrow = new FocusWork(s.data, s.clubs, () => START + 10 * DAY);
     await tomorrow.refresh();
     expect(tomorrow.planFocus()?.day).toBe(1);
-    // and the ranking steps aside: one change at a time
-    await s.pick.refresh();
+    // its reasons stay on show today; tomorrow the ranking steps aside
+    await s.rank();
+    expect(s.pick.wire()?.chosen).toMatchObject({
+      clubId: s.iron.id,
+      missId: 'startLine-average',
+      startedDay: '2027-01-14',
+    });
+    s.at(START + 10 * DAY);
+    await s.rank();
     expect(s.pick.wire()).toBeNull();
     s.db.close();
   });
@@ -164,7 +208,7 @@ describe('choosing a focus in the hub (§3, §12)', () => {
   it('refuses a second focus, long cues, and a move your balls don’t back without a coach’s target', async () => {
     const s = await setup();
     await baseline(s);
-    await s.pick.refresh();
+    await s.rank();
     const base = {
       clubId: s.iron.id,
       missId: 'startLine-average',
@@ -191,6 +235,90 @@ describe('choosing a focus in the hub (§3, §12)', () => {
     expect(await s.pick.start({ ...base, move: 'path' })).toContain(
       'already open',
     );
+    s.db.close();
+  });
+
+  it('ranks from the same mornings as the baseline: a day whose work came first is left out', async () => {
+    const s = await setup();
+    await baseline(s, 9);
+    // day 10: a 7-iron work visit before the check, so no cold morning
+    const t = START + 9 * DAY;
+    s.at(t - 3_600_000);
+    const work = await s.data.createSession({
+      name: null,
+      notes: null,
+      startedAt: t - 3_600_000,
+      environment: ENV,
+      focusClubId: s.iron.id,
+      visitKind: 'work',
+      visitIndex: 1,
+    });
+    const m = measuredShot('w-1', { launchDirectionDeg: 0, pathDeg: 0 });
+    await s.data.insertShot(work.id, s.iron.id, m, storedFlight(), {
+      visitBall: 1,
+      testBall: false,
+    });
+    await s.data.endSession(work.id);
+    s.at(t);
+    await check(s.data, s.iron.id, 300, t);
+    await s.rank();
+    // ten days played but only nine mornings: 90 balls ranked, none started
+    expect(s.pick.wire()?.daysLeft).toBe(0);
+    expect(
+      s.pick.wire()?.misses.find((x) => x.id === 'startLine-average')?.balls,
+    ).toBe(90);
+    expect(
+      await s.pick.start({
+        clubId: s.iron.id,
+        missId: 'startLine-average',
+        move: 'path',
+        target: null,
+        cues: ['a', 'b'],
+      }),
+    ).toContain('10 are needed');
+    s.db.close();
+  });
+
+  it('keeps the two clubs’ misses apart, prices once a check has ended, and pushes when done', async () => {
+    const s = await setup();
+    await baseline(s, 10, true);
+    const driver = s.clubs.find((c) => c.name === 'Driver');
+    await s.rank();
+    const wire = s.pick.wire();
+    const ids = wire?.misses.filter((x) => x.id === 'startLine-average');
+    expect(ids?.map((x) => x.clubName).sort()).toEqual(['7 Iron', 'Driver']);
+    expect(s.pushes()).toBe(1);
+    // nothing new: no second ranking
+    await s.rank();
+    expect(s.pushes()).toBe(1);
+    // a check under way changes nothing until it ends
+    s.at(START + 10 * DAY);
+    await s.data.createSession({
+      name: null,
+      notes: null,
+      startedAt: START + 10 * DAY,
+      environment: ENV,
+      focusClubId: s.iron.id,
+      visitKind: 'check',
+      visitIndex: 1,
+    });
+    await s.rank();
+    expect(s.pushes()).toBe(1);
+    // the driver's start line chosen: a driver focus, coach target in its unit
+    expect(
+      await s.pick.start({
+        clubId: driver?.id ?? '',
+        missId: 'startLine-average',
+        move: 'clubSpeed',
+        target: 100,
+        cues: ['smooth', 'tall finish'],
+      }),
+    ).toBeNull();
+    const [focus] = await s.data.listFocuses();
+    expect(focus.clubId).toBe(driver?.id);
+    expect(focus.miss).toBe('startLine-average');
+    // 100 mph shown, stored in m/s
+    expect(focus.target).toBeCloseTo(44.704, 2);
     s.db.close();
   });
 });

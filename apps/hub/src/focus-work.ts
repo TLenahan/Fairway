@@ -102,12 +102,12 @@ export class FocusWork {
     );
   }
 
-  /** What today's plan is built around; null with no focus. */
   /** A focus chosen today starts tomorrow: today's plan is the plain one. */
   private waiting(loaded: Loaded): boolean {
     return loaded.focus.startedDay > practiceDayOf(this.now());
   }
 
+  /** What today's plan is built around; null with no focus. */
   planFocus(): PlanFocus | null {
     const loaded = this.loaded;
     if (!loaded || this.waiting(loaded)) return null;

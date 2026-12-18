@@ -256,6 +256,9 @@ export interface MissWire {
   clubName: string;
   label: string;
   kind: 'average' | 'spread';
+  /** how far off it is now: the average off the call, or the spread (§3) */
+  now: number;
+  unit: string;
   cost: number;
   costRange: [number, number];
   share: number;
@@ -268,8 +271,17 @@ export interface MissWire {
 export interface StrokesWire {
   /** baseline days still to play before a focus can start */
   daysLeft: number;
+  /** the ranking has been worked out; false while it is under way */
+  ranking: boolean;
   /** most valuable first */
   misses: MissWire[];
+  /** the focus chosen today, starting tomorrow: its reasons stay on show */
+  chosen: {
+    clubId: string;
+    missId: string | null;
+    move: Move;
+    startedDay: string;
+  } | null;
   /** every move a coach can set a target for */
   allMoves: { move: Move; label: string; unit: string }[];
   cueMaxChars: number;

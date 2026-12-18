@@ -98,25 +98,27 @@ function ball(
 /** 10 mornings of 6 balls: start line 9° right on average (more than aiming
     off can cover), spread 2°; the club path carries the miss; the face is
     random noise. */
-function baseline(): ShotRecord[] {
+function baseline(): ShotRecord[][] {
   const rng = seededRng(4);
-  const out: ShotRecord[] = [];
-  for (let d = 0; d < 10; d += 1)
+  const out: ShotRecord[][] = [];
+  for (let d = 0; d < 10; d += 1) {
+    out.push([]);
     for (let b = 0; b < 6; b += 1) {
       const dir = 9 + 2 * normal(rng);
-      out.push(
+      out[d].push(
         ball(`m${d}`, dir, {
           path: 0.8 * dir + 0.5 * normal(rng),
           face: 3 * normal(rng),
         }),
       );
     }
+  }
   return out;
 }
 
 describe('what to work on (§3, §12)', () => {
   const ranked = rankMisses(
-    [{ clubId: 'iron', role: 'approach', balls: baseline() }],
+    [{ clubId: 'iron', role: 'approach', mornings: baseline() }],
     fly,
     seededRng(1),
   );
@@ -157,12 +159,14 @@ describe('what to work on (§3, §12)', () => {
   });
 
   it('two misses too close to call: the 7-iron’s goes first', () => {
-    const balls = baseline();
-    const drive = balls.map((b) => ({ ...b, clubId: 'driver' }));
+    const mornings = baseline();
+    const drive = mornings.map((m) =>
+      m.map((b) => ({ ...b, clubId: 'driver' })),
+    );
     const both = rankMisses(
       [
-        { clubId: 'driver', role: 'tee', balls: drive },
-        { clubId: 'iron', role: 'approach', balls },
+        { clubId: 'driver', role: 'tee', mornings: drive },
+        { clubId: 'iron', role: 'approach', mornings },
       ],
       fly,
       seededRng(1),
@@ -176,5 +180,35 @@ describe('what to work on (§3, §12)', () => {
       },
     );
     expect(both[0].role).toBe('approach');
+  });
+});
+
+describe('a what-if that changes nothing costs nothing', () => {
+  it('a spread made 0% tighter prices at 0, flown by the same model as the balls', () => {
+    const none = rankMisses(
+      [{ clubId: 'iron', role: 'approach', mornings: baseline() }],
+      fly,
+      seededRng(1),
+      {
+        approachesPerRound: 16,
+        teeShotsPerRound: 14,
+        spreadTighter: 0,
+        closeCall: 0.1,
+        resamples: 20,
+        moveSure: 0.8,
+      },
+    ).filter((m) => m.kind === 'spread');
+    expect(none.length).toBeGreaterThan(0);
+    expect(none.every((m) => m.cost === 0)).toBe(true);
+  });
+
+  it('a 20% tighter start line about each morning’s own average is worth something', () => {
+    const spread = rankMisses(
+      [{ clubId: 'iron', role: 'approach', mornings: baseline() }],
+      fly,
+      seededRng(1),
+    ).find((m) => m.id === 'startLine-spread');
+    expect(spread?.cost).toBeGreaterThan(0);
+    expect(spread?.costRange[0]).toBeLessThanOrEqual(spread?.cost ?? 0);
   });
 });

@@ -11,6 +11,17 @@ const pct = (x: number): number => Math.round(x * 100);
 const kindWord = (m: MissWire): string =>
   m.kind === 'average' ? 'it’s an average, so' : 'it’s a spread, so';
 
+/** A miss's row: its club and miss together, as two clubs share miss ids. */
+const keyOf = (m: { clubId: string; id: string | null }): string =>
+  `${m.clubId}:${m.id ?? ''}`;
+
+/** "Miss: starts 3.0° right of your call on average." */
+function missLine(m: MissWire): string {
+  if (m.kind === 'spread')
+    return `ball to ball, it varies by ${one(m.now)}${m.unit} (one spread).`;
+  return `averages ${one(Math.abs(m.now))}${m.unit} ${m.now >= 0 ? 'right' : 'left'} of your call.`;
+}
+
 /** "costs about 0.6 strokes a round (could be 0.3 to 1.0)" */
 function costLine(m: MissWire): string {
   return `costs about ${two(m.cost)} strokes a round (could be ${two(m.costRange[0])} to ${two(m.costRange[1])}); ${kindWord(m)} about ${pct(m.share)}% should come back in 10 days. Value ${two(m.value)}.`;
@@ -31,14 +42,14 @@ export function StrokesCard({
   refused: string | null;
   send(command: HubCommand): void;
 }): React.JSX.Element {
-  const [missId, setMissId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const [choice, setChoice] = useState<Move | 'coach' | null>(null);
   const [coachMove, setCoachMove] = useState<Move>('path');
   const [coachTarget, setCoachTarget] = useState('');
   const [cueA, setCueA] = useState('');
   const [cueB, setCueB] = useState('');
 
-  if (strokes.daysLeft > 0) {
+  if (strokes.daysLeft > 0 && !strokes.chosen) {
     return (
       <section className="card dim">
         What to work on comes after the baseline: {strokes.daysLeft} more
@@ -49,6 +60,13 @@ export function StrokesCard({
   // a miss that costs nothing measurable isn't worth a row
   const priced = strokes.misses.filter((m) => m.cost >= 0.01);
   const unpriced = strokes.misses.length - priced.length;
+  if (!strokes.ranking) {
+    return (
+      <section className="card dim">
+        Working out what to work on from your last 10 mornings&hellip;
+      </section>
+    );
+  }
   if (priced.length === 0) {
     return (
       <section className="card dim">
@@ -57,8 +75,15 @@ export function StrokesCard({
     );
   }
 
+  const chosen = strokes.chosen;
   const [first, second] = priced;
-  const miss = priced.find((m) => m.id === missId) ?? first;
+  const miss =
+    priced.find(
+      (m) =>
+        keyOf(m) ===
+        (chosen ? keyOf({ clubId: chosen.clubId, id: chosen.missId }) : picked),
+    ) ?? first;
+  const nextBest = miss === first ? second : first;
   const offered =
     choice !== 'coach' ? miss.moves.find((m) => m.move === choice) : undefined;
   const move =
@@ -75,167 +100,191 @@ export function StrokesCard({
 
   return (
     <section className="card strokes">
-      <h2>What to work on</h2>
-      <p>
-        <strong>Suggested: {first.label}</strong> ({first.kind}).
-      </p>
-      <p>
-        <strong>Why this one:</strong> {costLine(first)}
-      </p>
-      {second && (
+      <h2>
+        {chosen ? `New focus from tomorrow: ${miss.label}` : 'What to work on'}
+      </h2>
+      {!chosen && (
         <p>
-          <strong>Next best:</strong> {second.label} ({second.kind}):{' '}
-          {costLine(second)}
+          <strong>Suggested: {first.label}</strong> ({first.kind}).
         </p>
       )}
+      <p>
+        <strong>Miss:</strong> {miss.label} {missLine(miss)}
+      </p>
+      <p>
+        <strong>Why this one:</strong> {costLine(miss)}
+      </p>
+      {nextBest && (
+        <p>
+          <strong>Next best:</strong> {nextBest.label} ({nextBest.kind}):{' '}
+          {costLine(nextBest)}
+        </p>
+      )}
+      <p>
+        <strong>Why now:</strong> your 10 baseline days are done, and this ranks
+        your last 10 mornings.
+      </p>
+      <p>
+        <strong>What would change this:</strong> logged rounds showing a
+        different miss, or the move failing its steps.
+      </p>
       <p className="dim">
         <strong>What I can&rsquo;t see:</strong> putting, chipping, sand, the
         course. Strokes are against a tour table on a made-up hole: a rough
         guide to order, not a target.
       </p>
 
-      <table className="strokes-table">
-        <thead>
-          <tr>
-            <th>Miss</th>
-            <th>Strokes a round</th>
-            <th>Back in 10 days</th>
-            <th>Value</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {priced.map((m) => (
-            <tr key={m.id + m.clubId} className={m === miss ? 'chosen' : ''}>
-              <td>
-                {m.label} ({m.kind})
-              </td>
-              <td>
-                {two(m.cost)} ({two(m.costRange[0])}–{two(m.costRange[1])})
-              </td>
-              <td>{pct(m.share)}%</td>
-              <td>{two(m.value)}</td>
-              <td>
-                <button
-                  className="small"
-                  onClick={() => {
-                    setMissId(m.id);
-                    setChoice(null);
-                  }}
-                >
-                  {m === miss ? 'Chosen' : 'Choose'}
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {unpriced > 0 && (
+      {chosen ? (
         <p className="dim">
-          {unpriced} other {unpriced === 1 ? 'miss costs' : 'misses cost'}{' '}
-          nothing measurable on these balls.
+          Starts {chosen.startedDay}. The focus card below has the move and the
+          cue pick.
         </p>
-      )}
+      ) : (
+        <>
+          <table className="strokes-table">
+            <thead>
+              <tr>
+                <th>Miss</th>
+                <th>Strokes a round</th>
+                <th>Back in 10 days</th>
+                <th>Value</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {priced.map((m) => (
+                <tr key={keyOf(m)} className={m === miss ? 'chosen' : ''}>
+                  <td>
+                    {m.label} ({m.kind})
+                  </td>
+                  <td>
+                    {two(m.cost)} ({two(m.costRange[0])}–{two(m.costRange[1])})
+                  </td>
+                  <td>{pct(m.share)}%</td>
+                  <td>{two(m.value)}</td>
+                  <td>
+                    <button
+                      className="small"
+                      onClick={() => {
+                        setPicked(keyOf(m));
+                        setChoice(null);
+                      }}
+                    >
+                      {m === miss ? 'Chosen' : 'Choose'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {unpriced > 0 && (
+            <p className="dim">
+              {unpriced} other {unpriced === 1 ? 'miss costs' : 'misses cost'}{' '}
+              nothing measurable on these balls.
+            </p>
+          )}
 
-      <h3>The move for {miss.label}</h3>
-      {miss.moves.length === 0 && (
-        <p className="dim">
-          Your good and bad balls don&rsquo;t back any move for this miss. You
-          can set one with your coach.
-        </p>
-      )}
-      <div className="strokes-moves">
-        {miss.moves.map((o) => (
-          <label key={o.move}>
-            <input
-              type="radio"
-              name="move"
-              checked={move === o.move && choice !== 'coach'}
-              onChange={() => setChoice(o.move)}
-            />{' '}
-            {o.label}: {one(o.baseline)}
-            {o.unit} now, {one(o.target)}
-            {o.unit} on your good balls (spread {one(o.spread)}
-            {o.unit})
-          </label>
-        ))}
-        <label>
-          <input
-            type="radio"
-            name="move"
-            checked={choice === 'coach'}
-            onChange={() => setChoice('coach')}
-          />{' '}
-          Set with your coach:{' '}
-          <select
-            value={coachMove}
-            onChange={(e) => {
-              const picked = strokes.allMoves.find(
-                (x) => x.move === e.target.value,
-              );
-              if (picked) setCoachMove(picked.move);
-              setChoice('coach');
-            }}
-          >
-            {strokes.allMoves.map((x) => (
-              <option key={x.move} value={x.move}>
-                {x.label}
-              </option>
+          <h3>The move for {miss.label}</h3>
+          {miss.moves.length === 0 && (
+            <p className="dim">
+              Your good and bad balls don&rsquo;t back any move for this miss.
+              You can set one with your coach.
+            </p>
+          )}
+          <div className="strokes-moves">
+            {miss.moves.map((o) => (
+              <label key={o.move}>
+                <input
+                  type="radio"
+                  name="move"
+                  checked={move === o.move && choice !== 'coach'}
+                  onChange={() => setChoice(o.move)}
+                />{' '}
+                {o.label}: {one(o.baseline)}
+                {o.unit} now, {one(o.target)}
+                {o.unit} on your good balls (spread {one(o.spread)}
+                {o.unit})
+              </label>
             ))}
-          </select>{' '}
-          target{' '}
-          <input
-            className="narrow"
-            inputMode="decimal"
-            value={coachTarget}
-            onChange={(e) => {
-              setCoachTarget(e.target.value);
-              setChoice('coach');
-            }}
-          />
-          {unitOf(coachMove)}
-        </label>
-      </div>
+            <label>
+              <input
+                type="radio"
+                name="move"
+                checked={choice === 'coach'}
+                onChange={() => setChoice('coach')}
+              />{' '}
+              Set with your coach:{' '}
+              <select
+                value={coachMove}
+                onChange={(e) => {
+                  const picked = strokes.allMoves.find(
+                    (x) => x.move === e.target.value,
+                  );
+                  if (picked) setCoachMove(picked.move);
+                  setChoice('coach');
+                }}
+              >
+                {strokes.allMoves.map((x) => (
+                  <option key={x.move} value={x.move}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>{' '}
+              target{' '}
+              <input
+                className="narrow"
+                inputMode="decimal"
+                value={coachTarget}
+                onChange={(e) => {
+                  setCoachTarget(e.target.value);
+                  setChoice('coach');
+                }}
+              />
+              {unitOf(coachMove)}
+            </label>
+          </div>
 
-      <h3>Two cues to try</h3>
-      <p className="dim">
-        A few words you can hum through the swing, from how your good swings
-        feel. The first two days alternate them, and the closer one stays.
-      </p>
-      <div className="focus-cue-form">
-        <input
-          maxLength={strokes.cueMaxChars}
-          placeholder="First cue"
-          value={cueA}
-          onChange={(e) => setCueA(e.target.value)}
-        />
-        <input
-          maxLength={strokes.cueMaxChars}
-          placeholder="Second cue"
-          value={cueB}
-          onChange={(e) => setCueB(e.target.value)}
-        />
-      </div>
-      <p>
-        <button
-          className="primary"
-          disabled={!ready}
-          onClick={() => {
-            if (move === undefined) return;
-            send({
-              cmd: 'startFocus',
-              clubId: miss.clubId,
-              missId: miss.id,
-              move,
-              target: choice === 'coach' ? target : null,
-              cues: [cueA, cueB],
-            });
-          }}
-        >
-          Start from tomorrow
-        </button>
-      </p>
-      {refused && <p className="warn">{refused}</p>}
+          <h3>Two cues to try</h3>
+          <p className="dim">
+            A few words you can hum through the swing, from how your good swings
+            feel. The first two days alternate them, and the closer one stays.
+          </p>
+          <div className="focus-cue-form">
+            <input
+              maxLength={strokes.cueMaxChars}
+              placeholder="First cue"
+              value={cueA}
+              onChange={(e) => setCueA(e.target.value)}
+            />
+            <input
+              maxLength={strokes.cueMaxChars}
+              placeholder="Second cue"
+              value={cueB}
+              onChange={(e) => setCueB(e.target.value)}
+            />
+          </div>
+          <p>
+            <button
+              className="primary"
+              disabled={!ready}
+              onClick={() => {
+                if (move === undefined) return;
+                send({
+                  cmd: 'startFocus',
+                  clubId: miss.clubId,
+                  missId: miss.id,
+                  move,
+                  target: choice === 'coach' ? target : null,
+                  cues: [cueA, cueB],
+                });
+              }}
+            >
+              Start from tomorrow
+            </button>
+          </p>
+          {refused && <p className="warn">{refused}</p>}
+        </>
+      )}
     </section>
   );
 }

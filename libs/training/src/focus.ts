@@ -54,7 +54,7 @@ export interface MoveInfo {
   raw(shown: number): number;
 }
 
-const MPH_PER_MS = 2.236936;
+export const MPH_PER_MS = 2.236936;
 
 export const MOVES: Readonly<Record<Move, MoveInfo>> = {
   path: {
@@ -145,27 +145,36 @@ const readingsOf = (
     return v === null ? [] : [v];
   });
 
+/** One morning's uncued balls, as hit: the check's, then the work's first. */
+export interface MorningBalls {
+  day: string;
+  /** kept balls of the club, oldest first */
+  balls: ShotRecord[];
+  /** the work's first ball is among them */
+  complete: boolean;
+  /** the day's work has its first ball: the morning can't grow */
+  closed: boolean;
+}
+
 /**
- * A club's mornings: per practice day, the first go at its check visit (10
- * balls), plus the first ball hit in the day's work visits when it is the
- * focus club's and kept (11 balls, §2). Only the first ball ever hit counts:
- * a re-hit after a discard is no longer cold. Oldest first.
+ * A club's mornings, as balls: per practice day, the first go at its check
+ * visit (10 balls), plus the first ball hit in the day's work visits when it
+ * is the focus club's and kept (11 balls, §2). Only the first ball ever hit
+ * counts: a re-hit after a discard is no longer cold. A day whose work began
+ * before the check's first ball has no morning. Oldest first.
  */
-export function morningsOf(
+export function morningBallsOf(
   clubId: string,
-  move: Move,
   sessions: readonly Session[],
   shots: ReadonlyMap<string, readonly ShotRecord[]>,
-  checkBalls = 10,
-): { day: string; morning: Morning }[] {
-  const read = MOVES[move].read;
+): MorningBalls[] {
   const byDay = new Map<string, Session[]>();
   for (const s of [...sessions].sort((a, b) => a.startedAt - b.startedAt)) {
     if (s.visitKind === null) continue;
     const day = practiceDayOf(s.startedAt);
     byDay.set(day, [...(byDay.get(day) ?? []), s]);
   }
-  const out: { day: string; morning: Morning }[] = [];
+  const out: MorningBalls[] = [];
   for (const [day, list] of [...byDay].sort(([a], [b]) => a.localeCompare(b))) {
     // the first check of the club with any ball hit (kept or not): one
     // ended with nothing hit and started again was no go at all
@@ -194,19 +203,34 @@ export function morningsOf(
     );
     const ballOne =
       first && !first.discarded && first.clubId === clubId ? [first] : [];
-    const all = [...balls, ...ballOne];
-    const complete = ballOne.length > 0;
     out.push({
       day,
-      morning: {
-        values: readingsOf(all, read),
-        ballsHit: Math.max(all.length, checkBalls + (complete ? 1 : 0)),
-        complete,
-        closed: first !== null,
-      },
+      balls: [...balls, ...ballOne],
+      complete: ballOne.length > 0,
+      closed: first !== null,
     });
   }
   return out;
+}
+
+/** A club's mornings of a move's number (see `morningBallsOf`). */
+export function morningsOf(
+  clubId: string,
+  move: Move,
+  sessions: readonly Session[],
+  shots: ReadonlyMap<string, readonly ShotRecord[]>,
+  checkBalls = 10,
+): { day: string; morning: Morning }[] {
+  const read = MOVES[move].read;
+  return morningBallsOf(clubId, sessions, shots).map((m) => ({
+    day: m.day,
+    morning: {
+      values: readingsOf(m.balls, read),
+      ballsHit: Math.max(m.balls.length, checkBalls + (m.complete ? 1 : 0)),
+      complete: m.complete,
+      closed: m.closed,
+    },
+  }));
 }
 
 /** The focus's practice days so far, from its first: mornings and work. */
