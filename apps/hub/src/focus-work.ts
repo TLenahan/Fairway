@@ -264,7 +264,12 @@ export class FocusWork {
         status:
           progress.step1.passedOn !== null
             ? 'passed'
-            : progress.cueToday
+            : // running while today's cue is unjudged and stays the cue
+              progress.cueToday &&
+                progress.workCue?.cueId === progress.cueToday.cueId &&
+                !progress.step1.blocks.some(
+                  (b) => b.cueId === progress.cueToday?.cueId,
+                )
               ? 'running'
               : 'waiting',
         counted: progress.step1.counted,

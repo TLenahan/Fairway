@@ -299,6 +299,46 @@ describe('a focus at work (training design §2, §5, §12)', () => {
     expect(p.need).toEqual({ kind: 'new-cue', more: true });
   });
 
+  it('a step-3 pass on the morning of a second failure still stops the move being parked', () => {
+    const fail = (i: number, cueId: string, morning = 3): FocusDay =>
+      day(
+        i,
+        [visit(1, cueId, 2.9), visit(2, cueId, 2.9), visit(3, cueId, 2.9)],
+        morning,
+      );
+    const next = cue('next', 'work', dayName(4));
+    // cue 1 fails on day 4; days 5-9 quiet; cue 2's block fails on day 10,
+    // the morning step 3 passes
+    const days = [...pickDays(), fail(3, 'hum-a'), fail(4, 'hum-a')];
+    for (let i = 5; i <= 9; i += 1) days.push(day(i, [], 1.2));
+    days.push(fail(10, 'next', 1.2));
+    days[2] = day(
+      3,
+      [visit(1, 'hum-a', 2.9), visit(2, 'hum-a', 2.9), visit(3, 'hum-a', 2.9)],
+      1.2,
+    );
+    days[3] = day(
+      4,
+      [visit(1, 'hum-a', 2.9), visit(2, 'hum-a', 2.9), visit(3, 'hum-a', 2.9)],
+      1.2,
+    );
+    // 24 balls of 'next' need two days: day 9 and day 10
+    days[8] = day(
+      9,
+      [visit(1, 'next', 2.9), visit(2, 'next', 2.9), visit(3, 'next', 2.9)],
+      1.2,
+    );
+    const p = focusProgress(focus, [...PICKS, next], days);
+    expect(
+      p.step1.blocks.map((b) => [b.cueId, b.day, b.verdict.status]),
+    ).toEqual([
+      ['hum-a', dayName(4), 'failed'],
+      ['next', dayName(10), 'failed'],
+    ]);
+    expect(p.step3.passedOn).toBe(dayName(10));
+    expect(p.parked).toBeNull();
+  });
+
   it('after step 1 has passed, a new cue’s block that falls short asks for another cue', () => {
     const work = (i: number, cueId: string, at: number): FocusDay =>
       day(i, [visit(1, cueId, at), visit(2, cueId, at), visit(3, cueId, at)]);

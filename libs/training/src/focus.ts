@@ -431,9 +431,14 @@ export function focusProgress(
   let need: { need: FocusNeed; on: string } | null = null;
   let parked: string | null = null;
 
+  // practice days worked before each day: the curve's dose (§12 d)
+  let worked = 0;
   for (const d of days) {
     if (parked) break;
-    if (d.morning) {
+    // a morning counts once whole (ball 1 of the first work visit in), or
+    // once its day is past: no verdict moves part way through a morning
+    const morningWhole = d.day < today || (d.morning?.complete ?? false);
+    if (d.morning && morningWhole) {
       const score = morningScore(
         'average',
         d.morning.values,
@@ -442,11 +447,18 @@ export function focusProgress(
       if (score) {
         morningGains.push(gain(score.value));
         readings.push({
-          dose: d.index - 1,
+          dose: worked,
           value: -gain(score.value),
           balls: score.balls,
         });
       }
+    }
+    // step 3, at the weekly looks, from every morning since the focus began;
+    // judged on the morning, before the day's work
+    if (step3PassedOn === null && isWeeklyLook(d.index) && morningWhole) {
+      const verdict = judgeStep3(morningGains, baselineGains, agreed);
+      looks.push({ day: d.day, index: d.index, verdict });
+      if (verdict.status === 'passed') step3PassedOn = d.day;
     }
     const workCue = workCueOn(d.day);
     for (const v of d.work) {
@@ -543,17 +555,11 @@ export function focusProgress(
         }
       }
     }
-    // step 3, at the weekly looks, from every morning since the focus began
-    const morningWhole = d.day < today || (d.morning?.complete ?? false);
-    if (step3PassedOn === null && isWeeklyLook(d.index) && morningWhole) {
-      const verdict = judgeStep3(morningGains, baselineGains, agreed);
-      looks.push({ day: d.day, index: d.index, verdict });
-      if (verdict.status === 'passed') step3PassedOn = d.day;
-    }
+    if (d.work.length > 0) worked += 1;
   }
 
   // days worked so far: today counts once its first work visit is in
-  const dose = days.filter((d) => d.work.length > 0).length;
+  const dose = worked;
   const grid = posteriorGrid('average', readings);
   const workCue = workCueOn('9999-12-31');
   const cueToday = workCueOn(today);

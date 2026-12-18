@@ -159,6 +159,7 @@ export function FocusCard({
             .map((c) => `“${c.text}” ${pickBalls(c.id)} of 12`)
             .join(' · ')}
           {focus.pick.status === 'your-choice' &&
+            !focus.nextCue &&
             ` · too close to call (${pct(Math.max(focus.pick.chance ?? 0, 1 - (focus.pick.chance ?? 0)))}%)`}
           {focus.nextCue && ` · “${focus.nextCue}” from tomorrow`}
         </p>

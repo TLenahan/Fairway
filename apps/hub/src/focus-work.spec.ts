@@ -281,6 +281,8 @@ describe('the focus at work in the hub', () => {
     await s.work.refresh();
     expect(s.work.visitCue()?.cue?.id).toBe(a.id);
     expect(s.work.wire()?.nextCue).toBe('swing way out to right field');
+    // nothing counts for step 1 until tomorrow
+    expect(s.work.wire()?.step1.status).toBe('waiting');
     s.at(START + 4 * DAY);
     await s.work.refresh();
     expect(s.work.visitCue()?.cue?.text).toBe('swing way out to right field');
