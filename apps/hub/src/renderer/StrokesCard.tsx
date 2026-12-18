@@ -46,7 +46,10 @@ export function StrokesCard({
       </section>
     );
   }
-  if (strokes.misses.length === 0) {
+  // a miss that costs nothing measurable isn't worth a row
+  const priced = strokes.misses.filter((m) => m.cost >= 0.01);
+  const unpriced = strokes.misses.length - priced.length;
+  if (priced.length === 0) {
     return (
       <section className="card dim">
         Not enough check balls with a flight to price your misses yet.
@@ -54,8 +57,8 @@ export function StrokesCard({
     );
   }
 
-  const [first, second] = strokes.misses;
-  const miss = strokes.misses.find((m) => m.id === missId) ?? first;
+  const [first, second] = priced;
+  const miss = priced.find((m) => m.id === missId) ?? first;
   const offered =
     choice !== 'coach' ? miss.moves.find((m) => m.move === choice) : undefined;
   const move =
@@ -102,7 +105,7 @@ export function StrokesCard({
           </tr>
         </thead>
         <tbody>
-          {strokes.misses.map((m) => (
+          {priced.map((m) => (
             <tr key={m.id + m.clubId} className={m === miss ? 'chosen' : ''}>
               <td>
                 {m.label} ({m.kind})
@@ -127,6 +130,12 @@ export function StrokesCard({
           ))}
         </tbody>
       </table>
+      {unpriced > 0 && (
+        <p className="dim">
+          {unpriced} other {unpriced === 1 ? 'miss costs' : 'misses cost'}{' '}
+          nothing measurable on these balls.
+        </p>
+      )}
 
       <h3>The move for {miss.label}</h3>
       {miss.moves.length === 0 && (
