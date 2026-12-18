@@ -16,6 +16,7 @@ import {
 } from './format';
 import { LeanValue } from './LeanValue';
 import { frameAt, frameLayout } from './frames';
+import { SwingSync } from './clip-sync';
 import { pictureRect, poseFrameAt, skeletonLines } from './pose-overlay';
 import { CaptureProps, VIEW_LABEL } from './ShotTable';
 import { useKeys } from './use-keys';
@@ -46,11 +47,17 @@ export function FrameViewer({
   set,
   keys,
   autoPlay = false,
+  onUserMove,
+  compact = false,
 }: {
   set: ImpactFrames;
   keys: boolean;
   /** start playing on open, looping, as the Wall does for each new shot */
   autoPlay?: boolean;
+  /** the user stepped or scrubbed the frames (the Wall parks the videos on impact) */
+  onUserMove?: () => void;
+  /** frames and scrubber only, no thumbnails or stills, to fit a panel (the Wall) */
+  compact?: boolean;
 }): React.JSX.Element {
   const layout = frameLayout(set.frames);
   const last = Math.max(0, layout.length - 1);
@@ -80,6 +87,7 @@ export function FrameViewer({
   }, [playing, fps, last, layout.length]);
 
   const step = (delta: number): void => {
+    onUserMove?.();
     setPlaying(false);
     setIndex((i) => Math.max(0, Math.min(last, Math.min(i, last) + delta)));
   };
@@ -159,6 +167,7 @@ export function FrameViewer({
             max={last}
             value={shown}
             onChange={(e) => {
+              onUserMove?.();
               setPlaying(false);
               setIndex(Number(e.target.value));
             }}
@@ -189,13 +198,14 @@ export function FrameViewer({
         </div>
       )}
 
-      {layout.cameras[0] && layout.length > 1 && (
+      {!compact && layout.cameras[0] && layout.length > 1 && (
         <div className="filmstrip">
           {layout.cameras[0].frames.map((name, i) => (
             <button
               key={name}
               className={`film-frame${i === shown ? ' current' : ''}`}
               onClick={() => {
+                onUserMove?.();
                 setPlaying(false);
                 setIndex(i);
               }}
@@ -212,6 +222,7 @@ export function FrameViewer({
         </div>
       )}
 
+      {!compact && (
       <div className="stills">
         {layout.composite && (
           <figure className="still composite">
@@ -244,6 +255,7 @@ export function FrameViewer({
           <br />← → step · Shift jumps 5 · Space plays · [ ] changes shot
         </div>
       </div>
+      )}
     </div>
   );
 }
@@ -307,6 +319,15 @@ function PoseOverlay({
       const ratio = window.devicePixelRatio || 1;
       const width = video.clientWidth;
       const height = video.clientHeight;
+      // Sit exactly over the video, wherever its box is in the stage.
+      const box = target.style;
+      const place = (key: 'left' | 'top' | 'width' | 'height', px: number): void => {
+        if (box[key] !== `${px}px`) box[key] = `${px}px`;
+      };
+      place('left', video.offsetLeft);
+      place('top', video.offsetTop);
+      place('width', width);
+      place('height', height);
       if (target.width !== Math.round(width * ratio))
         target.width = Math.round(width * ratio);
       if (target.height !== Math.round(height * ratio))
@@ -342,10 +363,16 @@ function PoseOverlay({
 export function ClipPlayer({
   clip,
   autoPlay = false,
+  sync,
+  compact = false,
 }: {
   clip: Clip;
   /** play on open, muted and looping, as the Wall does for each new shot */
   autoPlay?: boolean;
+  /** keeps this video on the same moment as the shot's other videos */
+  sync?: SwingSync;
+  /** one short line above the video, so the picture gets the room (the Wall) */
+  compact?: boolean;
 }): React.JSX.Element {
   // Open at impact, not at the top. The run-up is context; the strike is the
   // thing being looked at, and `#t=` is honoured by the video element.
@@ -356,8 +383,32 @@ export function ClipPlayer({
   const pose = useClipPose(clip.id);
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [showPose, setShowPose] = useState(true);
+  useEffect(() => {
+    if (!video || !sync) return;
+    return sync.add(video, (clip.impactOffsetMs ?? 0) / 1000, clip.fps);
+  }, [video, sync, clip.impactOffsetMs, clip.fps]);
+  const poseToggle = pose ? (
+    <label className="pose-toggle">
+      <input
+        type="checkbox"
+        checked={showPose}
+        onChange={(event) => setShowPose(event.target.checked)}
+      />{' '}
+      body{compact ? '' : ` tracked · ${pose.frames.length} frames`}
+    </label>
+  ) : (
+    <span>body not tracked yet</span>
+  );
   return (
-    <div className="clip-player">
+    <div className={`clip-player${compact ? ' compact' : ''}`}>
+      {compact ? (
+        <div className="row dim">
+          <strong className="text">{VIEW_LABEL[clip.view]}</strong>
+          {clip.impactOffsetMs === null && <span>impact not located</span>}
+          <span className="spacer" />
+          {poseToggle}
+        </div>
+      ) : (
       <div className="row dim">
         <strong className="text">
           {VIEW_LABEL[clip.view]} · {clip.source}
@@ -374,19 +425,9 @@ export function ClipPlayer({
             ? 'not located'
             : `${(clip.impactOffsetMs / 1000).toFixed(2)}s (${clip.sync})`}
         </span>
-        {pose ? (
-          <label className="pose-toggle">
-            <input
-              type="checkbox"
-              checked={showPose}
-              onChange={(event) => setShowPose(event.target.checked)}
-            />{' '}
-            body tracked · {pose.frames.length} frames
-          </label>
-        ) : (
-          <span>body not tracked yet</span>
-        )}
+        {poseToggle}
       </div>
+      )}
       {/* Keyed on the clip so switching shots reloads the element rather than
           seeking the old one. Range requests are what make this scrub. */}
       <div className="clip-stage">
@@ -394,7 +435,8 @@ export function ClipPlayer({
           key={clip.id}
           ref={setVideo}
           src={`/api/clips/${clip.id}/file${start}`}
-          controls
+          // On the Wall the shared controls between the videos drive both.
+          controls={!sync}
           preload={autoPlay ? 'auto' : 'metadata'}
           autoPlay={autoPlay}
           muted={autoPlay}

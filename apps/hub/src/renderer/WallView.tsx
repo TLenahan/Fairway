@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import type { Clip, ClipView, ImpactFrames } from '@golf/types';
 
 import { ShotRowDto } from '../shared/protocol';
+import { SWING_SPEEDS, SwingSync } from './clip-sync';
 import { ClipPlayer, FrameViewer } from './ImpactView';
 import { CaptureProps } from './ShotTable';
 import {
@@ -16,6 +17,7 @@ import {
   movePanel,
   saveWallLayout,
   showPanel,
+  videoPair,
 } from './wall-layout';
 
 interface CapturedShot {
@@ -63,6 +65,13 @@ export function WallView({
   const [layout, setLayout] = useState<WallLayout>(loadWallLayout);
   const [editing, setEditing] = useState(false);
   const row = useRef<HTMLDivElement>(null);
+  /** Both swing videos on the same moment of the swing, lined up on impact. */
+  const [sync] = useState(() => new SwingSync());
+  const [speed, setSpeed] = useState<number>(1);
+  const changeSpeed = (rate: number): void => {
+    setSpeed(rate);
+    sync.setSpeed(rate);
+  };
 
   const change = (next: WallLayout): void => {
     setLayout(next);
@@ -111,7 +120,7 @@ export function WallView({
       case 'face_on': {
         const clip = clipFor(current, panel);
         return clip ? (
-          <ClipPlayer key={clip.id} clip={clip} autoPlay />
+          <ClipPlayer key={clip.id} clip={clip} autoPlay sync={sync} compact />
         ) : (
           <div className="dim pad">
             No {WALL_PANEL_LABEL[panel].toLowerCase()} for this shot.
@@ -127,6 +136,8 @@ export function WallView({
             set={set}
             keys={keys && !editing}
             autoPlay
+            onUserMove={() => sync.toImpact()}
+            compact
           />
         ) : (
           <div className="dim pad">No impact frames for this shot.</div>
@@ -225,7 +236,35 @@ export function WallView({
               )}
               <div className="wall-panel-body">{panelBody(slot.panel)}</div>
             </section>
-            {index < layout.slots.length - 1 && (
+            {videoPair(slot.panel, layout.slots[index + 1]?.panel) ? (
+              // The two swing videos share one set of controls, between them.
+              <div className="wall-video-controls">
+                <button onClick={() => sync.playPause()} title="Play / pause both">
+                  ▶❚❚
+                </button>
+                <button onClick={() => sync.toImpact()} title="Pause both on impact">
+                  Impact
+                </button>
+                <div className="pair">
+                  <button onClick={() => sync.step(-1)} title="Back one frame">
+                    ‹
+                  </button>
+                  <button onClick={() => sync.step(1)} title="Forward one frame">
+                    ›
+                  </button>
+                </div>
+                {SWING_SPEEDS.map((rate) => (
+                  <button
+                    key={rate}
+                    className={rate === speed ? 'active' : ''}
+                    onClick={() => changeSpeed(rate)}
+                    title={`Both videos at ${rate === 1 ? 'full' : `1/${1 / rate}`} speed`}
+                  >
+                    {rate === 1 ? '1×' : `¹⁄${1 / rate}`}
+                  </button>
+                ))}
+              </div>
+            ) : index < layout.slots.length - 1 && (
               <div
                 className={`wall-divider${editing ? ' editing' : ''}`}
                 title="Drag to resize"

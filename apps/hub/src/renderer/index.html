@@ -472,7 +472,28 @@
       .wall-divider { flex: none; width: 12px; cursor: col-resize; position: relative; touch-action: none; }
       .wall-divider::after { content: ''; position: absolute; left: 5px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: transparent; }
       .wall-divider:hover::after, .wall-divider.editing::after { background: var(--line-strong); }
-      .wall-view .clip-player video { max-height: calc(100vh - 190px); }
+      /* The Wall gives each swing video its whole panel: one short line above, the picture below. */
+      .wall-panel:has(.clip-player) { padding: 6px; gap: 4px; overflow: hidden; }
+      .wall-view .clip-player { height: 100%; gap: 4px; }
+      .clip-player.compact .row { font-size: 12px; gap: 8px; flex-wrap: nowrap; padding: 0 2px; }
+      .clip-player.compact .row .spacer { flex: 1; }
+      .wall-view .clip-stage { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: flex-start; }
+      /* The impact card fits its panel: frames share the height, nothing scrolls. */
+      .wall-panel:has(.frame-viewer) { padding: 6px; gap: 4px; overflow: hidden; }
+      .wall-view .frame-viewer { height: 100%; gap: 6px; }
+      .wall-view .cameras { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+      .wall-view .camera { flex: 1; min-height: 0; }
+      .wall-view .frame-box { flex: 1; min-height: 0; aspect-ratio: auto; max-width: none; }
+      .wall-view .camera figcaption { margin-top: 2px; }
+      .wall-view .scrubber { flex-wrap: wrap; gap: 6px; padding: 6px; }
+      .wall-view .scrubber input[type='range'] { min-width: 60px; }
+      .wall-video-controls { flex: none; width: 52px; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 4px; }
+      .wall-video-controls button { padding: 6px 0; font-size: 12px; background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 6px; cursor: pointer; }
+      .wall-video-controls .pair { display: flex; gap: 4px; }
+      .wall-video-controls .pair button { flex: 1; }
+      .wall-video-controls button.active { border-color: var(--accent, #9be564); color: var(--accent, #9be564); }
+      /* The video box hugs its picture (no black bands), so its controls sit on the picture. */
+      .wall-view .clip-stage video { width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 6px; }
       .wall-view .frame-box, .wall-view .camera figcaption { max-width: none; }
       .wall-panel:has(.wall-live) { overflow: hidden; padding: 0; background: none; border: none; box-shadow: none; }
       .wall-live { height: 100%; min-height: 0; }

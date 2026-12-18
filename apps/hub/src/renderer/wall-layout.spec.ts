@@ -9,6 +9,7 @@ import {
   movePanel,
   saveWallLayout,
   showPanel,
+  videoPair,
 } from './wall-layout';
 
 const total = (layout: WallLayout): number =>
@@ -34,7 +35,7 @@ const THREE: WallLayout = {
 };
 
 describe('wall layout', () => {
-  it('opens with both swing videos and the impact frames, the Live view beside', () => {
+  it('opens with both swing videos side by side, the impact frames and the Live view beside', () => {
     expect(DEFAULT_WALL_LAYOUT.slots.map((s) => s.panel)).toEqual([
       'down_the_line',
       'face_on',
@@ -43,6 +44,13 @@ describe('wall layout', () => {
     ]);
     expect(total(DEFAULT_WALL_LAYOUT)).toBeCloseTo(1);
     expect(hiddenPanels(DEFAULT_WALL_LAYOUT)).toEqual([]);
+  });
+
+  it('knows when the two swing videos are neighbours, for the controls between them', () => {
+    expect(videoPair('down_the_line', 'face_on')).toBe(true);
+    expect(videoPair('face_on', 'down_the_line')).toBe(true);
+    expect(videoPair('down_the_line', 'live')).toBe(false);
+    expect(videoPair('face_on', undefined)).toBe(false);
   });
 
   it('moves a panel left or right, and not past either end', () => {

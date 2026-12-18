@@ -34,7 +34,10 @@ export type WallLayout = z.infer<typeof WallLayoutSchema>;
 /** No panel gets narrower than this share of the screen. */
 export const MIN_SHARE = 0.08;
 
-/** Both swing videos, the impact frames, then the Live view (Tim, 2026-12-18). */
+/**
+ * Both swing videos side by side with their controls between them, the
+ * impact frames, then the Live view (Tim, 2026-12-18).
+ */
 export const DEFAULT_WALL_LAYOUT: WallLayout = {
   slots: [
     { panel: 'down_the_line', share: 0.2 },
@@ -43,6 +46,18 @@ export const DEFAULT_WALL_LAYOUT: WallLayout = {
     { panel: 'live', share: 0.44 },
   ],
 };
+
+const VIDEO_PANELS: WallPanel[] = ['down_the_line', 'face_on'];
+
+/** Whether two neighbouring panels are the two swing videos, in either order. */
+export function videoPair(left: WallPanel, right: WallPanel | undefined): boolean {
+  return (
+    right !== undefined &&
+    left !== right &&
+    VIDEO_PANELS.includes(left) &&
+    VIDEO_PANELS.includes(right)
+  );
+}
 
 /** Shares scaled to add up to 1, each panel once. */
 function normalize(slots: PanelSlot[]): WallLayout {

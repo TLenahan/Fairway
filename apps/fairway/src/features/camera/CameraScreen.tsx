@@ -31,8 +31,8 @@ const HEALTH_MS = 1_000;
 const FIND_MS = 20_000;
 /** polls failing in a row before the hub is looked for again (it may have moved) */
 const LOST_AFTER = 6;
-/** The last 8 s at 1080p120 (§12): the strike is found in it after the hub asks. */
-const BUFFER = { maxFps: 120, segmentSeconds: 1, keepSeconds: 8 } as const;
+/** The last 8 s at 1080p240 (Tim, 2026-12-18: more frames for analysis): the strike is found in it after the hub asks. */
+const BUFFER = { maxFps: 240, segmentSeconds: 1, keepSeconds: 8 } as const;
 
 const VIEWS: Array<{ value: ClipView; label: string }> = [
   { value: 'down_the_line', label: 'Down the line' },
