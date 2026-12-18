@@ -5,13 +5,19 @@
 // so this file stays a pure contract.
 import type { StrikeGuess } from '@golf/analytics';
 import type { InsightsWire } from '@golf/insights';
-import type { DayPhase, PlannedVisit, Verdict } from '@golf/training';
+import type {
+  DayPhase,
+  FocusNeed,
+  PlannedVisit,
+  Verdict,
+} from '@golf/training';
 import type { CalibrationProgress } from '@golf/wrist';
 import {
   ActiveCall,
   AnalysisVerdict,
   BallInUse,
   CallHeight,
+  CueInHead,
   Club,
   DayTag,
   DiscoveredDevice,
@@ -219,6 +225,83 @@ export interface ActiveVisitWire {
   restrapNow: boolean;
   /** the next ball's club and target, where the visit sets them */
   next: VisitStepWire | null;
+  /** a work visit's cue: balls after ball 1 are hit humming it */
+  cue: string | null;
+}
+
+/** A cue as the focus card shows it. */
+export interface CueWire {
+  id: string;
+  text: string;
+  role: 'pick' | 'work';
+  decidedOn: string;
+  reason: string | null;
+}
+
+/** The focus at work: its move, its cue and the proof steps (§2, §5, §12). */
+export interface FocusWire {
+  clubName: string;
+  moveLabel: string;
+  unit: string;
+  /** shown units */
+  baseline: number;
+  target: number;
+  spread: number;
+  /** the agreed change, in spreads */
+  agreed: number;
+  startedDay: string;
+  /** the focus's own practice day today */
+  day: number;
+  cues: CueWire[];
+  pick: {
+    status: 'running' | 'picked' | 'your-choice';
+    /** each pick cue's counted balls, of 12 */
+    counted: { cueId: string; balls: number }[];
+    chance: number | null;
+    decidedOn: string | null;
+  };
+  /** the cue the work visits use, and the practice day it took over after */
+  workCue: { id: string; text: string; decidedOn: string } | null;
+  step1: {
+    status: 'waiting' | 'running' | 'passed';
+    counted: number;
+    of: number;
+    blocks: {
+      cueText: string;
+      day: string;
+      status: 'passed' | 'failed';
+      pastHalfway: number;
+      tooFar: boolean;
+    }[];
+  };
+  step2: {
+    status: 'waiting' | 'running' | 'passed';
+    counted: number;
+    of: number;
+    /** each block's average, in shown units */
+    blocks: { day: string; status: 'passed' | 'failed'; average: number }[];
+  };
+  step3: {
+    status: 'waiting' | 'not-yet' | 'passed';
+    /** the last look's chance that half the change is there */
+    chance: number | null;
+    mornings: number;
+    /** mornings in the window */
+    window: number;
+    /** the focus day of the next weekly look; null once passed */
+    nextLook: number | null;
+  };
+  learning: {
+    /** 80% sure you get halfway in this many practice days */
+    halfway: [number, number];
+    /** share of the gain expected in the next 10 practice days */
+    shareNext10: number;
+    /** expected change so far, shown units */
+    changeSoFar: number;
+  };
+  need: FocusNeed | null;
+  /** the last work visit's after-visit tap, waiting for an answer */
+  afterVisit: { sessionId: string; cueText: string | null } | null;
 }
 
 export interface HubSnapshot {
@@ -247,6 +330,8 @@ export interface HubSnapshot {
   trainingDay: TrainingDayWire | null;
   activeVisit: ActiveVisitWire | null;
   wedgeGame: WedgeGameWire | null;
+  /** null with no focus open */
+  focus: FocusWire | null;
 }
 
 /** The wrist calibration as the UI shows it. */
@@ -266,6 +351,9 @@ export type HubCommand =
   | { cmd: 'startVisit'; index: number }
   | { cmd: 'predictExperiment'; prediction: Prediction }
   | { cmd: 'closeExperiment' }
+  | { cmd: 'chooseCue'; cueId: string }
+  | { cmd: 'writeCue'; text: string }
+  | { cmd: 'setCueInHead'; sessionId: string; answer: CueInHead }
   | { cmd: 'endPracticeDay' }
   | { cmd: 'selectClub'; clubId: string }
   | { cmd: 'setActiveIntent'; intent: ShotIntent }

@@ -7,9 +7,13 @@ import {
   DataStore,
   DayTagSchema,
   DrillRep,
+  CueRoleSchema,
   Experiment,
   ExperimentOptionSchema,
   FlightResult,
+  Focus,
+  FocusCue,
+  MoveSchema,
   MeasuredShot,
   PredictionSchema,
   Session,
@@ -57,6 +61,17 @@ const defaultNewId = (): string => {
   // Fallback for runtimes without WebCrypto (documented: time + random).
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 };
+
+/** A stored JSON list of numbers. */
+function numbers(json: string): number[] {
+  const parsed: unknown = JSON.parse(json);
+  if (!Array.isArray(parsed)) throw new Error(`not a list: ${json}`);
+  const list: unknown[] = parsed;
+  return list.map((x) => {
+    if (typeof x !== 'number') throw new Error(`not a number list: ${json}`);
+    return x;
+  });
+}
 
 export function createDataStore(
   db: SqlDatabase,
@@ -150,13 +165,15 @@ export function createDataStore(
         focusClubId: input.focusClubId ?? null,
         visitKind: input.visitKind ?? null,
         visitIndex: input.visitIndex ?? null,
+        cueId: input.cueId ?? null,
+        cueInHead: null,
         id: newId(),
         createdAt: now(),
         endedAt: null,
       };
       await db.runAsync(
-        `INSERT INTO sessions (id, name, notes, started_at, ended_at, altitude_m, temperature_c, env_preset, default_intent, focus_club_id, visit_kind, visit_index, created_at)
-         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO sessions (id, name, notes, started_at, ended_at, altitude_m, temperature_c, env_preset, default_intent, focus_club_id, visit_kind, visit_index, cue_id, created_at)
+         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           session.id,
           session.name,
@@ -169,6 +186,7 @@ export function createDataStore(
           session.focusClubId,
           session.visitKind,
           session.visitIndex,
+          session.cueId,
           session.createdAt,
         ],
       );
@@ -399,6 +417,13 @@ export function createDataStore(
       ]);
     },
 
+    async setCueInHead(sessionId, answer) {
+      await db.runAsync('UPDATE sessions SET cue_in_head = ? WHERE id = ?', [
+        answer,
+        sessionId,
+      ]);
+    },
+
     async setShotGuess(shotId, side, depth) {
       await db.runAsync(
         'UPDATE shots SET guess_side = ?, guess_depth = ? WHERE id = ?',
@@ -519,6 +544,114 @@ export function createDataStore(
         option: r.option ? ExperimentOptionSchema.parse(r.option) : null,
         slot: r.slot,
         drawnAt: r.drawn_at,
+      }));
+    },
+
+    async createFocus(input) {
+      const focus: Focus = {
+        ...input,
+        id: newId(),
+        endedAt: null,
+        endReason: null,
+        createdAt: now(),
+      };
+      await db.runAsync(
+        `INSERT INTO focuses (id, club_id, move, miss, target, baseline_mornings,
+           baseline_balls, baseline_spread, started_day, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          focus.id,
+          focus.clubId,
+          focus.move,
+          focus.miss,
+          focus.target,
+          JSON.stringify(focus.baselineMornings),
+          JSON.stringify(focus.baselineBalls),
+          focus.baselineSpread,
+          focus.startedDay,
+          focus.createdAt,
+        ],
+      );
+      return focus;
+    },
+
+    async listFocuses() {
+      const rows = await db.getAllAsync<{
+        id: string;
+        club_id: string;
+        move: string;
+        miss: string | null;
+        target: number;
+        baseline_mornings: string;
+        baseline_balls: string;
+        baseline_spread: number;
+        started_day: string;
+        ended_at: number | null;
+        end_reason: string | null;
+        created_at: number;
+      }>('SELECT * FROM focuses ORDER BY created_at ASC');
+      return rows.map((r) => ({
+        id: r.id,
+        clubId: r.club_id,
+        move: MoveSchema.parse(r.move),
+        miss: r.miss,
+        target: r.target,
+        baselineMornings: numbers(r.baseline_mornings),
+        baselineBalls: numbers(r.baseline_balls),
+        baselineSpread: r.baseline_spread,
+        startedDay: r.started_day,
+        endedAt: r.ended_at,
+        endReason: r.end_reason,
+        createdAt: r.created_at,
+      }));
+    },
+
+    async endFocus(id, reason) {
+      await db.runAsync(
+        'UPDATE focuses SET ended_at = ?, end_reason = ? WHERE id = ? AND ended_at IS NULL',
+        [now(), reason, id],
+      );
+    },
+
+    async createCue(input) {
+      const cue: FocusCue = { ...input, id: newId(), createdAt: now() };
+      await db.runAsync(
+        `INSERT INTO focus_cues (id, focus_id, text, role, decided_on, reason, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          cue.id,
+          cue.focusId,
+          cue.text,
+          cue.role,
+          cue.decidedOn,
+          cue.reason,
+          cue.createdAt,
+        ],
+      );
+      return cue;
+    },
+
+    async listCues(focusId) {
+      const rows = await db.getAllAsync<{
+        id: string;
+        focus_id: string;
+        text: string;
+        role: string;
+        decided_on: string;
+        reason: string | null;
+        created_at: number;
+      }>(
+        'SELECT * FROM focus_cues WHERE focus_id = ? ORDER BY created_at ASC, rowid ASC',
+        [focusId],
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        focusId: r.focus_id,
+        text: r.text,
+        role: CueRoleSchema.parse(r.role),
+        decidedOn: r.decided_on,
+        reason: r.reason,
+        createdAt: r.created_at,
       }));
     },
 

@@ -518,6 +518,57 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 19,
+    async up(db) {
+      // The focus (training design §3, §12): one club, one move toward a
+      // target, its baseline stored on its first day; its cues; and on each
+      // work visit, the cue hummed and the after-visit tap.
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS focuses (
+          id TEXT PRIMARY KEY,
+          club_id TEXT NOT NULL REFERENCES clubs(id),
+          move TEXT NOT NULL,
+          miss TEXT,
+          target REAL NOT NULL,
+          baseline_mornings TEXT NOT NULL,
+          baseline_balls TEXT NOT NULL,
+          baseline_spread REAL NOT NULL,
+          started_day TEXT NOT NULL,
+          ended_at INTEGER,
+          end_reason TEXT,
+          created_at INTEGER NOT NULL
+        );
+        -- one focus at a time
+        CREATE UNIQUE INDEX IF NOT EXISTS focuses_open
+          ON focuses((1)) WHERE ended_at IS NULL;
+        CREATE TABLE IF NOT EXISTS focus_cues (
+          id TEXT PRIMARY KEY,
+          focus_id TEXT NOT NULL REFERENCES focuses(id),
+          text TEXT NOT NULL,
+          role TEXT NOT NULL,
+          decided_on TEXT NOT NULL,
+          reason TEXT,
+          created_at INTEGER NOT NULL
+        );
+      `);
+      const sessions = new Set(
+        (
+          await db.getAllAsync<{ name: string }>(
+            "SELECT name FROM pragma_table_info('sessions')",
+          )
+        ).map((c) => c.name),
+      );
+      if (!sessions.has('cue_id')) {
+        await db.execAsync(
+          'ALTER TABLE sessions ADD COLUMN cue_id TEXT REFERENCES focus_cues(id);',
+        );
+      }
+      if (!sessions.has('cue_in_head')) {
+        await db.execAsync('ALTER TABLE sessions ADD COLUMN cue_in_head TEXT;');
+      }
+    },
+  },
 ];
 
 export async function runMigrations(db: SqlDatabase): Promise<number> {

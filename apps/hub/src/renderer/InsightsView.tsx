@@ -1,12 +1,14 @@
 import {
   HubCommand,
   HubInsightsPayload,
+  FocusWire,
   RecapsPayload,
   TrainingDayWire,
   WedgeGameWire,
 } from '../shared/protocol';
 import { CoachPanel } from './CoachPanel';
 import { ExperimentCard } from './ExperimentCard';
+import { FocusCard } from './FocusCard';
 import { InsightsPanel } from './InsightsPanel';
 import { WarmUpCard } from './WarmUpCard';
 
@@ -16,12 +18,14 @@ export function InsightsView({
   recaps,
   plan,
   wedgeGame,
+  focus,
   send,
 }: {
   insights: HubInsightsPayload | null;
   recaps: RecapsPayload | null;
   plan: TrainingDayWire | null;
   wedgeGame: WedgeGameWire | null;
+  focus: FocusWire | null;
   send(command: HubCommand): void;
 }): React.JSX.Element {
   return (
@@ -32,6 +36,22 @@ export function InsightsView({
         ) : (
           <section className="card dim">
             Loading the coach&rsquo;s recap…
+          </section>
+        )}
+        {focus ? (
+          <FocusCard
+            focus={focus}
+            full
+            onChoose={(cueId) => send({ cmd: 'chooseCue', cueId })}
+            onWrite={(text) => send({ cmd: 'writeCue', text })}
+            onInHead={(sessionId, answer) =>
+              send({ cmd: 'setCueInHead', sessionId, answer })
+            }
+          />
+        ) : (
+          <section className="card dim">
+            No focus yet. After the 10-day baseline, the strokes ranking
+            suggests one, and its proof steps show here.
           </section>
         )}
         <WarmUpCard plan={plan} />

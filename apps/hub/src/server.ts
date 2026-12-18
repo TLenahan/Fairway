@@ -16,6 +16,7 @@ import {
   SnapshotMessage,
   WedgeGameWire,
 } from './shared/protocol';
+import { FocusWork } from './focus-work';
 import { buildSnapshot } from './snapshot';
 import { TrainingDay } from './training-day';
 import { WedgeGame } from './wedge-game';
@@ -81,6 +82,7 @@ export async function startHubServer(
   // day is ended, and every few minutes so a new day turns over on its own.
   const trainingDay = new TrainingDay(services.data, clubs);
   const wedgeGame = new WedgeGame(services.data, clubs);
+  const focusWork = new FocusWork(services.data, clubs);
   let wedgeWire: WedgeGameWire | null = null;
   let planGeneration = 0;
   // the wedge game first: it sets its two visits in the plan
@@ -88,7 +90,12 @@ export async function startHubServer(
     planGeneration += 1;
     const generation = planGeneration;
     const wedge = await wedgeGame.wire();
-    await trainingDay.refresh(services.store.getState().dayEndedAt, wedge);
+    await focusWork.refresh();
+    await trainingDay.refresh(
+      services.store.getState().dayEndedAt,
+      wedge,
+      focusWork.planFocus(),
+    );
     if (generation === planGeneration) wedgeWire = wedge;
   };
   const refreshPlan = (): void => {
@@ -213,6 +220,7 @@ export async function startHubServer(
         wristCalibration: wristCalibration?.state() ?? null,
         trainingDay: trainingDay.wire(),
         wedgeGame: wedgeWire,
+        focus: focusWork.wire(),
       }),
     };
     return JSON.stringify(message);
@@ -286,6 +294,41 @@ export async function startHubServer(
             null,
           );
         }
+        if (visit.kind === 'work') {
+          const work = focusWork.visitCue();
+          if (!work || !visit.clubId) return;
+          return store.startVisit(
+            config.environment,
+            {
+              kind: visit.kind,
+              index: visit.index,
+              balls: visit.balls,
+              testBalls: visit.testBalls,
+              showAfter: visit.showAfter,
+              restrapAfterBall: null,
+              // ball 1 uncued, its numbers after the visit; the cued balls
+              // show the move's number after each until step 1 passes
+              steps: [
+                {
+                  fromBall: 1,
+                  clubId: visit.clubId,
+                  targetM: null,
+                  showAfter: 'visit',
+                  wedgeTargetId: null,
+                },
+                {
+                  fromBall: 2,
+                  clubId: visit.clubId,
+                  targetM: null,
+                  showAfter: work.cuedShowAfter,
+                  wedgeTargetId: null,
+                },
+              ],
+              cue: work.cue,
+            },
+            visit.clubId,
+          );
+        }
         return store.startVisit(
           config.environment,
           {
@@ -299,6 +342,15 @@ export async function startHubServer(
           visit.clubId,
         );
       }
+      case 'chooseCue':
+        await focusWork.chooseCue(command.cueId);
+        return refreshPlan();
+      case 'writeCue':
+        await focusWork.writeCue(command.text);
+        return refreshPlan();
+      case 'setCueInHead':
+        await focusWork.setCueInHead(command.sessionId, command.answer);
+        return refreshPlan();
       case 'predictExperiment':
         await wedgeGame.predict(command.prediction);
         return refreshPlan();

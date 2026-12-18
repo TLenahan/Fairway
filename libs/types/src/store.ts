@@ -38,6 +38,7 @@ export interface LiveSlice {
 export interface VisitStep {
   fromBall: number;
   clubId: string;
+  /** the carry the ball is called at; null leaves the golfer's own call */
   targetM: number | null;
   showAfter: ShowAfter;
   wedgeTargetId: string | null;
@@ -58,6 +59,8 @@ export interface ActiveVisit {
   restrapAfterBall: number | null;
   /** ball by ball, where the visit sets club, call and showing itself */
   steps?: readonly VisitStep[];
+  /** a work visit's cue: its balls after the test balls are hit humming it */
+  cue?: { id: string; text: string } | null;
 }
 
 /** The step a visit's ball falls in; null when the visit has none. */

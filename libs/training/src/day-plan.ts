@@ -6,6 +6,9 @@
  * check, 5 balls with a third club in rotation, two 6-ball wedge-game visits
  * and a free visit. After them, until a focus is chosen, the day keeps the
  * plain baseline layout (section 12, Baselines) without the re-strap.
+ * With a focus the day is its club's check, three 5-ball work visits, the
+ * two wedge-game visits and the free visit; on two practice days a week the
+ * last work visit is a 5-ball check with the other main club.
  *
  * Pure: the hub gives it the day number and the clubs, it gives the visits.
  */
@@ -30,7 +33,7 @@ export interface PlannedVisit {
   restrapAfterBall: number | null;
 }
 
-export type DayPhase = 'baseline' | 'plain';
+export type DayPhase = 'baseline' | 'plain' | 'focus';
 
 export interface DayPlan {
   /** practice day number since the program started, 1-based */
@@ -59,6 +62,11 @@ export interface TrainingSettings {
   mainClubs: readonly [string, string];
   /** the baseline's third club, in rotation: full wedge, long iron or hybrid, fairway wood */
   thirdClubs: readonly string[];
+  workVisits: number;
+  workBalls: number;
+  otherClubBalls: number;
+  /** which days of each 5-practice-day week of a focus are other-club days */
+  otherClubDays: readonly number[];
 }
 
 export const TRAINING_DEFAULTS: TrainingSettings = {
@@ -72,7 +80,26 @@ export const TRAINING_DEFAULTS: TrainingSettings = {
   ballCountLookbackDays: 28,
   mainClubs: ['7 Iron', 'Driver'],
   thirdClubs: ['Pitching Wedge', '4 Hybrid', '3 Wood'],
+  workVisits: 3,
+  workBalls: 5,
+  otherClubBalls: 5,
+  otherClubDays: [2, 4],
 };
+
+/** The focus a day is planned around. */
+export interface PlanFocus {
+  clubId: string;
+  /** the other main club, checked on other-club days; null if not in the bag */
+  otherClubId: string | null;
+  /** the focus's own practice day: 1 is its first */
+  day: number;
+}
+
+/** Day `day` of a focus is an other-club day. */
+export const isOtherClubDay = (
+  day: number,
+  settings: TrainingSettings = TRAINING_DEFAULTS,
+): boolean => settings.otherClubDays.includes(((day - 1) % 5) + 1);
 
 /** The clubs a plan names, as ids; null where the bag has no such club. */
 export interface PlanClubs {
@@ -89,8 +116,10 @@ export function planDay(
   day: number,
   clubs: PlanClubs,
   settings: TrainingSettings = TRAINING_DEFAULTS,
+  focus: PlanFocus | null = null,
 ): DayPlan {
-  const phase: DayPhase = day <= settings.baselineDays ? 'baseline' : 'plain';
+  const phase: DayPhase =
+    day <= settings.baselineDays ? 'baseline' : focus ? 'focus' : 'plain';
   const visits: PlannedVisit[] = [];
   const add = (v: Omit<PlannedVisit, 'index'>): void => {
     visits.push({ ...v, index: visits.length + 1 });
@@ -108,7 +137,26 @@ export function planDay(
     restrapAfterBall: restrap,
   });
 
-  if (clubs.iron !== null) {
+  if (phase === 'focus' && focus) {
+    add(check(focus.clubId, settings.checkBalls, null));
+    const otherDay =
+      focus.otherClubId !== null && isOtherClubDay(focus.day, settings);
+    for (let w = 1; w <= settings.workVisits; w += 1) {
+      if (otherDay && w === settings.workVisits && focus.otherClubId) {
+        add(check(focus.otherClubId, settings.otherClubBalls, null));
+        continue;
+      }
+      add({
+        kind: 'work',
+        clubId: focus.clubId,
+        balls: settings.workBalls,
+        // ball 1 is hit with no cue: does the change turn up on its own?
+        testBalls: [1],
+        showAfter: 'visit',
+        restrapAfterBall: null,
+      });
+    }
+  } else if (clubs.iron !== null) {
     const half = Math.floor(settings.checkBalls / 2);
     add(
       check(
@@ -118,11 +166,13 @@ export function planDay(
       ),
     );
   }
-  if (clubs.driver !== null)
-    add(check(clubs.driver, settings.checkBalls, null));
-  if (clubs.third.length > 0) {
-    const third = clubs.third[(day - 1) % clubs.third.length];
-    add(check(third, settings.thirdClubBalls, null));
+  if (phase !== 'focus') {
+    if (clubs.driver !== null)
+      add(check(clubs.driver, settings.checkBalls, null));
+    if (clubs.third.length > 0) {
+      const third = clubs.third[(day - 1) % clubs.third.length];
+      add(check(third, settings.thirdClubBalls, null));
+    }
   }
   for (let i = 0; i < 2; i += 1) {
     add({

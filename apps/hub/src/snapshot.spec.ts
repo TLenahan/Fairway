@@ -79,6 +79,7 @@ describe('buildSnapshot', () => {
       wristCalibration: null,
       trainingDay: null,
       wedgeGame: null,
+      focus: null,
       environment: ENVIRONMENT,
     }).shots;
 
@@ -112,6 +113,7 @@ describe('buildSnapshot', () => {
       wristCalibration: null,
       trainingDay: null,
       wedgeGame: null,
+      focus: null,
       environment: ENVIRONMENT,
     });
     expect(count).toBeLessThan(MAX_SHOT_ROWS);

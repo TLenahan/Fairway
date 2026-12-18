@@ -131,6 +131,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         focusClubId: opts.focusClubId ? club.id : null,
         visitKind: opts.visit?.kind ?? null,
         visitIndex: opts.visit?.index ?? null,
+        cueId: opts.visit?.cue?.id ?? null,
       });
       const dayTag = await openPracticeDay(session.startedAt);
       set({
@@ -156,7 +157,9 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         visit,
       });
       // a visit that sets the call ball by ball hands the golfer's own back
-      callAfterVisit = visit.steps?.length ? callBefore : null;
+      callAfterVisit = visit.steps?.some((s) => s.targetM !== null)
+        ? callBefore
+        : null;
       await applyStep(visit, 1);
     },
     async endSession() {
@@ -556,7 +559,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       {
         intent: testBall ? 'stock' : activeIntent,
         callHeight: testBall ? 'stock' : activeCall.height,
-        callTargetM: step ? step.targetM : activeCall.targetM,
+        callTargetM: step?.targetM ?? activeCall.targetM,
         // a free visit is anything you like, the golfer's own setting too
         showAfter: step
           ? step.showAfter
@@ -609,7 +612,9 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     if (get().activeClub?.id !== step.clubId) {
       await get().selectClub(step.clubId);
     }
-    set({ activeCall: { ...get().activeCall, targetM: step.targetM } });
+    if (step.targetM !== null) {
+      set({ activeCall: { ...get().activeCall, targetM: step.targetM } });
+    }
   }
 
   /** Judge a swing against the active rung, persist it as a DrillRep, and

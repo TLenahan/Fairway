@@ -6,6 +6,7 @@ import {
 
 const KIND: Record<PlannedVisitWire['kind'], string> = {
   check: 'check',
+  work: 'work',
   'wedge-game': 'wedge game',
   free: 'free visit',
 };
@@ -54,6 +55,7 @@ export function PlanBar({
           Day {plan.day}
           {plan.phase === 'baseline' &&
             ` · baseline ${plan.day} of ${plan.baselineDays}`}
+          {plan.phase === 'focus' && ' · focus'}
         </span>
         <ol className="plan-visits">
           {plan.visits.map((v) => (
@@ -94,8 +96,13 @@ export function PlanBar({
             <span className="test-ball">
               {current.kind === 'wedge-game'
                 ? 'Test ball: the last practice day’s target, no help'
-                : 'Test ball: your stock shot, no cue'}
+                : current.kind === 'work'
+                  ? 'Ball 1: a few plain practice swings, then no cue'
+                  : 'Test ball: your stock shot, no cue'}
             </span>
+          )}
+          {!visit.nextIsTest && visit.cue && (
+            <span className="cue">Hum: {visit.cue}</span>
           )}
           {(visit.next?.showAfter ?? current.showAfter) === 'visit' ? (
             <span className="dim">numbers after the visit</span>

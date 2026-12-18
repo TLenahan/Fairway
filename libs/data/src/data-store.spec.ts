@@ -511,6 +511,54 @@ describe('createDataStore', () => {
     expect(shot).toMatchObject({ visitBall: 1, testBall: true });
   });
 
+  it('keeps a focus, its cues and a work visit’s cue and tap; one focus at a time', async () => {
+    const { store } = await build();
+    await seedDefaultClubs(store);
+    const [club] = await store.listClubs();
+    const focus = await store.createFocus({
+      clubId: club.id,
+      move: 'path',
+      miss: 'startLine',
+      target: 1,
+      baselineMornings: [3, 2.9],
+      baselineBalls: [10, 9],
+      baselineSpread: 1.2,
+      startedDay: '2027-01-04',
+    });
+    await expect(
+      store.createFocus({ ...focus, startedDay: '2027-01-05' }),
+    ).rejects.toThrow();
+    expect(await store.listFocuses()).toEqual([focus]);
+    const cue = await store.createCue({
+      focusId: focus.id,
+      text: 'swing to right field',
+      role: 'pick',
+      decidedOn: '2027-01-04',
+      reason: null,
+    });
+    expect(await store.listCues(focus.id)).toEqual([cue]);
+    const visit = await store.createSession({
+      name: null,
+      notes: null,
+      startedAt: 5,
+      environment: env,
+      visitKind: 'work',
+      visitIndex: 2,
+      cueId: cue.id,
+    });
+    await store.setCueInHead(visit.id, 'other');
+    expect(await store.getSession(visit.id)).toMatchObject({
+      cueId: cue.id,
+      cueInHead: 'other',
+    });
+    await store.endFocus(focus.id, 'parked');
+    const [ended] = await store.listFocuses();
+    expect(ended.endReason).toBe('parked');
+    expect(ended.endedAt).not.toBeNull();
+    // a new one may start once it has ended
+    await store.createFocus({ ...focus, startedDay: '2027-01-09' });
+  });
+
   it('keeps an experiment, its one prediction, its targets and the balls hit at them', async () => {
     const { store } = await build();
     await seedDefaultClubs(store);

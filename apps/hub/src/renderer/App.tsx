@@ -7,6 +7,7 @@ import { ClubBar, INTENTS } from './ClubBar';
 import { ClubPicker } from './ClubPicker';
 import { DayBar } from './DayBar';
 import { ExperimentCard } from './ExperimentCard';
+import { FocusCard } from './FocusCard';
 import { GuessCard } from './GuessCard';
 import { clubColor, shotNumbers } from './clubs';
 import { HelpOverlay } from './HelpOverlay';
@@ -300,6 +301,18 @@ export function App(): React.JSX.Element {
         />
       )}
 
+      {view === 'live' && snapshot.focus && (
+        <FocusCard
+          focus={snapshot.focus}
+          full={false}
+          onChoose={(cueId) => send({ cmd: 'chooseCue', cueId })}
+          onWrite={(text) => send({ cmd: 'writeCue', text })}
+          onInHead={(sessionId, answer) =>
+            send({ cmd: 'setCueInHead', sessionId, answer })
+          }
+        />
+      )}
+
       {view === 'live' && guessFor && (
         <GuessCard
           key={guessFor.id}
@@ -350,6 +363,7 @@ export function App(): React.JSX.Element {
             recaps={recaps}
             plan={snapshot.trainingDay}
             wedgeGame={snapshot.wedgeGame}
+            focus={snapshot.focus}
             send={send}
           />
         )}

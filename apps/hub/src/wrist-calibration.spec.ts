@@ -185,6 +185,8 @@ describe('clearCalibrationAfterEachVisit', () => {
     focusClubId: null,
     visitKind: null,
     visitIndex: null,
+    cueId: null,
+    cueInHead: null,
     createdAt: 1,
   };
   function fakeStore(): SessionSource & {

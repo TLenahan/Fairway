@@ -1,5 +1,8 @@
 import {
   AnalysisRecord,
+  CueInHead,
+  Focus,
+  FocusCue,
   Clip,
   ClipSync,
   Club,
@@ -166,6 +169,8 @@ class FakeData implements DataStore {
       focusClubId: input.focusClubId ?? null,
       visitKind: input.visitKind ?? null,
       visitIndex: input.visitIndex ?? null,
+      cueId: input.cueId ?? null,
+      cueInHead: null,
       id: `session-${this.nextId++}`,
       createdAt: 1,
       endedAt: null,
@@ -302,6 +307,49 @@ class FakeData implements DataStore {
   }
   async listWedgeTargets(): Promise<WedgeTarget[]> {
     return this.wedgeTargets;
+  }
+  focuses: Focus[] = [];
+  cues: FocusCue[] = [];
+  async setCueInHead(sessionId: string, answer: CueInHead): Promise<void> {
+    const session = this.sessions.find((s) => s.id === sessionId);
+    if (session) session.cueInHead = answer;
+  }
+  async createFocus(
+    input: Parameters<DataStore['createFocus']>[0],
+  ): Promise<Focus> {
+    const focus: Focus = {
+      ...input,
+      id: `f${this.nextId++}`,
+      endedAt: null,
+      endReason: null,
+      createdAt: this.nextCreatedAt++,
+    };
+    this.focuses.push(focus);
+    return focus;
+  }
+  async listFocuses(): Promise<Focus[]> {
+    return this.focuses;
+  }
+  async endFocus(id: string, reason: string): Promise<void> {
+    const focus = this.focuses.find((f) => f.id === id);
+    if (focus) {
+      focus.endedAt = 3;
+      focus.endReason = reason;
+    }
+  }
+  async createCue(
+    input: Parameters<DataStore['createCue']>[0],
+  ): Promise<FocusCue> {
+    const cue: FocusCue = {
+      ...input,
+      id: `c${this.nextId++}`,
+      createdAt: this.nextCreatedAt++,
+    };
+    this.cues.push(cue);
+    return cue;
+  }
+  async listCues(focusId: string): Promise<FocusCue[]> {
+    return this.cues.filter((c) => c.focusId === focusId);
   }
   async listShots(): Promise<ShotRecord[]> {
     return this.shots;
@@ -1507,6 +1555,64 @@ describe('createFairwayStore — planned visits (training design §1)', () => {
     expect(store.getState().activeCall.targetM).toBe(60);
     await store.getState().endSession();
     expect(store.getState().activeCall).toEqual(own);
+  });
+
+  it('a work visit keeps your own call, records its cue, and shows ball 1 after the visit', async () => {
+    const { monitor, store } = build();
+    await withActiveIron(store);
+    const iron = store.getState().activeClub;
+    if (!iron) throw new Error('no iron');
+    store.getState().setActiveCall({ height: 'low', targetM: 140 });
+    await store.getState().startVisit(
+      env,
+      {
+        kind: 'work',
+        index: 2,
+        balls: 5,
+        testBalls: [1],
+        showAfter: 'visit',
+        restrapAfterBall: null,
+        steps: [
+          {
+            fromBall: 1,
+            clubId: iron.id,
+            targetM: null,
+            showAfter: 'visit',
+            wedgeTargetId: null,
+          },
+          {
+            fromBall: 2,
+            clubId: iron.id,
+            targetM: null,
+            showAfter: 'ball',
+            wedgeTargetId: null,
+          },
+        ],
+        cue: { id: 'cue-1', text: 'swing to right field' },
+      },
+      iron.id,
+    );
+    expect(store.getState().session?.cueId).toBe('cue-1');
+    for (const g of ['w-1', 'w-2']) {
+      monitor.emit('shot', measuredFixture(g));
+      await flush();
+    }
+    const [two, one] = store.getState().sessionShots;
+    expect([one.showAfter, one.testBall, one.callTargetM]).toEqual([
+      'visit',
+      true,
+      140,
+    ]);
+    expect([
+      two.showAfter,
+      two.testBall,
+      two.callTargetM,
+      two.callHeight,
+    ]).toEqual(['ball', false, 140, 'low']);
+    expect(store.getState().activeCall).toEqual({
+      height: 'low',
+      targetM: 140,
+    });
   });
 
   it('a ball hit with another club than the step’s is not hit at its target', async () => {

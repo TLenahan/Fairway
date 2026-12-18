@@ -2,6 +2,7 @@ import {
   ballLimit,
   planDay,
   PlanClubs,
+  PlanFocus,
   programDayOf,
   TRAINING_DEFAULTS,
   TrainingSettings,
@@ -130,6 +131,7 @@ export class TrainingDay {
   async refresh(
     dayEndedAt: number | null,
     wedge: WedgeGameWire | null = null,
+    focus: PlanFocus | null = null,
   ): Promise<TrainingDayWire> {
     this.generation += 1;
     const generation = this.generation;
@@ -140,7 +142,7 @@ export class TrainingDay {
     const plannedDays = planned.map((s) => practiceDayOf(s.startedAt));
     const day = programDayOf(today, plannedDays);
     const clubs = resolvePlanClubs(this.clubs, this.settings);
-    const plan = planDay(day, clubs, this.settings);
+    const plan = planDay(day, clubs, this.settings, focus);
     // the wedge game sets its visits' balls: test balls only when there is
     // a target from the last practice day to test
     const wedgeNote = wedge
@@ -240,6 +242,12 @@ export class TrainingDay {
             plannedDays.includes(today) ? day + 1 : day,
             clubs,
             this.settings,
+            focus
+              ? {
+                  ...focus,
+                  day: plannedDays.includes(today) ? focus.day + 1 : focus.day,
+                }
+              : null,
           )
         : null;
 

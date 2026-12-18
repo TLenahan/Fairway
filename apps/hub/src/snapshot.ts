@@ -7,6 +7,7 @@ import {
   HubSnapshot,
   ShotRowDto,
   TrainingDayWire,
+  FocusWire,
   WedgeGameWire,
   WristCalibrationWire,
 } from './shared/protocol';
@@ -26,6 +27,7 @@ export interface SnapshotExtras {
   wristCalibration: WristCalibrationWire | null;
   trainingDay: TrainingDayWire | null;
   wedgeGame: WedgeGameWire | null;
+  focus: FocusWire | null;
 }
 
 /** The visit in progress: how far along, and what the next ball is. */
@@ -53,6 +55,7 @@ export function activeVisitWire(
           showAfter: step.showAfter,
         }
       : null,
+    cue: visit.cue?.text ?? null,
   };
 }
 
@@ -137,5 +140,6 @@ export function buildSnapshot(
     trainingDay: extras.trainingDay,
     activeVisit: activeVisitWire(state, extras.clubs),
     wedgeGame: extras.wedgeGame,
+    focus: extras.focus,
   };
 }

@@ -67,6 +67,8 @@ export interface SessionRow {
   focus_club_id: string | null;
   visit_kind: string | null;
   visit_index: number | null;
+  cue_id: string | null;
+  cue_in_head: string | null;
   created_at: number;
 }
 
@@ -86,6 +88,8 @@ export function mapSessionRow(row: SessionRow): Session {
     focusClubId: row.focus_club_id,
     visitKind: row.visit_kind,
     visitIndex: row.visit_index,
+    cueId: row.cue_id,
+    cueInHead: row.cue_in_head,
     createdAt: row.created_at,
   });
 }

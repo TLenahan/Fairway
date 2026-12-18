@@ -4,6 +4,7 @@
 export * from './automatic';
 export * from './day-plan';
 export * from './experiment';
+export * from './focus';
 export * from './learning-model';
 export * from './proof';
 export * from './random';

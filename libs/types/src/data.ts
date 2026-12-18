@@ -13,6 +13,7 @@ import {
 } from './enums';
 import { FlightResult } from './flight';
 import { Experiment, Prediction, WedgeTarget } from './experiment';
+import { CueInHead, Focus, FocusCue } from './focus';
 import { Environment, Session } from './session';
 import { MeasuredShot, ShotRecord } from './shot';
 import { WristShot, WristSwingRecord } from './wrist';
@@ -60,13 +61,18 @@ export interface DataStore {
       | 'focusClubId'
       | 'visitKind'
       | 'visitIndex'
+      | 'cueId'
+      | 'cueInHead'
     > & {
       defaultIntent?: ShotIntent;
       focusClubId?: string | null;
       visitKind?: VisitKind | null;
       visitIndex?: number | null;
+      cueId?: string | null;
     },
   ): Promise<Session>;
+  /** The after-visit tap on a work visit. */
+  setCueInHead(sessionId: string, answer: CueInHead): Promise<void>;
   /** `at` defaults to now */
   endSession(id: string, at?: number): Promise<Session>;
   /** The golfer changed clubs mid-session: the session is mixed from now on. */
@@ -116,6 +122,17 @@ export interface DataStore {
   ): Promise<WedgeTarget>;
   /** oldest first */
   listWedgeTargets(): Promise<WedgeTarget[]>;
+  // the focus and its cues (training design §3, §5, §12)
+  /** Refused while another focus is open. */
+  createFocus(
+    focus: Omit<Focus, 'id' | 'createdAt' | 'endedAt' | 'endReason'>,
+  ): Promise<Focus>;
+  /** oldest first */
+  listFocuses(): Promise<Focus[]>;
+  endFocus(id: string, reason: string): Promise<void>;
+  createCue(cue: Omit<FocusCue, 'id' | 'createdAt'>): Promise<FocusCue>;
+  /** oldest first */
+  listCues(focusId: string): Promise<FocusCue[]>;
   listShots(sessionId: string): Promise<ShotRecord[]>;
   listShotsByClub(
     clubId: string,

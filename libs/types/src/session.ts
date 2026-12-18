@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { ShotIntentSchema, VisitKindSchema } from './enums';
+import { CueInHeadSchema } from './focus';
 
 export const EnvironmentSchema = z.object({
   altitudeM: z.number(),
@@ -36,6 +37,10 @@ export const SessionSchema = z.object({
    */
   visitKind: VisitKindSchema.nullable().default(null),
   visitIndex: z.number().int().nullable().default(null),
+  /** A work visit's cue (§1): balls 2 to 5 are hit humming it. */
+  cueId: z.string().nullable().default(null),
+  /** The after-visit tap: what was in your head. Null = not answered. */
+  cueInHead: CueInHeadSchema.nullable().default(null),
   createdAt: z.number(),
 });
 export type Session = z.infer<typeof SessionSchema>;

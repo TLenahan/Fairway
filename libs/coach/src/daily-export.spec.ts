@@ -99,6 +99,8 @@ const session: Session = {
   focusClubId: 'club-1',
   visitKind: null,
   visitIndex: null,
+  cueId: null,
+  cueInHead: null,
   createdAt: 1_000_000,
 };
 

@@ -51,6 +51,8 @@ export async function runPracticeDayRecap(
     // the whole day, not one of its visits
     visitKind: null,
     visitIndex: null,
+    cueId: null,
+    cueInHead: null,
   };
   const sessionId = last.id;
 

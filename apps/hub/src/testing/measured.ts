@@ -7,6 +7,7 @@ export function measuredShot(
     clubSpeedMs?: number;
     ballSpeedMs?: number;
     launchDirectionDeg?: number;
+    pathDeg?: number | null;
   } = {},
 ): MeasuredShot {
   const clubSpeed = over.clubSpeedMs ?? 39.5;
@@ -26,7 +27,7 @@ export function measuredShot(
     },
     club: {
       speedMs: clubSpeed,
-      pathDeg: 1.1,
+      pathDeg: over.pathDeg === undefined ? 1.1 : over.pathDeg,
       faceAngleDeg: 0.4,
       attackAngleDeg: -4.2,
       loftDeg: 33.5,
