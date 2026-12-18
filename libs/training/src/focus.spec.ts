@@ -416,6 +416,30 @@ describe('a focus at work (training design §2, §5, §12)', () => {
     expect(hit.step3.looks.map((l) => l.index)).toEqual([5]);
   });
 
+  it('an abandoned empty work visit then a second failure on a look day: the look still comes first', () => {
+    const fail = (i: number, cueId: string): FocusDay =>
+      day(
+        i,
+        [visit(1, cueId, 2.9), visit(2, cueId, 2.9), visit(3, cueId, 2.9)],
+        1.2,
+      );
+    const next = cue('next', 'work', dayName(4));
+    const days = [...pickDays(), fail(3, 'hum-a'), fail(4, 'hum-a')];
+    for (let i = 5; i <= 8; i += 1) days.push(day(i, [], 1.2));
+    days.push(fail(9, 'next'));
+    const ten = fail(10, 'next');
+    days.push({
+      ...ten,
+      work: [
+        { ...visit(1, 'next', 0), cued: [], firstBall: null },
+        ...ten.work,
+      ],
+    });
+    const p = focusProgress(focus, [...PICKS, next], days, dayName(10));
+    expect(p.step3.passedOn).toBe(dayName(10));
+    expect(p.parked).toBeNull();
+  });
+
   it('after step 1 has passed, a new cue’s block that falls short asks for another cue', () => {
     const work = (i: number, cueId: string, at: number): FocusDay =>
       day(i, [visit(1, cueId, at), visit(2, cueId, at), visit(3, cueId, at)]);
@@ -680,6 +704,32 @@ describe('a short morning (§12: at least 7 readings of 10 or 11)', () => {
       complete: false,
       closed: true,
     });
+    // work hit before the check: no morning that day
+    const late = [
+      session('check-late', t + 9_000_000, 'check', 1),
+      ...sessions.slice(1),
+    ];
+    const lateShots = new Map(shots);
+    lateShots.set(
+      'check-late',
+      Array.from({ length: 10 }, (_, k) => shot('check-late', k + 1, 2)),
+    );
+    expect(focusDays(focus, late, lateShots)[0].morning).toBeNull();
+    // a first ball with another club: closed at 10
+    const otherClub = new Map(shots);
+    otherClub.set('w1', [
+      shot('w1', 1, 2, { clubId: 'driver' }),
+      shot('w1', 2, 1),
+    ]);
+    expect(focusDays(focus, sessions, otherClub)[0].morning).toMatchObject({
+      ballsHit: 10,
+      complete: false,
+      closed: true,
+    });
+    // a discarded ball 1's re-hit isn't a cold first ball for step 2 either
+    expect(
+      focusDays(focus, sessions, discarded)[0].work[0].firstBall,
+    ).toBeNull();
     // a first work visit abandoned with no ball: the next one's first ball
     // ends the morning
     const abandoned = [

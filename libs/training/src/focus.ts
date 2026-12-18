@@ -123,6 +123,13 @@ export interface FocusDay {
 const playable = (shots: readonly ShotRecord[]): ShotRecord[] =>
   shots.filter((s) => !s.discarded);
 
+/** The first ball hit of these, kept or not; null with none. */
+const firstHit = (shots: readonly ShotRecord[]): ShotRecord | null =>
+  shots.reduce<ShotRecord | null>(
+    (a, b) => (a === null || b.capturedAt < a.capturedAt ? b : a),
+    null,
+  );
+
 const readingsOf = (
   shots: readonly ShotRecord[],
   read: (s: ShotRecord) => number | null,
@@ -161,13 +168,15 @@ export function morningsOf(
     const balls = playable(shots.get(check.id) ?? []).filter(
       (s) => s.clubId === clubId,
     );
-    const first = list
-      .filter((s) => s.visitKind === 'work')
-      .flatMap((s) => shots.get(s.id) ?? [])
-      .reduce<ShotRecord | null>(
-        (a, b) => (a === null || b.capturedAt < a.capturedAt ? b : a),
-        null,
-      );
+    const first = firstHit(
+      list
+        .filter((s) => s.visitKind === 'work')
+        .flatMap((s) => shots.get(s.id) ?? []),
+    );
+    // work before the check: the day has no cold morning to read
+    const checkFirst = firstHit(shots.get(check.id) ?? []);
+    if (first && (!checkFirst || first.capturedAt < checkFirst.capturedAt))
+      continue;
     const ballOne =
       first && !first.discarded && first.clubId === clubId ? [first] : [];
     const all = [...balls, ...ballOne];
@@ -218,7 +227,11 @@ export function focusDays(
         const index = s.visitIndex ?? 0;
         const firstGo = !seen.has(index);
         seen.add(index);
-        const one = balls.find((b) => b.visitBall === 1);
+        // only the visit's first ball hit is cold: a re-hit after a
+        // discard is not
+        const head = firstHit(shots.get(s.id) ?? []);
+        const one =
+          head && !head.discarded && head.clubId === focus.clubId ? head : null;
         return {
           // the plan's visit 2 is the first work visit
           work: index - 1,
