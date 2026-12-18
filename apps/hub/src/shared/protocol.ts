@@ -10,6 +10,7 @@ import type {
   FocusNeed,
   PlannedVisit,
   Verdict,
+  VisitStats,
 } from '@golf/training';
 import type { CalibrationProgress } from '@golf/wrist';
 import {
@@ -141,6 +142,8 @@ export interface PlannedVisitWire extends PlannedVisit {
   status: VisitStatus;
   /** why it can't start yet; null when it can */
   note: string | null;
+  /** the ball it starts at: a check left unfinished carries on (§12) */
+  firstBall: number;
 }
 
 /** One of the day's two wedge-game visits, as it would start now. */
@@ -213,6 +216,12 @@ export interface TrainingDayWire {
   /** balls the free visit may still take: it stops before the day goes over
       the limit, and planned visits are never cut; null with no limit */
   freeBallsLeft: number | null;
+  /** your usual visit length and visits a day, over the last 10 days */
+  visitStats: VisitStats;
+  /** work visits a day: 3, or 2 once you chose the shorter day */
+  workVisits: number;
+  /** the review offers the day with two work visits (§12) */
+  offerTwoWorkVisits: boolean;
   /** tomorrow's plan, shown once today is ended */
   tomorrow: { day: number; visits: PlannedVisitWire[] } | null;
   /** from the end of the baseline on; null before */
@@ -474,6 +483,7 @@ export type HubCommand =
   | { cmd: 'selectClub'; clubId: string }
   | { cmd: 'setActiveIntent'; intent: ShotIntent }
   | { cmd: 'setActiveCall'; call: ActiveCall }
+  | { cmd: 'setWorkVisits'; count: 2 | 3 }
   | { cmd: 'setShowAfter'; showAfter: ShowAfter }
   | { cmd: 'setBall'; ball: BallInUse }
   | {

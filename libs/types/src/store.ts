@@ -60,6 +60,22 @@ export interface ActiveVisit {
   steps?: readonly VisitStep[];
   /** a work visit's cue: its balls after the test balls are hit humming it */
   cue?: { id: string; text: string } | null;
+  /**
+   * The number of the visit's first ball here: a check left unfinished
+   * carries on at the next trip that day with its numbering (section 12,
+   * Visit length and count). 1 when absent.
+   */
+  firstBall?: number;
+}
+
+/** Balls of the active visit hit so far, earlier trips' included. */
+export function visitBallsHit(
+  visit: ActiveVisit,
+  sessionShots: readonly { discarded: boolean }[],
+): number {
+  return (
+    (visit.firstBall ?? 1) - 1 + sessionShots.filter((s) => !s.discarded).length
+  );
 }
 
 /** The step a visit's ball falls in; null when the visit has none. */
@@ -126,7 +142,14 @@ export interface ActiveSessionSlice {
   ): Promise<void>;
   /** the planned visit being hit; null outside one */
   activeVisit: ActiveVisit | null;
-  endSession(): Promise<void>;
+  /** `at`: when it ended, its last ball or tap; defaults to now */
+  endSession(at?: number): Promise<void>;
+  /**
+   * Visit length and count (section 12): a planned visit closes after
+   * `idleMs` with no swing or shot, at its last ball (or when it was last
+   * seen, with no ball). True when it closed one.
+   */
+  closeIdleVisit(now: number, idleMs: number): Promise<boolean>;
   /**
    * Re-tags; reconfigures the sensor only if the mode changes. Allowed at any
    * time: switching away from a focused session's club makes it mixed

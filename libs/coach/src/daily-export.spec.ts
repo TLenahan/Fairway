@@ -101,6 +101,7 @@ const session: Session = {
   visitIndex: null,
   cueId: null,
   cueInHead: null,
+  firstSeenAt: null,
   createdAt: 1_000_000,
 };
 

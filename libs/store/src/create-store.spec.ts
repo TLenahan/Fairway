@@ -170,6 +170,7 @@ class FakeData implements DataStore {
       visitIndex: input.visitIndex ?? null,
       cueId: input.cueId ?? null,
       cueInHead: null,
+      firstSeenAt: null,
       id: `session-${this.nextId++}`,
       createdAt: 1,
       endedAt: null,
@@ -306,6 +307,17 @@ class FakeData implements DataStore {
   }
   focuses: Focus[] = [];
   cues: FocusCue[] = [];
+  async setSessionFirstSeen(id: string, at: number): Promise<void> {
+    const session = this.sessions.find((s) => s.id === id);
+    if (session) session.firstSeenAt = at;
+  }
+  choices = new Map<string, string>();
+  async getChoice(key: string): Promise<string | null> {
+    return this.choices.get(key) ?? null;
+  }
+  async setChoice(key: string, value: string): Promise<void> {
+    this.choices.set(key, value);
+  }
   async setCueInHead(sessionId: string, answer: CueInHead): Promise<void> {
     const session = this.sessions.find((s) => s.id === sessionId);
     if (session) session.cueInHead = answer;
@@ -1710,5 +1722,104 @@ describe('createFairwayStore — planned visits (training design §1)', () => {
     expect(store.getState().sessionShots).toHaveLength(1);
     await store.getState().startVisit(env, { ...check, index: 2 }, null);
     expect(store.getState().sessionShots).toHaveLength(0);
+  });
+});
+
+describe('createFairwayStore — visit length and count (§12, 18 December)', () => {
+  const env = { altitudeM: 1981, temperatureC: null, presetName: null };
+  const check = {
+    kind: 'check' as const,
+    index: 1,
+    balls: 10,
+    testBalls: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    showAfter: 'visit' as const,
+    restrapAfterBall: 5,
+  };
+  const MIN = 60_000;
+  let clock = 0;
+  beforeEach(() => {
+    clock = new Date(2026, 11, 18, 6).getTime();
+    jest.spyOn(Date, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('times a visit from the sensor connecting, before the tap', async () => {
+    const wrist = new FakeWrist();
+    const { data, store } = build({ wrist });
+    await withActiveIron(store);
+    wrist.emit('connection', 'connected');
+    await flush();
+    const connectedAt = clock;
+    clock += 2 * MIN;
+    await store.getState().startVisit(env, check, null);
+    expect(data.sessions[0].firstSeenAt).toBe(connectedAt);
+  });
+
+  it('with nothing seen yet, starts the clock at the first swing or shot', async () => {
+    const { data, monitor, store } = build();
+    await withActiveIron(store);
+    await store.getState().startVisit(env, check, null);
+    expect(data.sessions[0].firstSeenAt).toBeNull();
+    clock += MIN;
+    monitor.emit('shot', measuredFixture('t-1'));
+    await flush();
+    expect(data.sessions[0].firstSeenAt).toBe(clock);
+  });
+
+  it('a second visit in the same trip starts its clock where the first ended', async () => {
+    const { data, monitor, store } = build();
+    await withActiveIron(store);
+    await store.getState().startVisit(env, { ...check, balls: 1 }, null);
+    monitor.emit('shot', measuredFixture('t-1'));
+    await flush();
+    const firstEnded = data.sessions[0].endedAt;
+    clock += 2 * MIN;
+    await store.getState().startVisit(env, { ...check, index: 2 }, null);
+    expect(data.sessions[1].firstSeenAt).toBe(firstEnded);
+  });
+
+  it('a visit closes after 10 minutes with no swing or shot, at its last ball', async () => {
+    const { data, monitor, store } = build();
+    await withActiveIron(store);
+    await store.getState().startVisit(env, check, null);
+    monitor.emit('shot', measuredFixture('t-1'));
+    await flush();
+    const lastBall = clock;
+    clock += 9 * MIN;
+    expect(await store.getState().closeIdleVisit(clock, 10 * MIN)).toBe(false);
+    clock += MIN;
+    expect(await store.getState().closeIdleVisit(clock, 10 * MIN)).toBe(true);
+    expect(data.sessions[0].endedAt).toBe(lastBall);
+    expect(store.getState().session).toBeNull();
+  });
+
+  it('a session started by the first ball is no visit, and never closed for being idle', async () => {
+    const { monitor, store } = build();
+    await withActiveIron(store);
+    monitor.emit('shot', measuredFixture('q-1'));
+    await flush();
+    clock += 60 * MIN;
+    expect(await store.getState().closeIdleVisit(clock, 10 * MIN)).toBe(false);
+    expect(store.getState().session).not.toBeNull();
+  });
+
+  it('a check carried on keeps its numbering: test balls, the re-strap and its end', async () => {
+    const { monitor, store } = build();
+    await withActiveIron(store);
+    await store.getState().startVisit(env, { ...check, firstBall: 4 }, null);
+    for (const g of ['c-4', 'c-5']) {
+      monitor.emit('shot', measuredFixture(g));
+      await flush();
+    }
+    expect(
+      [...store.getState().sessionShots].reverse().map((s) => s.visitBall),
+    ).toEqual([4, 5]);
+    for (let b = 6; b <= 10; b += 1) {
+      monitor.emit('shot', measuredFixture(`c-${b}`));
+      await flush();
+    }
+    // ended by ball 10, six balls into this trip
+    expect(store.getState().session).toBeNull();
+    expect(store.getState().sessionShots).toHaveLength(7);
   });
 });

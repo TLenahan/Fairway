@@ -61,6 +61,7 @@ export interface DataStore {
       | 'visitIndex'
       | 'cueId'
       | 'cueInHead'
+      | 'firstSeenAt'
     > & {
       defaultIntent?: ShotIntent;
       focusClubId?: string | null;
@@ -73,6 +74,11 @@ export interface DataStore {
   setCueInHead(sessionId: string, answer: CueInHead): Promise<void>;
   /** `at` defaults to now */
   endSession(id: string, at?: number): Promise<Session>;
+  /** When the hub first saw the visit (section 12, Visit length and count). */
+  setSessionFirstSeen(id: string, at: number): Promise<void>;
+  /** A choice the golfer made, kept by name; null when never made. */
+  getChoice(key: string): Promise<string | null>;
+  setChoice(key: string, value: string): Promise<void>;
   /** The golfer changed clubs mid-session: the session is mixed from now on. */
   clearSessionFocus(id: string): Promise<Session>;
   /** Re-file a session's environment (re-flying its shots at the real altitude). */

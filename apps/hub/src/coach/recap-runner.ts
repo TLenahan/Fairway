@@ -53,6 +53,7 @@ export async function runPracticeDayRecap(
     visitIndex: null,
     cueId: null,
     cueInHead: null,
+    firstSeenAt: null,
   };
   const sessionId = last.id;
 

@@ -54,6 +54,10 @@ export interface TrainingSettings {
   wedgeGameTestBalls: number;
   /** minimum gap between visits, minutes */
   visitGapMin: number;
+  /** a visit closes after this long with no swing or shot, minutes */
+  visitIdleMin: number;
+  /** practice days the visit length and count are read over */
+  visitStatsDays: number;
   /** a day may go this much over the largest day of the last 4 weeks */
   ballCountMargin: number;
   /** days looked back for the steady ball count */
@@ -78,6 +82,8 @@ export const TRAINING_DEFAULTS: TrainingSettings = {
   wedgeGameBalls: 6,
   wedgeGameTestBalls: 2,
   visitGapMin: 30,
+  visitIdleMin: 10,
+  visitStatsDays: 10,
   ballCountMargin: 0.1,
   ballCountLookbackDays: 28,
   mainClubs: ['7 Iron', 'Driver'],
@@ -245,3 +251,68 @@ export function programDayOf(
 /** A visit's ball `ball` (1-based) is a test ball. */
 export const isTestBall = (visit: PlannedVisit, ball: number): boolean =>
   visit.testBalls.includes(ball);
+
+/** One past practice day's visits, for the visit length and count. */
+export interface DayVisits {
+  /** planned visits the day had, the free visit left out */
+  planned: number;
+  /** planned visits started with at least one ball */
+  had: number;
+  /** each visit's length in ms, first seen to last ball or tap */
+  lengthsMs: readonly number[];
+}
+
+export interface VisitStats {
+  /** median visit length, minutes; null with no timed visit */
+  usualMin: number | null;
+  /** average visits a day over the days read */
+  perDay: number | null;
+  /** days read that had fewer visits than planned */
+  shortDays: number;
+  days: number;
+}
+
+const median = (xs: readonly number[]): number | null => {
+  if (xs.length === 0) return null;
+  const sorted = [...xs].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+
+/**
+ * Your usual visit length and visits per day (section 12, Visit length and
+ * count), over the practice days given (the last 10, newest last).
+ */
+export function visitStats(days: readonly DayVisits[]): VisitStats {
+  const lengths = days.flatMap((d) => d.lengthsMs);
+  const usual = median(lengths);
+  return {
+    usualMin: usual === null ? null : usual / 60_000,
+    perDay:
+      days.length === 0
+        ? null
+        : days.reduce((n, d) => n + d.had, 0) / days.length,
+    shortDays: days.filter((d) => d.had < d.planned).length,
+    days: days.length,
+  };
+}
+
+/**
+ * From the first focus on, when most of the last 10 practice days had fewer
+ * visits than planned, the review offers the day with two work visits
+ * (section 12; section 1, "Fewer, if you need it"). Only on a day already
+ * running three, and only once 10 practice days are there to read.
+ */
+export function offerTwoWorkVisits(
+  stats: VisitStats,
+  hasFocus: boolean,
+  workVisits: number,
+  settings: TrainingSettings = TRAINING_DEFAULTS,
+): boolean {
+  return (
+    hasFocus &&
+    workVisits > 2 &&
+    stats.days >= settings.visitStatsDays &&
+    stats.shortDays * 2 > stats.days
+  );
+}

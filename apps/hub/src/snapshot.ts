@@ -1,6 +1,12 @@
 import { estimateFace } from '@golf/analytics';
 import { FairwayState } from '@golf/store';
-import { Club, Environment, visitStepFor, WristDevice } from '@golf/types';
+import {
+  Club,
+  Environment,
+  visitBallsHit,
+  visitStepFor,
+  WristDevice,
+} from '@golf/types';
 
 import {
   ActiveVisitWire,
@@ -48,7 +54,7 @@ export function activeVisitWire(
 ): ActiveVisitWire | null {
   const visit = state.activeVisit;
   if (!visit) return null;
-  const ballsHit = state.sessionShots.filter((s) => !s.discarded).length;
+  const ballsHit = visitBallsHit(visit, state.sessionShots);
   const step = visitStepFor(visit, ballsHit + 1);
   return {
     index: visit.index,

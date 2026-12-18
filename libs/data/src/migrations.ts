@@ -587,6 +587,33 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 21,
+    async up(db) {
+      // Visit length and count (training design §12, 18 December): when the
+      // hub first saw each visit, and the golfer's choices kept by name
+      // (the day with two work visits, the weekly tests' kinds).
+      const sessions = new Set(
+        (
+          await db.getAllAsync<{ name: string }>(
+            "SELECT name FROM pragma_table_info('sessions')",
+          )
+        ).map((c) => c.name),
+      );
+      if (!sessions.has('first_seen_at')) {
+        await db.execAsync(
+          'ALTER TABLE sessions ADD COLUMN first_seen_at INTEGER;',
+        );
+      }
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS choices (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 export async function runMigrations(db: SqlDatabase): Promise<number> {

@@ -5,7 +5,7 @@ describe('migration harness', () => {
   it('migrates a fresh database to the latest version', async () => {
     const db = openTestDatabase();
     const version = await runMigrations(db);
-    expect(version).toBe(20);
+    expect(version).toBe(21);
 
     const tables = await db.getAllAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
@@ -29,7 +29,7 @@ describe('migration harness', () => {
   it('is idempotent — re-running applies nothing', async () => {
     const db = openTestDatabase();
     await runMigrations(db);
-    await expect(runMigrations(db)).resolves.toBe(20);
+    await expect(runMigrations(db)).resolves.toBe(21);
     db.close();
   });
 
@@ -68,7 +68,7 @@ describe('migration harness', () => {
          '{}'
        )`,
     );
-    await expect(runMigrations(db)).resolves.toBe(20);
+    await expect(runMigrations(db)).resolves.toBe(21);
     const row = await db.getFirstAsync<{ curve_m: number | null }>(
       "SELECT curve_m FROM shots WHERE id = 'x1'",
     );
@@ -150,7 +150,7 @@ describe('migration harness', () => {
          97, 95, 95, 0, 95, 0, 0, 0, 0, '{}'
        )`,
     );
-    await expect(runMigrations(db)).resolves.toBe(20);
+    await expect(runMigrations(db)).resolves.toBe(21);
     const session = await db.getFirstAsync<{ default_intent: string }>(
       "SELECT default_intent FROM sessions WHERE id = 's1'",
     );
@@ -231,7 +231,7 @@ describe('migration harness', () => {
          97, 95, 95, 0, 95, 0, 0, 0, 0, '{}', 1
        )`,
     );
-    await expect(runMigrations(db)).resolves.toBe(20);
+    await expect(runMigrations(db)).resolves.toBe(21);
     const shot = await db.getFirstAsync<{ warmup: number }>(
       "SELECT warmup FROM shots WHERE id = 'x1'",
     );
@@ -244,16 +244,16 @@ describe('migration harness', () => {
     await runMigrations(db);
     // as if v16 had added its columns and then died before the version bump
     await db.execAsync('PRAGMA user_version = 15');
-    await expect(runMigrations(db)).resolves.toBe(20);
+    await expect(runMigrations(db)).resolves.toBe(21);
     // and v17 the same way
     await db.execAsync('PRAGMA user_version = 16');
-    await expect(runMigrations(db)).resolves.toBe(20);
+    await expect(runMigrations(db)).resolves.toBe(21);
     // and v18
     await db.execAsync('PRAGMA user_version = 17');
-    await expect(runMigrations(db)).resolves.toBe(20);
+    await expect(runMigrations(db)).resolves.toBe(21);
     // and v19
     await db.execAsync('PRAGMA user_version = 18');
-    await expect(runMigrations(db)).resolves.toBe(20);
+    await expect(runMigrations(db)).resolves.toBe(21);
     db.close();
   });
 
@@ -416,7 +416,7 @@ describe('migration harness', () => {
     );
     expect(before).toEqual([]);
 
-    await expect(runMigrations(db)).resolves.toBe(20);
+    await expect(runMigrations(db)).resolves.toBe(21);
 
     const columns = await db.getAllAsync<{ name: string }>(
       'PRAGMA table_info(training_blocks)',
@@ -459,7 +459,7 @@ describe('migration harness', () => {
        VALUES ('s1', NULL, NULL, 100, 0, 'stock', 100)`,
     );
 
-    await expect(runMigrations(db)).resolves.toBe(20);
+    await expect(runMigrations(db)).resolves.toBe(21);
 
     // sessions that predate focus stay unfocused rather than being backfilled
     // with a guess — null is the honest value, and the coach is told so
@@ -492,7 +492,7 @@ describe('migration harness', () => {
     );
     expect(before).toEqual([]);
 
-    await expect(runMigrations(db)).resolves.toBe(20);
+    await expect(runMigrations(db)).resolves.toBe(21);
 
     const columns = await db.getAllAsync<{
       name: string;

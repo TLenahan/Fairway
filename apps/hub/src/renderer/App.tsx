@@ -343,6 +343,7 @@ export function App(): React.JSX.Element {
           armed={snapshot.wristArmed}
           onStart={(index) => send({ cmd: 'startVisit', index })}
           onEndVisit={() => send({ cmd: 'endSession' })}
+          onWorkVisits={(count) => send({ cmd: 'setWorkVisits', count })}
         />
       )}
 

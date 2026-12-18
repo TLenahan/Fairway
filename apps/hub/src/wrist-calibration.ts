@@ -1,6 +1,7 @@
 import {
   ActiveSessionSlice,
   LiveSlice,
+  visitBallsHit,
   WristSample,
   WristService,
 } from '@golf/types';
@@ -114,10 +115,12 @@ export interface SessionSource {
 
 /** A planned visit's balls hit so far reached its re-strap point. */
 const atRestrap = (state: VisitState): boolean => {
-  const after = state.activeVisit?.restrapAfterBall ?? null;
+  const visit = state.activeVisit;
+  const after = visit?.restrapAfterBall ?? null;
   return (
+    visit !== null &&
     after !== null &&
-    state.sessionShots.filter((s) => !s.discarded).length === after
+    visitBallsHit(visit, state.sessionShots) === after
   );
 };
 

@@ -618,6 +618,7 @@ const session = (
   visitIndex: index,
   cueId,
   cueInHead: null,
+  firstSeenAt: null,
   createdAt: at,
 });
 

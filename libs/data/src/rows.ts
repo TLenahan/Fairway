@@ -69,6 +69,7 @@ export interface SessionRow {
   visit_index: number | null;
   cue_id: string | null;
   cue_in_head: string | null;
+  first_seen_at: number | null;
   created_at: number;
 }
 
@@ -90,6 +91,7 @@ export function mapSessionRow(row: SessionRow): Session {
     visitIndex: row.visit_index,
     cueId: row.cue_id,
     cueInHead: row.cue_in_head,
+    firstSeenAt: row.first_seen_at ?? null,
     createdAt: row.created_at,
   });
 }

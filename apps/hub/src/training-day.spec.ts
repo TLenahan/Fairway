@@ -231,11 +231,13 @@ describe('the day plan in the hub (training design §1)', () => {
     db.close();
   });
 
-  it('a check ended early is not done: it can be hit again, and only the full one counts', async () => {
+  it('an unfinished check carries on at the next trip, with its numbering and no half-hour wait (§12)', async () => {
     const { data, idOf, day, at, db } = await setup();
     await visit(data, at, START, 'check', 1, idOf('7 Iron'), [40, 40, 40]);
     let plan = await day.refresh(null);
-    expect(plan.visits[0].status).toBe('next');
+    expect(plan.visits[0]).toMatchObject({ status: 'next', firstBall: 4 });
+    expect(plan.nextFrom).toBeNull();
+    // the other 7 balls, on the next trip
     await visit(
       data,
       at,
@@ -243,10 +245,74 @@ describe('the day plan in the hub (training design §1)', () => {
       'check',
       1,
       idOf('7 Iron'),
-      Array(10).fill(40),
+      Array(7).fill(40),
     );
     plan = await day.refresh(null);
-    expect(plan.visits[0].status).toBe('done');
+    expect(plan.visits[0]).toMatchObject({ status: 'done', firstBall: 1 });
+    expect(plan.nextFrom).not.toBeNull();
+    db.close();
+  });
+
+  it('any other visit ended short stays short: the next trip starts the next planned visit (§12)', async () => {
+    const { data, idOf, day, at, db } = await setup();
+    await visit(
+      data,
+      at,
+      START,
+      'check',
+      1,
+      idOf('7 Iron'),
+      Array(10).fill(40),
+    );
+    // only a check carries on: the free visit, ended after one ball, is done
+    await visit(data, at, START + HOUR, 'free', 6, idOf('7 Iron'), [40]);
+    const plan = await day.refresh(null);
+    expect(plan.visits.find((v) => v.kind === 'free')?.status).toBe('done');
+    db.close();
+  });
+
+  it('a visit with no ball did not happen', async () => {
+    const { data, idOf, day, at, db } = await setup();
+    await visit(
+      data,
+      at,
+      START,
+      'check',
+      1,
+      idOf('7 Iron'),
+      Array(10).fill(40),
+    );
+    await visit(data, at, START + HOUR, 'free', 6, idOf('7 Iron'), []);
+    const plan = await day.refresh(null);
+    expect(plan.visits.find((v) => v.kind === 'free')?.status).not.toBe('done');
+    db.close();
+  });
+
+  it('reads your usual visit length and visits a day from past days (§12)', async () => {
+    const { data, idOf, day, at, db } = await setup();
+    await visit(
+      data,
+      at,
+      START,
+      'check',
+      1,
+      idOf('7 Iron'),
+      Array(10).fill(40),
+    );
+    await visit(
+      data,
+      at,
+      START + HOUR,
+      'check',
+      2,
+      idOf('Driver'),
+      Array(10).fill(45),
+    );
+    at(START + DAY);
+    const plan = await day.refresh(null);
+    // each visit ran 10 minutes, start to last ball; two visits that day
+    expect(plan.visitStats).toMatchObject({ usualMin: 10, perDay: 2, days: 1 });
+    expect(plan.offerTwoWorkVisits).toBe(false);
     db.close();
   });
 

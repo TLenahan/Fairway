@@ -167,6 +167,7 @@ export function createDataStore(
         visitIndex: input.visitIndex ?? null,
         cueId: input.cueId ?? null,
         cueInHead: null,
+        firstSeenAt: null,
         id: newId(),
         createdAt: now(),
         endedAt: null,
@@ -204,6 +205,30 @@ export function createDataStore(
       );
       if (!row) throw new Error(`Unknown session: ${id}`);
       return mapSessionRow(row);
+    },
+
+    async setSessionFirstSeen(id, at) {
+      await db.runAsync('UPDATE sessions SET first_seen_at = ? WHERE id = ?', [
+        at,
+        id,
+      ]);
+    },
+
+    async getChoice(key) {
+      const row = await db.getFirstAsync<{ value: string }>(
+        'SELECT value FROM choices WHERE key = ?',
+        [key],
+      );
+      return row?.value ?? null;
+    },
+
+    async setChoice(key, value) {
+      await db.runAsync(
+        `INSERT INTO choices (key, value, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value,
+           updated_at = excluded.updated_at`,
+        [key, value, now()],
+      );
     },
 
     async clearSessionFocus(id) {

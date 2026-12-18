@@ -28,7 +28,7 @@ import { FocusPick } from './focus-pick';
 import { Ladder } from './ladder';
 import { FocusWork } from './focus-work';
 import { buildSnapshot } from './snapshot';
-import { TrainingDay } from './training-day';
+import { TrainingDay, WORK_VISITS_CHOICE } from './training-day';
 import { WedgeGame } from './wedge-game';
 import {
   clearCalibrationAfterEachVisit,
@@ -128,6 +128,8 @@ const INSIGHTS_PATH = '/api/insights';
 const RECAPS_PATH = '/api/recaps';
 const RECAP_LIMIT = 5;
 const PLAN_REFRESH_MS = 5 * 60_000;
+/** how often an open visit is checked for 10 quiet minutes */
+const IDLE_CHECK_MS = 30_000;
 
 export async function startHubServer(config: HubServerConfig): Promise<{
   server: Server;
@@ -209,6 +211,13 @@ export async function startHubServer(config: HubServerConfig): Promise<{
     refreshPlan();
   });
   const planTimer = setInterval(refreshPlan, PLAN_REFRESH_MS);
+  // a visit closes after 10 minutes with no swing or shot (§12)
+  const idleTimer = setInterval(() => {
+    services.store
+      .getState()
+      .closeIdleVisit(Date.now(), TRAINING_DEFAULTS.visitIdleMin * 60_000)
+      .catch((err: unknown) => console.error('[training] idle close', err));
+  }, IDLE_CHECK_MS);
 
   services.wrist?.on('device', (device) => {
     if (!wristCandidates.some((d) => d.id === device.id)) {
@@ -459,6 +468,7 @@ export async function startHubServer(config: HubServerConfig): Promise<{
           {
             kind: visit.kind,
             index: visit.index,
+            firstBall: visit.firstBall,
             balls: freeLeft ?? visit.balls,
             testBalls: visit.testBalls,
             showAfter: visit.showAfter,
@@ -467,6 +477,12 @@ export async function startHubServer(config: HubServerConfig): Promise<{
           visit.clubId,
         );
       }
+      case 'setWorkVisits':
+        await services.data.setChoice(
+          WORK_VISITS_CHOICE,
+          String(command.count),
+        );
+        return refreshPlan();
       case 'chooseCue':
         await focusWork.chooseCue(command.cueId);
         return refreshPlan();
@@ -593,6 +609,7 @@ export async function startHubServer(config: HubServerConfig): Promise<{
       unwatchVisits();
       unwatchPlan();
       clearInterval(planTimer);
+      clearInterval(idleTimer);
       if (pushTimer) clearTimeout(pushTimer);
       wss.close();
       await new Promise<void>((resolve, reject) =>

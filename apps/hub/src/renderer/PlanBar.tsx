@@ -39,6 +39,7 @@ export function PlanBar({
   armed,
   onStart,
   onEndVisit,
+  onWorkVisits,
 }: {
   plan: TrainingDayWire;
   visit: ActiveVisitWire | null;
@@ -47,6 +48,8 @@ export function PlanBar({
   armed: boolean;
   onStart(index: number): void;
   onEndVisit(): void;
+  /** choose two or three work visits a day */
+  onWorkVisits(count: 2 | 3): void;
 }): React.JSX.Element {
   const current = visit
     ? (plan.visits.find((v) => v.index === visit.index) ?? null)
@@ -88,8 +91,33 @@ export function PlanBar({
         <span className="plan-balls dim">
           {plan.ballsToday} balls today
           {plan.ballLimit !== null && ` · limit ${plan.ballLimit}`}
+          {plan.visitStats.usualMin !== null &&
+            ` · visits usually ${Math.round(plan.visitStats.usualMin)} min`}
+          {plan.visitStats.perDay !== null &&
+            `, ${plan.visitStats.perDay.toFixed(1)} a day`}
         </span>
       </div>
+
+      {plan.offerTwoWorkVisits && (
+        <div className="plan-row">
+          <span>
+            Most of your last {plan.visitStats.days} days had fewer visits than
+            planned. A day with two work visits takes 5 balls and about 6
+            minutes off; the change then needs a few more days per step.
+          </span>
+          <button className="compact" onClick={() => onWorkVisits(2)}>
+            Two work visits a day
+          </button>
+        </div>
+      )}
+      {plan.workVisits === 2 && plan.phase === 'focus' && (
+        <div className="plan-row dim">
+          <span>Two work visits a day.</span>
+          <button className="compact" onClick={() => onWorkVisits(3)}>
+            Back to three
+          </button>
+        </div>
+      )}
 
       {visit && current ? (
         <div className="plan-row now">
