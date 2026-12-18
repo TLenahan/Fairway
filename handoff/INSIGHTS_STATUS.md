@@ -139,7 +139,7 @@ can fix it instead of the client swallowing it.
 
 **Capture seam** (`apps/hub/src/capture`, schema v11 `clips`): the hub side of
 Phase 2 — where a swing clip comes from, where it lands, and how it gets back
-out. No capture client exists yet; this is the contract one will plug into.
+out. Two clients plug into it: the GoPro driver and the phone swing camera.
 
 The load-bearing idea is that **capture is retrospective**. Both candidate
 sources hold a rolling pre-roll — the phone's ring buffer, the GoPro's
@@ -156,7 +156,7 @@ Phase 3 derives from it would be attributed to a swing that did not produce it.
 A camera's whole loop is two calls:
 
 ```
-GET  /api/clips/pending                              → live requests
+GET  /api/clips/pending                              → live requests + the hub's clock (`now`)
 POST /api/clips?request=<id>&durationMs=&fps=&width=&height=[&impactOffsetMs=]
 GET  /api/clips?shotId=<id> | ?sessionId=<id>        → the UI's read side
 GET  /api/clips/<id>/file                            → Range-capable playback
@@ -190,6 +190,26 @@ what splits the two kinds of camera: a phone finds the hub itself, a GoPro can
 be told nothing, so the hub runs the client for it and that client needs to know
 which body to talk to. It rides on the camera entry rather than in a second
 variable so there is still exactly one list of what is pointed at the bay.
+
+**Phone swing camera** (`apps/fairway`, Settings › Swing camera; Tim, 2026-12-17,
+iPhone 15 Pro Max on a tripod): the second camera client, and the first on
+another device. A native module (`modules/swing-camera`, iOS only) films 1080p
+at up to 240 fps into rolling 1 s segment files, keeps the last 10 s, and on
+request cuts and joins the window around a shot without re-encoding.
+`src/features/camera/capture-loop.ts` is the loop, with the GoPro driver's
+rules: 5 s of run-up before the trigger and 1.5 s after, a request too old for
+the buffer is refused, and so is a clip with under 1.5 s of run-up. The phone
+places the trigger on its own clock from the `now` the pending list returns
+(offset measured at the round-trip midpoint each poll). The hub needs
+`HUB_CAMERAS=phone:face_on` (or `down_the_line`). Built and compile-checked
+only; not yet run on the phone (Tim: build only for now). Three review rounds,
+no open blockers or majors. To check on the first device run: dropped-frame
+count at 1080p240 (shown on screen), heat over a long session, exposure at
+1/240 s in the garage, that the joined HEVC clip plays everywhere, and that a
+clip with a short hole keeps its timing in tools that ignore mp4 edit lists.
+Known limit: one shot at a time, so a shot during a slow upload can be too old
+for the buffer and is skipped. Android not run — no Android camera module;
+the screen says iPhone only.
 
 **GoPro driver** (`apps/hub/src/capture/gopro`, on the assumption the HERO 12
 does Hindsight at 1080p120 — Tim, 2026-07-30): the first camera client, running

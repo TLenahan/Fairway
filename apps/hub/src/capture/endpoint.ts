@@ -11,7 +11,7 @@ import { handleImpactFramesRequest } from './impact-frames';
 /**
  * The capture endpoints: cameras push clips in, the UI reads them back.
  *
- *   GET  /api/clips/pending                → what the hub is waiting for
+ *   GET  /api/clips/pending                → what the hub is waiting for, and its clock
  *   POST /api/clips?request=<id>&durationMs=&fps=&width=&height=[&impactOffsetMs=]
  *   GET  /api/clips?shotId=<id> | ?sessionId=<id>
  *   GET  /api/clips/<id>/file
@@ -295,7 +295,10 @@ export async function handleCaptureRequest(
     // Every live ask, not just this camera's: a camera filters by the source
     // and view it is. Filtering here would mean the hub deciding which device
     // is "the" phone, which it has no way to know and no reason to guess.
-    json(res, 200, { requests: deps.registry.pending() });
+    // `now` is the hub's clock, so a camera on another device can turn a
+    // request's `requestedAt` into its own time (the phone; the GoPro driver
+    // shares this process's clock and ignores it).
+    json(res, 200, { requests: deps.registry.pending(), now: Date.now() });
     return true;
   }
   const fileMatch = /^\/api\/clips\/([^/]+)\/file$/.exec(url.pathname);

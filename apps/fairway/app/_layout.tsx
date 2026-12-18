@@ -59,6 +59,7 @@ export default function RootLayout() {
           options={{ title: 'AI Analysis' }}
         />
         <Stack.Screen name="drill" options={{ title: 'Wedge drill' }} />
+        <Stack.Screen name="camera" options={{ title: 'Swing camera' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       </Stack>
       {/* app-wide overlay — must sit outside <Stack> to float over any screen */}

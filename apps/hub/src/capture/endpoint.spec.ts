@@ -149,15 +149,19 @@ describe('capture endpoints', () => {
 
     const res = await fetch(`${h.base}/api/clips/pending`);
     expect(res.status).toBe(200);
+    const before = Date.now();
     expect((await res.json()) as unknown).toEqual({
       requests: [dtl, faceOn],
+      now: expect.any(Number),
     });
 
     await upload(h.base, dtl.id, Buffer.from('x'));
     const after = await fetch(`${h.base}/api/clips/pending`);
-    expect((await after.json()) as { requests: unknown[] }).toEqual({
-      requests: [faceOn],
-    });
+    const listed = (await after.json()) as { requests: unknown[]; now: number };
+    expect(listed.requests).toEqual([faceOn]);
+    // the hub's clock, for cameras on another device to sync against
+    expect(listed.now).toBeGreaterThanOrEqual(before);
+    expect(listed.now).toBeLessThanOrEqual(Date.now());
   });
 
   it('lists clips by shot or by session, and refuses both at once', async () => {
