@@ -13,9 +13,10 @@ type ClubCategory = Club['category'];
  *
  * Start line: the ball starts mostly where the face points, partly along the
  * path, so HLA ≈ k·face + (1 − k)·path and face ≈ (HLA − (1 − k)·path) / k.
- * k rises as loft falls — the TRAINING_PROGRAM rule of thumb is ~¾ face with
- * irons, more with the driver. It is a rule of thumb, so the result is good to
- * a degree or two on a centred strike and no better.
+ * k rises as loft falls. The shares are the measured ones (training design,
+ * section 10 row 14): 0.76 for the driver and woods, 0.69 for hybrids and
+ * irons, 0.61 for wedges. Only a driver, a 7-iron and a wedge were measured,
+ * so the result is good to a degree or two on a centred strike and no better.
  *
  * Strike: the spin axis is a second, independent read of face − path — the
  * ball curves away from the path toward the face. When it curves clearly the
@@ -28,11 +29,11 @@ type ClubCategory = Club['category'];
 
 /** Share of the start line set by the face, by club category. */
 const FACE_SHARE: Record<ClubCategory, number | null> = {
-  driver: 0.85,
-  wood: 0.8,
-  hybrid: 0.78,
-  iron: 0.75,
-  wedge: 0.75,
+  driver: 0.76,
+  wood: 0.76,
+  hybrid: 0.69,
+  iron: 0.69,
+  wedge: 0.61,
   putter: null,
 };
 

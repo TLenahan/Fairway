@@ -1,0 +1,98 @@
+import {
+  ballLimit,
+  isTestBall,
+  planDay,
+  PlanClubs,
+  programDayOf,
+} from './day-plan';
+
+const clubs: PlanClubs = {
+  iron: '7i',
+  driver: 'dr',
+  third: ['pw', 'hy', '3w'],
+};
+
+describe('the practice day plan (sections 1 and 12)', () => {
+  it('a baseline day: 7-iron check in two halves, driver check, a third club, two wedge games, free — 37 balls', () => {
+    const plan = planDay(1, clubs);
+    expect(plan.phase).toBe('baseline');
+    expect(
+      plan.visits.map((v) => [v.index, v.kind, v.clubId, v.balls]),
+    ).toEqual([
+      [1, 'check', '7i', 10],
+      [2, 'check', 'dr', 10],
+      [3, 'check', 'pw', 5],
+      [4, 'wedge-game', null, 6],
+      [5, 'wedge-game', null, 6],
+      [6, 'free', null, null],
+    ]);
+    const balls = plan.visits.reduce((n, v) => n + (v.balls ?? 0), 0);
+    expect(balls).toBe(37);
+    expect(plan.visits[0].restrapAfterBall).toBe(5);
+    expect(plan.visits[1].restrapAfterBall).toBeNull();
+  });
+
+  it('every check ball is a test ball, and shows after the visit; the wedge game tests its first 2', () => {
+    const plan = planDay(1, clubs);
+    for (const v of plan.visits.filter((x) => x.kind === 'check')) {
+      expect(v.testBalls).toHaveLength(v.balls ?? 0);
+      expect(v.showAfter).toBe('visit');
+    }
+    const wedge = plan.visits[3];
+    expect(wedge.testBalls).toEqual([1, 2]);
+    expect(isTestBall(wedge, 2)).toBe(true);
+    expect(isTestBall(wedge, 3)).toBe(false);
+    expect(plan.visits[5].testBalls).toEqual([]);
+  });
+
+  it('rotates the third club day by day', () => {
+    expect([1, 2, 3, 4].map((d) => planDay(d, clubs).visits[2].clubId)).toEqual(
+      ['pw', 'hy', '3w', 'pw'],
+    );
+  });
+
+  it('after 10 baseline days, the plain layout: no re-strap', () => {
+    const plan = planDay(11, clubs);
+    expect(plan.phase).toBe('plain');
+    expect(plan.visits[0].restrapAfterBall).toBeNull();
+    expect(planDay(10, clubs).phase).toBe('baseline');
+  });
+
+  it('a setup photo once a week (every 5 practice days)', () => {
+    expect([1, 2, 5, 6, 11].map((d) => planDay(d, clubs).setupPhoto)).toEqual([
+      true,
+      false,
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  it('leaves out a club the bag does not have', () => {
+    const plan = planDay(1, { iron: '7i', driver: null, third: [] });
+    expect(plan.visits.map((v) => v.kind)).toEqual([
+      'check',
+      'wedge-game',
+      'wedge-game',
+      'free',
+    ]);
+  });
+});
+
+describe('steady ball count', () => {
+  it('no day more than 10% over the largest of the last 4 weeks, rounded up', () => {
+    expect(ballLimit([30, 37, 20])).toBe(41);
+    expect(ballLimit([40])).toBe(44);
+    expect(ballLimit([])).toBeNull();
+  });
+});
+
+describe('practice day number', () => {
+  it('counts days that had a planned visit; today is the next one until its first visit', () => {
+    expect(programDayOf('2026-12-20', [])).toBe(1);
+    expect(programDayOf('2026-12-20', ['2026-12-18', '2026-12-19'])).toBe(3);
+    expect(
+      programDayOf('2026-12-19', ['2026-12-18', '2026-12-19', '2026-12-19']),
+    ).toBe(2);
+  });
+});

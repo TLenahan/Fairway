@@ -13,8 +13,7 @@ import { z } from 'zod';
  *    (apps/hub/src/mcp), so a write would fail at the driver rather than
  *    quietly succeed. It matters because an MCP client calls these tools
  *    speculatively: a model exploring "what happened to my 7 iron" must not
- *    be able to prescribe a training block as a side effect. The prescription
- *    loop stays where it belongs, in the hub (see program-runner.ts).
+ *    be able to change anything as a side effect.
  *
  * 2. THE ENGINE IS THE ONLY SOURCE OF NUMBERS. Tools project and filter what
  *    `@golf/insights` computed; they never re-derive a statistic. A tool that

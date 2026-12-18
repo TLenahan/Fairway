@@ -1,6 +1,5 @@
 import { listClubs } from './clubs';
 import { getBaseline, getBucketStatus, getFindings } from './insights';
-import { getTrainingBlocks } from './program';
 import { getRecaps } from './recaps';
 import { listSessions } from './sessions';
 import { queryShots } from './shots';
@@ -9,7 +8,7 @@ import { FairwayTool, ToolContext } from './tool';
 /**
  * Every tool the MCP server publishes, in the order a caller would discover
  * them: what clubs exist → what sessions happened → what shots they hold →
- * what the engine concluded → what is being worked on → what the coach said.
+ * what the engine concluded → what the coach said.
  * Clients list tools in this order, and a model reads that list top to
  * bottom, so the ordering is documentation.
  */
@@ -20,7 +19,6 @@ export const TOOLS: readonly FairwayTool[] = [
   getBucketStatus,
   getBaseline,
   getFindings,
-  getTrainingBlocks,
   getRecaps,
 ];
 

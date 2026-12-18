@@ -1,27 +1,18 @@
-import { FailureMode, InsightShot, ReferenceBaseline } from '@golf/insights';
-import { BlockTolerance } from '@golf/types';
+import { FailureMode, InsightShot } from '@golf/insights';
 import { z } from 'zod';
 
 import libraryContent from '../content/drills.json';
 import { Drill, DrillLibrary, DrillLibrarySchema } from './drill-content';
 
 /**
- * The curated drill library's accessors + the §6.10 tolerance derivation.
+ * The curated drill library's accessors — the move list.
  *
- * ONE library (§6.12 rule 1): every consumer — the prescription loop and the
- * coaching agent alike — selects a drill by `id` from this content. Nothing
- * downstream invents a drill, so the re-measure loop always has something
- * concrete to judge.
- *
- * This module deliberately does NOT decide *whether* to prescribe. §6.6 puts
- * that gate upstream: a pure bias (a systematic, repeatable offset) is an
- * aim/setup/fitting note and never earns a drill; only variance does. All
- * this module answers is "which drills are indicated for this failure mode"
- * and "what band do the user's own great shots imply for it".
+ * ONE library (§6.12 rule 1): every consumer selects a drill by `id` from
+ * this content; nothing downstream invents a drill.
  *
  * Content is parsed and validated ONCE at module load so malformed content
- * fails at app startup — loudly, naming the drill — instead of silently at
- * prescription time when a user is standing on the range.
+ * fails at app startup — loudly, naming the drill — instead of silently when
+ * a user is standing on the range.
  */
 
 /** Just enough shape to name a drill in an error message; the real validation
@@ -49,9 +40,8 @@ function describeIssue(issue: z.ZodIssue, rawDrills: readonly unknown[]): string
  * failure path tested) without going through the bundled JSON.
  *
  * Duplicate ids are rejected on top of the schema: ids are the only handle
- * blocks, findings and the coach's allow-list have on a drill, so two drills
- * sharing one would make `drillById` — and every block issued through it —
- * ambiguous.
+ * findings, recaps and the coach's allow-list have on a drill, so two drills
+ * sharing one would make `drillById` ambiguous.
  */
 export function parseDrillLibrary(content: unknown): DrillLibrary {
   const rawList = RawDrillListSchema.safeParse(content);
@@ -86,7 +76,7 @@ export const DRILL_IDS: readonly string[] = Object.freeze(
   LIBRARY.drills.map((drill) => drill.id),
 );
 
-/** The validated library, including `libraryVersion` for block provenance. */
+/** The validated library, including its `libraryVersion`. */
 export function loadDrillLibrary(): DrillLibrary {
   return LIBRARY;
 }
@@ -119,32 +109,4 @@ export function drillsForFailureMode(
     if (drill.clubCategories.length === 0) return true;
     return drill.clubCategories.includes(clubCategory);
   });
-}
-
-/**
- * §6.10: the band a block is judged against comes from the USER'S OWN
- * reference baseline — the median of their great shots for the drill's target
- * metric, ± a multiple of their IQR — never a universal constant.
- *
- * Returns null (do NOT prescribe this drill) when:
- * - the baseline has no stat for the drill's target metric: without the
- *   user's own great shots on that metric there is no honest band, and an
- *   invented one would be exactly the universal constant §6.10 forbids;
- * - the IQR is degenerate (zero or non-finite): a zero-width band is
- *   unsatisfiable, so a block issued against it could only ever escalate.
- */
-export function deriveTolerance(
-  drill: Drill,
-  reference: ReferenceBaseline,
-): BlockTolerance | null {
-  const stat = reference.perMetric[drill.tolerance.metric];
-  if (stat === undefined) return null;
-  if (!Number.isFinite(stat.iqr) || stat.iqr <= 0) return null;
-
-  return {
-    metric: drill.tolerance.metric,
-    center: stat.median,
-    halfWidth: drill.tolerance.iqrMultiple * stat.iqr,
-    nGreat: reference.nGreat,
-  };
 }

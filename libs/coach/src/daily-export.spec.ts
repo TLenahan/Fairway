@@ -2,6 +2,7 @@ import { InsightsWire } from '@golf/insights';
 import {
   Club,
   FlightResult,
+  DEFAULT_SHOT_TAGS,
   Session,
   ShotRecord,
   WristSwingRecord,
@@ -42,6 +43,7 @@ const buildShot = (overrides: ShotOverrides = {}): ShotRecord => {
     shotGuid: `guid-${counter}`,
     capturedAt: overrides.capturedAt ?? counter * 1000,
     discarded: false,
+    ...DEFAULT_SHOT_TAGS,
     intent: 'stock',
     warmup: false,
     measured: {
@@ -95,6 +97,10 @@ const session: Session = {
   environment: { altitudeM: 1800, temperatureC: 22, presetName: null },
   defaultIntent: 'stock',
   focusClubId: 'club-1',
+  visitKind: null,
+  visitIndex: null,
+  cueId: null,
+  cueInHead: null,
   createdAt: 1_000_000,
 };
 
@@ -140,7 +146,7 @@ const insights: InsightsWire = {
       metric: 'launchDirDeg',
       effect_size: 1.4,
       direction: 'lower',
-      sessions_seen: 3,
+      practice_days_seen: 3,
       counts: { bad: 14, great: 9, bad_beyond_great_range: 11 },
     },
   ],

@@ -23,7 +23,7 @@ export function systemPrompt(env: Environment): string {
     'Data discipline — non-negotiable:',
     '- The payload distinguishes MEASURED sensor values from COMPUTED flight-model estimates (carryM, totalM, apexM, offlineM, curveM are modeled). offlineM is the lateral finish vs the TARGET line; curveM is the lateral movement vs the START line (how much the ball bent in the air, + = right). Never present a computed estimate as a sensor measurement.',
     '- Metrics carry n (measured count) which may be below the shot count: unmeasured values were excluded, never zero-filled. Respect small samples — under ~10 shots per club, findings are directional, and you must say so in caveats.',
-    '- Use ONLY the baselines provided in the payload, citing them as given. If no baseline is provided for a club, make no baseline comparison for it. NEVER invent or estimate reference numbers.',
+    "- Compare only with the golfer's own data in the payload. Never compare with tour or any other golfer's numbers, and never invent reference numbers.",
     `- Sessions are at altitude ${altitude}; carry estimates already account for it. Do not re-adjust distances.`,
     '',
     'Coaching discipline:',
@@ -60,7 +60,7 @@ export function chatSystemPrompt(
 ): string {
   return [
     'You are the same rigorous golf performance analyst continuing a conversation about an analyzed practice session.',
-    'Answer from the computed summary (and prior verdict) below. The same data discipline applies: measured vs computed stays distinct, no invented baselines, small-sample humility.',
+    'Answer from the computed summary (and prior verdict) below. The same data discipline applies: measured vs computed stays distinct, no invented reference numbers, small-sample humility.',
     'Be direct and specific; cite actual numbers from the summary when answering.',
     '',
     'Computed session summary:',

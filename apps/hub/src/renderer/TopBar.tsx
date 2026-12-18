@@ -58,12 +58,14 @@ export function TopBar({
   view,
   onView,
   onHelp,
+  onCalibrate,
 }: {
   snapshot: HubSnapshot;
   connected: boolean;
   view: View;
   onView(view: View): void;
   onHelp(): void;
+  onCalibrate(): void;
 }): React.JSX.Element {
   const s = snapshot;
   return (
@@ -105,6 +107,17 @@ export function TopBar({
               : null
           }
         />
+        {s.wristConnection === 'connected' && s.wristCalibration && (
+          <button
+            className="compact"
+            onClick={onCalibrate}
+            title="Calibrate the wrist sensor (do it at every strap-on)"
+          >
+            {s.wristCalibration.calibratedAt === null
+              ? 'Calibrate wrist'
+              : 'Recalibrate'}
+          </button>
+        )}
         <span className="dim env" title="altitude the flight model uses">
           {Math.round(s.environment.altitudeM)} m alt
         </span>

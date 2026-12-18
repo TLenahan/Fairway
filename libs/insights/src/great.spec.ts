@@ -13,6 +13,7 @@ function buildShot(overrides: Partial<InsightShot> = {}): InsightShot {
   return {
     id: `shot-${counter}`,
     sessionId: 'session-1',
+    practiceDay: '2026-12-01',
     clubId: 'sw',
     clubCategory: 'wedge',
     intent: 'stock',
@@ -48,13 +49,21 @@ function buildShot(overrides: Partial<InsightShot> = {}): InsightShot {
   };
 }
 
-function bucketOf(shots: InsightShot[], key: BucketKey = { clubId: 'sw', intent: 'stock' }) {
+function bucketOf(
+  shots: InsightShot[],
+  key: BucketKey = { clubId: 'sw', intent: 'stock' },
+) {
   // collectBucket filters by clubId/intent/warmup/discarded, so make sure
   // synthetic shots line up with the key by default.
   return collectBucket(shots, key);
 }
 
 describe('classifyGreatShots', () => {
+  it('a small bucket is judged by the provisional fixed limits, and says so', () => {
+    const [result] = classifyGreatShots(bucketOf([buildShot()]), config);
+    expect(result.provisional).toBe(true);
+  });
+
   it('smash: passes exactly at the ceiling*factor threshold', () => {
     const shot = buildShot({ smash: 1.25 * 0.96 });
     const [result] = classifyGreatShots(bucketOf([shot]), config);
@@ -213,7 +222,11 @@ describe('classifyGreatShots', () => {
     const key: BucketKey = { clubId: 'sw', intent: 'draw' };
     // +3 deg is inside the RH draw corridor [0.5, 6] but outside the mirrored
     // LH corridor [-6, -0.5].
-    const shot = buildShot({ intent: 'draw', handedness: 'left', launchDirDeg: 3 });
+    const shot = buildShot({
+      intent: 'draw',
+      handedness: 'left',
+      launchDirDeg: 3,
+    });
     const [result] = classifyGreatShots(bucketOf([shot], key), config);
     expect(result.criteria.startLine).toBe(false);
   });
@@ -323,5 +336,146 @@ describe('greatShots', () => {
     const key: BucketKey = { clubId: 'putter', intent: 'stock' };
     const shots = [buildShot({ clubCategory: 'putter', clubId: 'putter' })];
     expect(greatShots(bucketOf(shots, key), config)).toEqual([]);
+  });
+});
+
+describe('classifyGreatShots — limits from your own shots (training design §10 row 7)', () => {
+  /** Ten wedge/stock shots whose numbers step evenly, so the medians and
+      SDs are easy to read: index i in 0..9. */
+  const ladder = (over: (i: number) => Partial<InsightShot>): InsightShot[] =>
+    Array.from({ length: 10 }, (_, i) => buildShot(over(i)));
+
+  it('switches to own limits at ownBaselineMinShots', () => {
+    const shots = ladder(() => ({}));
+    expect(
+      classifyGreatShots(bucketOf(shots.slice(0, 9)), config)[0].provisional,
+    ).toBe(true);
+    expect(classifyGreatShots(bucketOf(shots), config)[0].provisional).toBe(
+      false,
+    );
+  });
+
+  it('stays provisional while any limit still comes from the fixed set', () => {
+    // ten shots, but only 9 with a smash reading
+    const shots = ladder((i) => (i === 0 ? { smash: null } : {}));
+    expect(classifyGreatShots(bucketOf(shots), config)[0].provisional).toBe(
+      true,
+    );
+  });
+
+  it('smash: at least the bucket median, whatever the fixed ceiling says', () => {
+    // smashes 1.00..1.09: all below the fixed 1.2 floor; median 1.045
+    const shots = ladder((i) => ({ smash: 1 + i / 100 }));
+    const passes = classifyGreatShots(bucketOf(shots), config).map(
+      (r) => r.criteria.smash,
+    );
+    expect(passes).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it('strike: within the bucket median strike distance from the centre', () => {
+    // distances 0..18 mm; median 9
+    const shots = ladder((i) => ({ strikeHMm: 2 * i, strikeVMm: 0 }));
+    const passes = classifyGreatShots(bucketOf(shots), config).map(
+      (r) => r.criteria.strike,
+    );
+    expect(passes).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('startLine: stock is within one own start-line SD of the target', () => {
+    // starts -4.5..4.5 by 1: SD 3.03, so only -2.5..2.5 pass
+    const shots = ladder((i) => ({ launchDirDeg: i - 4.5 }));
+    const passes = classifyGreatShots(bucketOf(shots), config).map(
+      (r) => r.criteria.startLine,
+    );
+    expect(passes).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('startLine: a draw is centred on your own draws, not a fixed corridor', () => {
+    // draws starting 8.5..17.5 deg: all outside the fixed [0.5, 6] corridor;
+    // median 13, SD 3.03, so 10.5..15.5 pass
+    const key: BucketKey = { clubId: 'sw', intent: 'draw' };
+    const shots = ladder((i) => ({
+      intent: 'draw',
+      launchDirDeg: 8.5 + i,
+      curveM: -3,
+    }));
+    const results = classifyGreatShots(bucketOf(shots, key), config);
+    expect(results.map((r) => r.criteria.startLine)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    // the call's curve still counts: a draw that fades is no draw
+    const fading = classifyGreatShots(
+      bucketOf(
+        [
+          ...shots.slice(1),
+          buildShot({ intent: 'draw', launchDirDeg: 13, curveM: 2 }),
+        ],
+        key,
+      ),
+      config,
+    );
+    expect(fading[9].criteria.curveDirection).toBe(false);
+  });
+
+  it('carryWindow: within one own carry SD of the median', () => {
+    // carries 50..59: median 54.5, SD 3.03, so 52..57 pass
+    const shots = ladder((i) => ({ carryM: 50 + i }));
+    const passes = classifyGreatShots(bucketOf(shots), config).map(
+      (r) => r.criteria.carryWindow,
+    );
+    expect(passes).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 });

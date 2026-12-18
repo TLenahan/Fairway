@@ -5,14 +5,9 @@ import { join } from 'node:path';
 
 import Anthropic from '@anthropic-ai/sdk';
 import { openNodeDatabase } from '@golf/data/node';
-import {
-  ClipSource,
-  ClipSourceSchema,
-  ClipView,
-  ClipViewSchema,
-  Environment,
-} from '@golf/types';
+import { ClipView, ClipViewSchema, Environment } from '@golf/types';
 
+import { announceHub } from './capture/announce';
 import { createClipStore } from './capture/clip-store';
 import { createHttpClipSeam } from './capture/client';
 import { createEyeMiniImages } from './capture/eye-mini/driver';
@@ -21,7 +16,7 @@ import {
   createMiniImageServer,
 } from './capture/eye-mini/image-server';
 import { createCaptureRegistry } from './capture/requests';
-import { runDailyCoachRecap } from './coach/recap-runner';
+import { runPracticeDayRecap } from './coach/recap-runner';
 import { createRecapTracker } from './recap-endpoint';
 import { startHubServer } from './server';
 import { createHubServices } from './services';
@@ -35,6 +30,8 @@ import { createNodeUdpFactory } from './transports/udp';
  * or Bluetooth access gets the process killed — see @golf/hub wrist-ble.ts.
  */
 const UI_PORT = 4271;
+/** The phone camera's port on the local network: the camera endpoints only. */
+const CAMERA_PORT = 4272;
 
 // Tim's garage, 6,500 ft (1,981 m). The hub runs its own flight model, so
 // at 0 m every carry and total came out as a sea-level number.
@@ -45,25 +42,27 @@ const ENVIRONMENT: Environment = {
 };
 
 interface CameraConfig {
-  source: ClipSource;
+  source: 'phone';
   view: ClipView;
 }
 
 /**
- * Phones the hub should ask for footage, as `source:view` pairs —
- * `HUB_CAMERAS=phone:down_the_line,phone:face_on`. Unset means no cameras, and
- * therefore no capture requests: a hub with nothing pointed at the hitting bay
- * should not spend every shot asking an empty room for a clip.
+ * Cameras the hub should ask for footage, as `source:view` pairs —
+ * `HUB_CAMERAS=phone:down_the_line`. Unset means no cameras, and therefore no
+ * capture requests: a hub with nothing pointed at the hitting bay should not
+ * spend every shot asking an empty room for a clip. The phone finds the hub
+ * itself, on Bonjour.
  */
 function configuredCameras(): CameraConfig[] {
   const raw = process.env.HUB_CAMERAS?.trim();
   if (!raw) return [];
-  return raw.split(',').map((entry) => {
+  return raw.split(',').flatMap((entry) => {
     const [source, view] = entry.trim().split(':');
-    return {
-      source: ClipSourceSchema.parse(source),
-      view: ClipViewSchema.parse(view),
-    };
+    if (source !== 'phone') {
+      console.log(`[capture] ${entry.trim()} ignored: only the phone films`);
+      return [];
+    }
+    return [{ source, view: ClipViewSchema.parse(view) }];
   });
 }
 
@@ -101,7 +100,9 @@ async function main(): Promise<void> {
   let miniImageServer: MiniImageServer | null = null;
 
   monitor.on('device', (device) => {
-    console.log(`[mini] discovered ${device.model} ${device.serial} at ${device.ip}`);
+    console.log(
+      `[mini] discovered ${device.model} ${device.serial} at ${device.ip}`,
+    );
     if (miniImagesOn && miniImageServer?.address !== device.ip) {
       miniImageServer = createMiniImageServer(device.ip);
     }
@@ -111,8 +112,9 @@ async function main(): Promise<void> {
   wrist?.on('connection', (state) => console.log(`[wrist] ${state}`));
 
   // Capture (Phase 2). The phone keeps a rolling buffer, so the ask goes out
-  // AFTER the ball is struck, when the hub already knows which shot it is asking about. That is
-  // why a clip is never matched to a shot by timing the way a wrist swing is.
+  // AFTER the ball is struck, when the hub already knows which shot it is
+  // asking about. That is why a clip is never matched to a shot by timing the
+  // way a wrist swing is.
   const cameras = configuredCameras();
   const captureRegistry = createCaptureRegistry();
   const clipStore = createClipStore(join(dataDir, 'clips'));
@@ -175,7 +177,7 @@ async function main(): Promise<void> {
   // it here rather than from a response: the tracker is what /api/recaps reads
   // to say "one is being written" or "the last one failed".
   const recapTracker = createRecapTracker();
-  let onSessionEnd: ((sessionId: string) => void) | undefined;
+  let onPracticeDayEnd: ((day: string) => void) | undefined;
   if (apiKey) {
     const coach = {
       client: new Anthropic({ apiKey }),
@@ -183,10 +185,10 @@ async function main(): Promise<void> {
       dataDir,
       handedness: 'right' as const,
     };
-    onSessionEnd = (sessionId) => {
-      console.log('[coach] building daily recap…');
-      recapTracker.begin(sessionId);
-      runDailyCoachRecap(coach, sessionId)
+    onPracticeDayEnd = (day) => {
+      console.log(`[coach] building the recap of ${day}…`);
+      recapTracker.begin();
+      runPracticeDayRecap(coach, day)
         .then(() => {
           recapTracker.succeed();
           console.log('[coach] recap saved');
@@ -202,25 +204,26 @@ async function main(): Promise<void> {
     );
   }
 
-  // A phone camera reaches the hub over Wi-Fi, so the hub opens to the local
-  // network only when one is configured. The endpoints have no sign-in: on
-  // the home network that is the trade-off for a tripod phone that just works.
-  const host = cameras.some((c) => c.source === 'phone') ? '0.0.0.0' : '127.0.0.1';
   const uiDir = join(__dirname, '../dist-ui');
   await startHubServer({
     services,
     environment: ENVIRONMENT,
     uiDir,
     port: UI_PORT,
-    host,
     recapTracker,
     capture: {
       data: services.data,
       clips: clipStore,
       registry: captureRegistry,
     },
-    ...(onSessionEnd ? { onSessionEnd } : {}),
+    ...(cameras.length > 0 ? { cameraPort: CAMERA_PORT } : {}),
+    ...(onPracticeDayEnd ? { onPracticeDayEnd } : {}),
   });
+  const stopAnnounce = cameras.length > 0 ? announceHub(CAMERA_PORT) : null;
+  if (cameras.length > 0)
+    console.log(
+      `[capture] phone camera port ${CAMERA_PORT}${stopAnnounce ? ', on Bonjour' : ''}`,
+    );
 
   // The Mini-image client talks to the seam over loopback, so it starts once
   // the server is listening.
@@ -233,18 +236,18 @@ async function main(): Promise<void> {
 
   store.getState().startDiscovery();
   store.getState().startWristScan();
-  console.log(
-    `[hub] running — session UI at http://localhost:${UI_PORT}` +
-      (host === '0.0.0.0' ? ' (open to the local network for the phone camera)' : ''),
-  );
+  console.log(`[hub] running — session UI at http://localhost:${UI_PORT}`);
 
-  process.on('SIGINT', () => {
+  const shutDown = (): void => {
     console.log('\n[hub] shutting down');
+    stopAnnounce?.();
     miniImages.stop();
     monitor.disconnect();
     wrist?.disconnect();
     process.exit(0);
-  });
+  };
+  process.on('SIGINT', shutDown);
+  process.on('SIGTERM', shutDown);
 }
 
 void main();

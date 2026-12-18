@@ -5,7 +5,7 @@ describe('migration harness', () => {
   it('migrates a fresh database to the latest version', async () => {
     const db = openTestDatabase();
     const version = await runMigrations(db);
-    expect(version).toBe(15);
+    expect(version).toBe(19);
 
     const tables = await db.getAllAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
@@ -29,7 +29,7 @@ describe('migration harness', () => {
   it('is idempotent — re-running applies nothing', async () => {
     const db = openTestDatabase();
     await runMigrations(db);
-    await expect(runMigrations(db)).resolves.toBe(15);
+    await expect(runMigrations(db)).resolves.toBe(19);
     db.close();
   });
 
@@ -68,7 +68,7 @@ describe('migration harness', () => {
          '{}'
        )`,
     );
-    await expect(runMigrations(db)).resolves.toBe(15);
+    await expect(runMigrations(db)).resolves.toBe(19);
     const row = await db.getFirstAsync<{ curve_m: number | null }>(
       "SELECT curve_m FROM shots WHERE id = 'x1'",
     );
@@ -150,7 +150,7 @@ describe('migration harness', () => {
          97, 95, 95, 0, 95, 0, 0, 0, 0, '{}'
        )`,
     );
-    await expect(runMigrations(db)).resolves.toBe(15);
+    await expect(runMigrations(db)).resolves.toBe(19);
     const session = await db.getFirstAsync<{ default_intent: string }>(
       "SELECT default_intent FROM sessions WHERE id = 's1'",
     );
@@ -166,6 +166,94 @@ describe('migration harness', () => {
       "SELECT club_calc_method FROM shots WHERE id = 'x1'",
     );
     expect(calc?.club_calc_method).toBeNull();
+    // v16: a shot stored before the full call reads as a stock call with no
+    // target, no guess, shown straight away, ball unknown.
+    const call = await db.getFirstAsync<{
+      call_height: string;
+      call_target_m: number | null;
+      guess_side: string | null;
+      show_after: string;
+      ball_model: string | null;
+      ball_temp_c: number | null;
+    }>(
+      "SELECT call_height, call_target_m, guess_side, show_after, ball_model, ball_temp_c FROM shots WHERE id = 'x1'",
+    );
+    expect(call).toEqual({
+      call_height: 'stock',
+      call_target_m: null,
+      guess_side: null,
+      show_after: 'ball',
+      ball_model: null,
+      ball_temp_c: null,
+    });
+    // v17: an older session is no planned visit; an older shot no test ball.
+    const visit = await db.getFirstAsync<{
+      visit_kind: string | null;
+      visit_index: number | null;
+    }>("SELECT visit_kind, visit_index FROM sessions WHERE id = 's1'");
+    expect(visit).toEqual({ visit_kind: null, visit_index: null });
+    const ball = await db.getFirstAsync<{
+      visit_ball: number | null;
+      test_ball: number;
+    }>("SELECT visit_ball, test_ball FROM shots WHERE id = 'x1'");
+    expect(ball).toEqual({ visit_ball: null, test_ball: 0 });
+    db.close();
+  });
+
+  it('v16 clears the warmup flags the old first-5-shots rule set', async () => {
+    const db = openTestDatabase();
+    for (const migration of MIGRATIONS.slice(0, 15)) {
+      await migration.up(db);
+    }
+    await db.execAsync('PRAGMA user_version = 15');
+    await db.runAsync(
+      `INSERT INTO clubs (id, name, category, sensor_mode, archived, created_at)
+       VALUES ('c1', 'GW', 'wedge', 'iron', 0, 1)`,
+    );
+    await db.runAsync(
+      `INSERT INTO sessions (id, started_at, altitude_m, created_at)
+       VALUES ('s1', 1, 1849, 1)`,
+    );
+    await db.runAsync(
+      `INSERT INTO shots (
+         id, session_id, club_id, shot_guid, captured_at, impact_timestamp,
+         discarded, handedness,
+         ball_speed_ms, launch_angle_deg, launch_direction_deg,
+         backspin_rpm, sidespin_rpm, rollspin_rpm,
+         assurance_spin, assurance_clubspeed, assurance_clubpath,
+         assurance_faceangle, assurance_attackangle, assurance_loftangle,
+         assurance_lieangle, assurance_faceimpact_lateral,
+         assurance_faceimpact_vertical,
+         raw_json, warmup
+       ) VALUES (
+         'x1', 's1', 'c1', 'g-1', 2, 3, 0, 'right',
+         26, 25, -2, 6900, 1400, 1000,
+         97, 95, 95, 0, 95, 0, 0, 0, 0, '{}', 1
+       )`,
+    );
+    await expect(runMigrations(db)).resolves.toBe(19);
+    const shot = await db.getFirstAsync<{ warmup: number }>(
+      "SELECT warmup FROM shots WHERE id = 'x1'",
+    );
+    expect(shot?.warmup).toBe(0);
+    db.close();
+  });
+
+  it('v16 runs again cleanly after a crash part way through', async () => {
+    const db = openTestDatabase();
+    await runMigrations(db);
+    // as if v16 had added its columns and then died before the version bump
+    await db.execAsync('PRAGMA user_version = 15');
+    await expect(runMigrations(db)).resolves.toBe(19);
+    // and v17 the same way
+    await db.execAsync('PRAGMA user_version = 16');
+    await expect(runMigrations(db)).resolves.toBe(19);
+    // and v18
+    await db.execAsync('PRAGMA user_version = 17');
+    await expect(runMigrations(db)).resolves.toBe(19);
+    // and v19
+    await db.execAsync('PRAGMA user_version = 18');
+    await expect(runMigrations(db)).resolves.toBe(19);
     db.close();
   });
 
@@ -328,7 +416,7 @@ describe('migration harness', () => {
     );
     expect(before).toEqual([]);
 
-    await expect(runMigrations(db)).resolves.toBe(15);
+    await expect(runMigrations(db)).resolves.toBe(19);
 
     const columns = await db.getAllAsync<{ name: string }>(
       'PRAGMA table_info(training_blocks)',
@@ -371,7 +459,7 @@ describe('migration harness', () => {
        VALUES ('s1', NULL, NULL, 100, 0, 'stock', 100)`,
     );
 
-    await expect(runMigrations(db)).resolves.toBe(15);
+    await expect(runMigrations(db)).resolves.toBe(19);
 
     // sessions that predate focus stay unfocused rather than being backfilled
     // with a guess — null is the honest value, and the coach is told so
@@ -404,7 +492,7 @@ describe('migration harness', () => {
     );
     expect(before).toEqual([]);
 
-    await expect(runMigrations(db)).resolves.toBe(15);
+    await expect(runMigrations(db)).resolves.toBe(19);
 
     const columns = await db.getAllAsync<{
       name: string;
@@ -493,12 +581,13 @@ describe('migration harness', () => {
       }
     };
 
-    expect(await rejection(insertClip('cl1', 'sh1', 'down_the_line', 's1/a.mp4')))
-      .toBe('accepted');
+    expect(
+      await rejection(insertClip('cl1', 'sh1', 'down_the_line', 's1/a.mp4')),
+    ).toBe('accepted');
     // a view the pose pipeline has no geometry for is a typo, not a new angle
-    expect(await rejection(insertClip('cl2', 'sh1', 'side', 's1/b.mp4'))).toContain(
-      'CHECK constraint failed',
-    );
+    expect(
+      await rejection(insertClip('cl2', 'sh1', 'side', 's1/b.mp4')),
+    ).toContain('CHECK constraint failed');
     // two rows pointing at one file means one of them is about the wrong swing
     expect(
       await rejection(insertClip('cl3', 'sh1', 'face_on', 's1/a.mp4')),

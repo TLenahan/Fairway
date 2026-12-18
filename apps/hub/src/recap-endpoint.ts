@@ -23,7 +23,7 @@ function resolveDrillNames(verdict: AnalysisVerdict): Record<string, string> {
  */
 
 export interface RecapTracker {
-  begin(sessionId: string): void;
+  begin(): void;
   succeed(): void;
   fail(message: string): void;
   snapshot(): { status: RecapsPayload['status']; error: string | null };

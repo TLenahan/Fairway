@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-import { Handedness, ShotIntentSchema } from './enums';
+import {
+  CallHeightSchema,
+  GuessDepthSchema,
+  GuessSideSchema,
+  Handedness,
+  ShotIntentSchema,
+  ShowAfterSchema,
+} from './enums';
 import { FlightResultSchema } from './flight';
 import { WristShotSchema } from './wrist';
 
@@ -111,8 +118,30 @@ export const ShotRecordSchema = z.object({
   discarded: z.boolean(),
   // intent bucket stamped at capture (Insights §6.1); 'untagged' = quarantine
   intent: ShotIntentSchema.default('untagged'),
-  // first ~5 shots of a session are warmup — excluded from stats, re-taggable
+  // warmup = excluded from stats; tagged by hand only (nothing is auto-dropped)
   warmup: z.boolean().default(false),
+  // The full call (training design §1): `intent` is its shape. Defaults keep
+  // shots stored before v16 parsing as stock calls with no carry target.
+  callHeight: CallHeightSchema.default('stock'),
+  callTargetM: z.number().nullable().default(null),
+  // The golfer's guess, taken before the numbers show. Null = not given.
+  guessSide: GuessSideSchema.nullable().default(null),
+  guessDepth: GuessDepthSchema.nullable().default(null),
+  // When this ball's numbers show (§10 row 6).
+  showAfter: ShowAfterSchema.default('ball'),
+  // The ball model and its temperature, kept so ball or temperature can be
+  // told apart from learning (§10 row 10). Never fed to the flight model.
+  // A null model is "unknown": every shot stored before the tag existed.
+  ballModel: z.string().nullable().default(null),
+  ballTempC: z.number().nullable().default(null),
+  // Its place in a planned visit (1-based), and whether it was a test ball:
+  // stock call, no cue, every one counts (§1). Null / false outside a
+  // planned visit.
+  visitBall: z.number().int().nullable().default(null),
+  testBall: z.boolean().default(false),
+  // The wedge-game target this ball was hit at (practice or test); null
+  // otherwise (§5).
+  wedgeTargetId: z.string().nullable().default(null),
   measured: MeasuredShotSchema,
   flight: FlightResultSchema.nullable(), // null until flight-model runs
   // Wrist mechanics joined from @golf/wrist by impact-arrival time. Absent when
@@ -120,3 +149,31 @@ export const ShotRecordSchema = z.object({
   wrist: WristShotSchema.optional(),
 });
 export type ShotRecord = z.infer<typeof ShotRecordSchema>;
+
+/** The capture tags of a shot nobody tagged: a stock call, no target, no
+    guess, numbers shown straight away, ball unknown. Spread into a
+    hand-built ShotRecord (fixtures, imports) so it states every field. */
+export const DEFAULT_SHOT_TAGS = {
+  callHeight: 'stock',
+  callTargetM: null,
+  guessSide: null,
+  guessDepth: null,
+  showAfter: 'ball',
+  ballModel: null,
+  ballTempC: null,
+  visitBall: null,
+  testBall: false,
+  wedgeTargetId: null,
+} satisfies Pick<
+  ShotRecord,
+  | 'callHeight'
+  | 'callTargetM'
+  | 'guessSide'
+  | 'guessDepth'
+  | 'showAfter'
+  | 'ballModel'
+  | 'ballTempC'
+  | 'visitBall'
+  | 'testBall'
+  | 'wedgeTargetId'
+>;

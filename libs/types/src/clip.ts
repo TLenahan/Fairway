@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 /* ─────────────────────────── swing clips (Phase 2 capture) ────────────────────
-   Capture is RETROSPECTIVE. The phone holds a rolling pre-roll in its ring
-   buffer and is triggered *after* the ball is struck, at monitor time T. So the hub already knows which shot
-   it is asking for when it asks.
+   Capture is RETROSPECTIVE. The phone holds a rolling pre-roll and is asked
+   *after* the ball is struck, at monitor time T. So the hub already knows
+   which shot it is asking for when it asks.
 
    That is the difference from the wrist sensor. HackMotion streams on its own
    clock and its swings must be matched to shots by nearest-neighbour join
@@ -16,8 +16,9 @@ import { z } from 'zod';
    — every pose metric Phase 3 derives from it would be attributed to a swing
    that did not produce it. */
 
-/** Where the bytes came from: the phone swing camera in the Fairway app. */
-export const ClipSourceSchema = z.enum(['phone']);
+/** Where the bytes came from. Only the phone films now; 'gopro' stays so
+    clips filed before it was dropped still read. */
+export const ClipSourceSchema = z.enum(['phone', 'gopro']);
 export type ClipSource = z.infer<typeof ClipSourceSchema>;
 
 /** Camera placement. The two-view station runs both at once. */

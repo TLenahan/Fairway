@@ -1,7 +1,6 @@
 import {
   AnalysisRecord,
   AnalysisRecordSchema,
-  BlockToleranceSchema,
   Clip,
   ClipSchema,
   ImpactFrames,
@@ -14,8 +13,6 @@ import {
   SessionSchema,
   ShotRecord,
   ShotRecordSchema,
-  TrainingBlock,
-  TrainingBlockSchema,
   WristSwingRecord,
   WristSwingRecordSchema,
 } from '@golf/types';
@@ -68,6 +65,10 @@ export interface SessionRow {
   env_preset: string | null;
   default_intent: string;
   focus_club_id: string | null;
+  visit_kind: string | null;
+  visit_index: number | null;
+  cue_id: string | null;
+  cue_in_head: string | null;
   created_at: number;
 }
 
@@ -85,6 +86,10 @@ export function mapSessionRow(row: SessionRow): Session {
     },
     defaultIntent: row.default_intent,
     focusClubId: row.focus_club_id,
+    visitKind: row.visit_kind,
+    visitIndex: row.visit_index,
+    cueId: row.cue_id,
+    cueInHead: row.cue_in_head,
     createdAt: row.created_at,
   });
 }
@@ -99,6 +104,16 @@ export interface ShotRow {
   discarded: number;
   intent: string;
   warmup: number;
+  call_height: string;
+  call_target_m: number | null;
+  guess_side: string | null;
+  guess_depth: string | null;
+  show_after: string;
+  ball_model: string | null;
+  ball_temp_c: number | null;
+  visit_ball: number | null;
+  test_ball: number;
+  wedge_target_id: string | null;
   handedness: string;
   // MEASURED (SI; NULL = not measured, never 0)
   ball_speed_ms: number;
@@ -159,6 +174,16 @@ export function mapShotRow(row: ShotRow): ShotRecord {
     discarded: row.discarded === 1,
     intent: row.intent,
     warmup: row.warmup === 1,
+    callHeight: row.call_height,
+    callTargetM: row.call_target_m,
+    guessSide: row.guess_side,
+    guessDepth: row.guess_depth,
+    showAfter: row.show_after,
+    ballModel: row.ball_model,
+    ballTempC: row.ball_temp_c,
+    visitBall: row.visit_ball,
+    testBall: row.test_ball === 1,
+    wedgeTargetId: row.wedge_target_id,
     measured: {
       shotGuid: row.shot_guid,
       handedness: row.handedness,
@@ -213,9 +238,7 @@ export function mapShotRow(row: ShotRow): ShotRecord {
             rolloutM: row.rollout_m,
             computed: true,
           },
-    wrist: row.wrist_json
-      ? (JSON.parse(row.wrist_json) as unknown)
-      : undefined,
+    wrist: row.wrist_json ? (JSON.parse(row.wrist_json) as unknown) : undefined,
   });
 }
 
@@ -292,52 +315,6 @@ export function mapWristSwingRow(row: WristSwingRow): WristSwingRecord {
     sessionId: row.session_id,
     tImpactMs: row.t_impact_ms,
     coach: JSON.parse(row.coach_json) as unknown,
-    createdAt: row.created_at,
-  });
-}
-
-export interface TrainingBlockRow {
-  id: string;
-  source: string;
-  finding_key: string | null;
-  drill_id: string;
-  drill_version: number;
-  club_id: string | null;
-  intent: string | null;
-  tolerance_json: string | null;
-  remeasure_shots: number;
-  status: string;
-  started_at: number;
-  resolved_at: number | null;
-  resolution_note: string | null;
-  created_at: number;
-}
-
-/**
- * Column view → `TrainingBlock`. tolerance_json is validated through
- * `BlockToleranceSchema` on the way out rather than trusted as JSON: the band
- * is what a verdict is judged against (§6.10), so a corrupt one must fail
- * loudly instead of silently graduating or escalating a block. A NULL band
- * stays `null` — a program block that trains a feel, not a number.
- */
-export function mapTrainingBlockRow(row: TrainingBlockRow): TrainingBlock {
-  return TrainingBlockSchema.parse({
-    id: row.id,
-    source: row.source,
-    findingKey: row.finding_key,
-    drillId: row.drill_id,
-    drillVersion: row.drill_version,
-    clubId: row.club_id,
-    intent: row.intent,
-    tolerance:
-      row.tolerance_json === null
-        ? null
-        : BlockToleranceSchema.parse(JSON.parse(row.tolerance_json)),
-    remeasureShots: row.remeasure_shots,
-    status: row.status,
-    startedAt: row.started_at,
-    resolvedAt: row.resolved_at,
-    resolutionNote: row.resolution_note,
     createdAt: row.created_at,
   });
 }

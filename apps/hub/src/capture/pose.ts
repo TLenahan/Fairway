@@ -66,7 +66,9 @@ async function handleUpload(
   }
   const parsed = SwingPoseSchema.safeParse(raw);
   if (!parsed.success) {
-    json(res, 400, { error: `Invalid pose: ${parsed.error.issues[0]?.message ?? 'unknown'}` });
+    json(res, 400, {
+      error: `Invalid pose: ${parsed.error.issues[0]?.message ?? 'unknown'}`,
+    });
     return;
   }
   const pose = parsed.data;
@@ -79,7 +81,10 @@ async function handleUpload(
   }
   // Stored as validated, not as sent: whatever else the body carried does not
   // reach the UI.
-  const written = await deps.clips.writePose(clip, Buffer.from(JSON.stringify(pose)));
+  const written = await deps.clips.writePose(
+    clip,
+    Buffer.from(JSON.stringify(pose)),
+  );
   if (written === null) {
     json(res, 409, { error: `Clip ${clipId} already has a pose` });
     return;
@@ -107,18 +112,39 @@ async function handleRead(
   res.writeHead(200, { 'content-type': 'application/json' }).end(bytes);
 }
 
-/** Route `/api/clips/<id>/pose`; false when the path is not that. */
+const POSE_PATH = /^\/api\/clips\/([^/]+)\/pose$/;
+
+/**
+ * The phone's half: POST `/api/clips/<id>/pose`. Served on the camera port
+ * too, so it never reads a pose back. False when the request is not that.
+ */
+export async function handlePoseUpload(
+  deps: CaptureEndpointDeps,
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+): Promise<boolean> {
+  const match = POSE_PATH.exec(url.pathname);
+  if (!match || req.method !== 'POST') return false;
+  await handleUpload(deps, req, res, decodeURIComponent(match[1]));
+  return true;
+}
+
+/** Route `/api/clips/<id>/pose` on the hub's own port; false when the path is not that. */
 export async function handlePoseRequest(
   deps: CaptureEndpointDeps,
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
 ): Promise<boolean> {
-  const match = /^\/api\/clips\/([^/]+)\/pose$/.exec(url.pathname);
+  if (await handlePoseUpload(deps, req, res, url)) return true;
+  const match = POSE_PATH.exec(url.pathname);
   if (!match) return false;
-  const clipId = decodeURIComponent(match[1]);
-  if (req.method === 'POST') await handleUpload(deps, req, res, clipId);
-  else if (req.method === 'GET') await handleRead(deps, res, clipId);
-  else json(res, 405, { error: `${req.method ?? 'unknown'} not allowed on a pose` });
+  if (req.method === 'GET')
+    await handleRead(deps, res, decodeURIComponent(match[1]));
+  else
+    json(res, 405, {
+      error: `${req.method ?? 'unknown'} not allowed on a pose`,
+    });
   return true;
 }

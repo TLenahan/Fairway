@@ -2,7 +2,16 @@ import { DEFAULT_INSIGHTS_CONFIG } from './config';
 import { detectFindings, labelFailureModes } from './findings';
 import { InsightShot } from './types';
 
-const config = DEFAULT_INSIGHTS_CONFIG;
+// These scenarios build great and bad shots from the fixed (provisional)
+// great-shot limits, so they keep those limits however big a bucket gets.
+// great.spec.ts covers the limits taken from the golfer's own shots.
+const config = {
+  ...DEFAULT_INSIGHTS_CONFIG,
+  greatShot: {
+    ...DEFAULT_INSIGHTS_CONFIG.greatShot,
+    ownBaselineMinShots: Number.POSITIVE_INFINITY,
+  },
+};
 
 let counter = 0;
 
@@ -13,6 +22,7 @@ function buildShot(overrides: Partial<InsightShot> = {}): InsightShot {
   return {
     id: `shot-${counter}`,
     sessionId: 'session-1',
+    practiceDay: '2026-12-01',
     clubId: 'pw',
     clubCategory: 'wedge',
     intent: 'stock',
@@ -50,36 +60,60 @@ function buildShot(overrides: Partial<InsightShot> = {}): InsightShot {
 
 describe('labelFailureModes', () => {
   it('pull: start line below corridor lo minus margin (righty stock: < -4)', () => {
-    expect(labelFailureModes(buildShot({ launchDirDeg: -4.5 }), null, config)).toEqual(['pull']);
+    expect(
+      labelFailureModes(buildShot({ launchDirDeg: -4.5 }), null, config),
+    ).toEqual(['pull']);
     // within the margin band: corridor edge -3, margin 1
-    expect(labelFailureModes(buildShot({ launchDirDeg: -3.5 }), null, config)).toEqual([]);
+    expect(
+      labelFailureModes(buildShot({ launchDirDeg: -3.5 }), null, config),
+    ).toEqual([]);
     // exactly at lo - margin is not beyond it
-    expect(labelFailureModes(buildShot({ launchDirDeg: -4 }), null, config)).toEqual([]);
+    expect(
+      labelFailureModes(buildShot({ launchDirDeg: -4 }), null, config),
+    ).toEqual([]);
   });
 
   it('push: start line above corridor hi plus margin (righty stock: > 4)', () => {
-    expect(labelFailureModes(buildShot({ launchDirDeg: 4.5 }), null, config)).toEqual(['push']);
-    expect(labelFailureModes(buildShot({ launchDirDeg: 4 }), null, config)).toEqual([]);
+    expect(
+      labelFailureModes(buildShot({ launchDirDeg: 4.5 }), null, config),
+    ).toEqual(['push']);
+    expect(
+      labelFailureModes(buildShot({ launchDirDeg: 4 }), null, config),
+    ).toEqual([]);
   });
 
   it('pull/push mirror through the corridor for left-handers (fade: [-6,-0.5] -> [0.5,6])', () => {
     const lefty = (o: Partial<InsightShot>) =>
       buildShot({ handedness: 'left', intent: 'fade', ...o });
-    expect(labelFailureModes(lefty({ launchDirDeg: 7.5 }), null, config)).toEqual(['push']);
-    expect(labelFailureModes(lefty({ launchDirDeg: -1 }), null, config)).toEqual(['pull']);
-    expect(labelFailureModes(lefty({ launchDirDeg: 3 }), null, config)).toEqual([]);
+    expect(
+      labelFailureModes(lefty({ launchDirDeg: 7.5 }), null, config),
+    ).toEqual(['push']);
+    expect(
+      labelFailureModes(lefty({ launchDirDeg: -1 }), null, config),
+    ).toEqual(['pull']);
+    expect(labelFailureModes(lefty({ launchDirDeg: 3 }), null, config)).toEqual(
+      [],
+    );
   });
 
   it('over-curve: stock (either direction) flags any curve beyond overCurveM', () => {
-    expect(labelFailureModes(buildShot({ curveM: 12.5 }), null, config)).toEqual(['over-curve']);
-    expect(labelFailureModes(buildShot({ curveM: -12.5 }), null, config)).toEqual(['over-curve']);
-    expect(labelFailureModes(buildShot({ curveM: 11 }), null, config)).toEqual([]);
+    expect(
+      labelFailureModes(buildShot({ curveM: 12.5 }), null, config),
+    ).toEqual(['over-curve']);
+    expect(
+      labelFailureModes(buildShot({ curveM: -12.5 }), null, config),
+    ).toEqual(['over-curve']);
+    expect(labelFailureModes(buildShot({ curveM: 11 }), null, config)).toEqual(
+      [],
+    );
   });
 
   it('over-curve: shaped intents only flag curve in the intended direction', () => {
     const draw = (o: Partial<InsightShot>) =>
       buildShot({ intent: 'draw', launchDirDeg: 2, ...o });
-    expect(labelFailureModes(draw({ curveM: -13 }), null, config)).toEqual(['over-curve']);
+    expect(labelFailureModes(draw({ curveM: -13 }), null, config)).toEqual([
+      'over-curve',
+    ]);
     // over-curved the WRONG way is not 'over-curve' (and |13| >= underCurveM)
     expect(labelFailureModes(draw({ curveM: 13 }), null, config)).toEqual([]);
   });
@@ -88,18 +122,28 @@ describe('labelFailureModes', () => {
     const leftyFade = (o: Partial<InsightShot>) =>
       buildShot({ handedness: 'left', intent: 'fade', launchDirDeg: 2, ...o });
     // righty fade curves right; lefty fade curves left (curveM < 0)
-    expect(labelFailureModes(leftyFade({ curveM: -15 }), null, config)).toEqual(['over-curve']);
-    expect(labelFailureModes(leftyFade({ curveM: 15 }), null, config)).toEqual([]);
+    expect(labelFailureModes(leftyFade({ curveM: -15 }), null, config)).toEqual(
+      ['over-curve'],
+    );
+    expect(labelFailureModes(leftyFade({ curveM: 15 }), null, config)).toEqual(
+      [],
+    );
   });
 
   it('under-curve: draw/fade whose curve magnitude stayed under underCurveM', () => {
     const draw = (o: Partial<InsightShot>) =>
       buildShot({ intent: 'draw', launchDirDeg: 2, ...o });
-    expect(labelFailureModes(draw({ curveM: -1 }), null, config)).toEqual(['under-curve']);
-    expect(labelFailureModes(draw({ curveM: 1.5 }), null, config)).toEqual(['under-curve']);
+    expect(labelFailureModes(draw({ curveM: -1 }), null, config)).toEqual([
+      'under-curve',
+    ]);
+    expect(labelFailureModes(draw({ curveM: 1.5 }), null, config)).toEqual([
+      'under-curve',
+    ]);
     expect(labelFailureModes(draw({ curveM: -5 }), null, config)).toEqual([]);
     // stock never under-curves
-    expect(labelFailureModes(buildShot({ curveM: 0 }), null, config)).toEqual([]);
+    expect(labelFailureModes(buildShot({ curveM: 0 }), null, config)).toEqual(
+      [],
+    );
   });
 
   it('curve modes are skipped entirely when curveM is null', () => {
@@ -108,19 +152,35 @@ describe('labelFailureModes', () => {
   });
 
   it('low-smash: below ceiling * lowSmashFactor (wedge: < 1.125)', () => {
-    expect(labelFailureModes(buildShot({ smash: 1.12 }), null, config)).toEqual(['low-smash']);
-    expect(labelFailureModes(buildShot({ smash: 1.13 }), null, config)).toEqual([]);
-    expect(labelFailureModes(buildShot({ smash: null }), null, config)).toEqual([]);
+    expect(labelFailureModes(buildShot({ smash: 1.12 }), null, config)).toEqual(
+      ['low-smash'],
+    );
+    expect(labelFailureModes(buildShot({ smash: 1.13 }), null, config)).toEqual(
+      [],
+    );
+    expect(labelFailureModes(buildShot({ smash: null }), null, config)).toEqual(
+      [],
+    );
   });
 
   it('short/long: carry outside +/- carryFraction of the bucket median', () => {
-    expect(labelFailureModes(buildShot({ carryM: 91 }), 100, config)).toEqual(['short']);
-    expect(labelFailureModes(buildShot({ carryM: 109 }), 100, config)).toEqual(['long']);
+    expect(labelFailureModes(buildShot({ carryM: 91 }), 100, config)).toEqual([
+      'short',
+    ]);
+    expect(labelFailureModes(buildShot({ carryM: 109 }), 100, config)).toEqual([
+      'long',
+    ]);
     // exactly at the band edge is inside
-    expect(labelFailureModes(buildShot({ carryM: 92 }), 100, config)).toEqual([]);
-    expect(labelFailureModes(buildShot({ carryM: 108 }), 100, config)).toEqual([]);
+    expect(labelFailureModes(buildShot({ carryM: 92 }), 100, config)).toEqual(
+      [],
+    );
+    expect(labelFailureModes(buildShot({ carryM: 108 }), 100, config)).toEqual(
+      [],
+    );
     // no median -> no verdict
-    expect(labelFailureModes(buildShot({ carryM: 50 }), null, config)).toEqual([]);
+    expect(labelFailureModes(buildShot({ carryM: 50 }), null, config)).toEqual(
+      [],
+    );
   });
 
   it('untagged intent skips corridor modes but still labels the rest', () => {
@@ -131,12 +191,19 @@ describe('labelFailureModes', () => {
       smash: 1.0,
       carryM: 80,
     });
-    expect(labelFailureModes(shot, 100, config)).toEqual(['low-smash', 'short']);
+    expect(labelFailureModes(shot, 100, config)).toEqual([
+      'low-smash',
+      'short',
+    ]);
   });
 
   it('a shot can carry several modes, in canonical order', () => {
     const shot = buildShot({ launchDirDeg: -6, smash: 1.0, carryM: 80 });
-    expect(labelFailureModes(shot, 100, config)).toEqual(['pull', 'low-smash', 'short']);
+    expect(labelFailureModes(shot, 100, config)).toEqual([
+      'pull',
+      'low-smash',
+      'short',
+    ]);
   });
 });
 
@@ -150,12 +217,15 @@ describe('labelFailureModes', () => {
 /** wristExtPeakDown base: mean 10, sample variance 2/3, sd sqrt(2/3). */
 const WRIST_BASE = [9, 10, 11, 9, 10, 11, 9, 10, 11, 10];
 
-function greatSet(clubId: string, category: InsightShot['clubCategory']): InsightShot[] {
+function greatSet(
+  clubId: string,
+  category: InsightShot['clubCategory'],
+): InsightShot[] {
   return WRIST_BASE.map((w, i) =>
     buildShot({
       clubId,
       clubCategory: category,
-      sessionId: i < 5 ? 's1' : 's2',
+      practiceDay: i < 5 ? '2026-12-01' : '2026-12-02',
       smash: null,
       wristExtPeakDown: w,
     }),
@@ -166,13 +236,13 @@ function badSet(
   clubId: string,
   category: InsightShot['clubCategory'],
   wristShift: number,
-  opts: { singleSession?: boolean } = {},
+  opts: { singleDay?: boolean } = {},
 ): InsightShot[] {
   return WRIST_BASE.map((w, i) =>
     buildShot({
       clubId,
       clubCategory: category,
-      sessionId: opts.singleSession || i < 5 ? 's1' : 's2',
+      practiceDay: opts.singleDay || i < 5 ? '2026-12-01' : '2026-12-02',
       smash: 1.0, // low-smash for wedge (floor 1.125) and iron (floor 1.242)
       ts: 5000 + i,
       wristExtPeakDown: w + wristShift,
@@ -196,7 +266,7 @@ describe('detectFindings', () => {
     // complete separation, n=10 vs 10: |z| = 50/sqrt(175) ~ 3.78
     expect(f.pApprox).toBeGreaterThan(0);
     expect(f.pApprox).toBeLessThan(0.001);
-    expect(f.sessionsSeen).toBe(2);
+    expect(f.practiceDaysSeen).toBe(2);
     // great IQR is [9.25, 10.75]; every bad value (17..19) is beyond it
     expect(f.counts).toEqual({ bad: 10, great: 10, badBeyondGreatRange: 10 });
     expect(f.firstSeenTs).toBe(5000);
@@ -209,28 +279,38 @@ describe('detectFindings', () => {
     expect(detectFindings(shots, config)).toEqual([]);
   });
 
-  it('guardrail: a single-session bad set emits nothing', () => {
+  it('guardrail: a bad set from one practice day emits nothing', () => {
     const shots = [
       ...greatSet('pw', 'wedge'),
-      ...badSet('pw', 'wedge', 8, { singleSession: true }),
+      ...badSet('pw', 'wedge', 8, { singleDay: true }),
     ];
     expect(detectFindings(shots, config)).toEqual([]);
   });
 
-  it('guardrail: leave-one-session-out kills an effect carried by one session', () => {
+  it('guardrail: leave-one-day-out kills an effect carried by one practice day', () => {
     // Great: 12 shots, wrist mean 10, sample var 5/11.
     const greatWrist = [9, 9, 9.5, 9.5, 10, 10, 10, 10, 10.5, 10.5, 11, 11];
     const great = greatWrist.map((w) =>
       buildShot({ smash: null, wristExtPeakDown: w }),
     );
-    // Bad: session sA carries the whole effect (+8..+10); session sB matches
-    // the great distribution exactly. Full set: d ~ 1.38, p ~ 0.048 — both
-    // gates pass — but removing sA leaves d = 0, so LOSO must kill it.
+    // Bad: one day carries the whole effect (+8..+10); the other matches the
+    // great distribution exactly. Full set: d ~ 1.38, p ~ 0.048 — both gates
+    // pass — but removing the first day leaves d = 0, so it must be killed.
     const badA = [18, 18.5, 19, 19.5, 20].map((w, i) =>
-      buildShot({ sessionId: 'sA', smash: 1.0, ts: 6000 + i, wristExtPeakDown: w }),
+      buildShot({
+        practiceDay: '2026-12-03',
+        smash: 1.0,
+        ts: 6000 + i,
+        wristExtPeakDown: w,
+      }),
     );
     const badB = [9, 9.5, 10, 10.5, 11].map((w, i) =>
-      buildShot({ sessionId: 'sB', smash: 1.0, ts: 7000 + i, wristExtPeakDown: w }),
+      buildShot({
+        practiceDay: '2026-12-04',
+        smash: 1.0,
+        ts: 7000 + i,
+        wristExtPeakDown: w,
+      }),
     );
     expect(detectFindings([...great, ...badA, ...badB], config)).toEqual([]);
   });
@@ -241,10 +321,9 @@ describe('detectFindings', () => {
   });
 
   it('untagged shots are quarantined even with extreme values', () => {
-    const shots = [
-      ...greatSet('pw', 'wedge'),
-      ...badSet('pw', 'wedge', 8),
-    ].map((s) => ({ ...s, intent: 'untagged' as const }));
+    const shots = [...greatSet('pw', 'wedge'), ...badSet('pw', 'wedge', 8)].map(
+      (s) => ({ ...s, intent: 'untagged' as const }),
+    );
     expect(detectFindings(shots, config)).toEqual([]);
   });
 
@@ -284,10 +363,10 @@ describe('tautological metric exclusion', () => {
     const jitter = (i: number, scale: number): number =>
       (((i * 37) % 11) - 5) * scale;
     for (let i = 0; i < 40; i += 1) {
-      const bad = i % 4 === 0; // 10 bad, spread evenly over the 4 sessions
+      const bad = i % 4 === 0; // 10 bad, spread evenly over the 4 practice days
       shots.push(
         buildShot({
-          sessionId: `session-${Math.floor(i / 10)}`,
+          practiceDay: `2026-12-0${1 + Math.floor(i / 10)}`,
           smash: (bad ? 1.05 : 1.3) + jitter(i, 0.004),
           ballSpeedMs: (bad ? 24 : 32) + jitter(i, 0.1),
           // an informative, non-defining difference that SHOULD survive

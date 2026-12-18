@@ -1,9 +1,6 @@
-import { ReferenceBaseline } from '@golf/insights';
-
-import { Drill, DrillSchema } from './drill-content';
+import { DrillSchema } from './drill-content';
 import {
   allDrills,
-  deriveTolerance,
   drillById,
   drillsForFailureMode,
   DRILL_IDS,
@@ -47,30 +44,6 @@ function rawDrill(overrides: Record<string, unknown> = {}): Record<string, unkno
     clubCategories: [],
     ...overrides,
   };
-}
-
-/** A hand-built baseline: median 24 deg, IQR 6 deg over 12 great shots. */
-function referenceWith(
-  perMetric: ReferenceBaseline['perMetric'],
-  nGreat = 12,
-): ReferenceBaseline {
-  return {
-    kind: 'reference',
-    key: { clubId: 'sw', intent: 'stock' },
-    nGreat,
-    perMetric,
-  };
-}
-
-/** A drill whose tolerance targets wristExtTop at an arbitrary IQR multiple. */
-function toleranceDrill(iqrMultiple: number): Drill {
-  return DrillSchema.parse(
-    rawDrill({
-      id: 'wrist-band',
-      targets: ['wristExtTop'],
-      tolerance: { metric: 'wristExtTop', iqrMultiple },
-    }),
-  );
 }
 
 describe('drill library content', () => {
@@ -168,97 +141,6 @@ describe('drillsForFailureMode', () => {
       'face-control-gate',
       'path-rails',
     ]);
-  });
-});
-
-describe('deriveTolerance (§6.10 — the user\'s own baseline, never a constant)', () => {
-  it('centres the band on the great-shot median with halfWidth = multiple x IQR', () => {
-    const reference = referenceWith({
-      wristExtTop: { n: 12, median: 24, iqr: 6 },
-    });
-
-    // iqrMultiple 1 -> 1 * 6 = 6
-    expect(deriveTolerance(toleranceDrill(1), reference)).toEqual({
-      metric: 'wristExtTop',
-      center: 24,
-      halfWidth: 6,
-      nGreat: 12,
-    });
-
-    // iqrMultiple 1.5 -> 1.5 * 6 = 9
-    expect(deriveTolerance(toleranceDrill(1.5), reference)).toEqual({
-      metric: 'wristExtTop',
-      center: 24,
-      halfWidth: 9,
-      nGreat: 12,
-    });
-  });
-
-  it('carries a negative median through unchanged (signed metrics)', () => {
-    const drill = DrillSchema.parse(
-      rawDrill({
-        targets: ['launchDirDeg'],
-        tolerance: { metric: 'launchDirDeg', iqrMultiple: 2 },
-      }),
-    );
-    const reference = referenceWith(
-      { launchDirDeg: { n: 9, median: -1.5, iqr: 0.8 } },
-      9,
-    );
-
-    expect(deriveTolerance(drill, reference)).toEqual({
-      metric: 'launchDirDeg',
-      center: -1.5,
-      halfWidth: 1.6, // 2 * 0.8
-      nGreat: 9,
-    });
-  });
-
-  it('uses the drill content library drill against a real baseline', () => {
-    const wedgeLadder = drillById('wedge-distance-control');
-    expect(wedgeLadder).not.toBeNull();
-    if (wedgeLadder === null) return;
-
-    const reference = referenceWith(
-      { wristExtTop: { n: 20, median: 31, iqr: 4 } },
-      20,
-    );
-    expect(deriveTolerance(wedgeLadder, reference)).toEqual({
-      metric: 'wristExtTop', // the drill's own tolerance metric
-      center: 31,
-      halfWidth: 4, // iqrMultiple 1
-      nGreat: 20,
-    });
-  });
-
-  it('returns null when the baseline has no stat for the drill metric', () => {
-    // A carry-rich baseline says nothing about the wrist angle this drill is
-    // banded on — prescribing it would need an invented constant.
-    const reference = referenceWith({ carryM: { n: 15, median: 80, iqr: 4 } });
-    expect(deriveTolerance(toleranceDrill(1), reference)).toBeNull();
-  });
-
-  it('returns null on a degenerate IQR rather than a zero-width band', () => {
-    expect(
-      deriveTolerance(
-        toleranceDrill(1),
-        referenceWith({ wristExtTop: { n: 12, median: 24, iqr: 0 } }),
-      ),
-    ).toBeNull();
-
-    expect(
-      deriveTolerance(
-        toleranceDrill(1),
-        referenceWith({ wristExtTop: { n: 12, median: 24, iqr: -2 } }),
-      ),
-    ).toBeNull();
-
-    expect(
-      deriveTolerance(
-        toleranceDrill(1),
-        referenceWith({ wristExtTop: { n: 12, median: 24, iqr: Number.NaN } }),
-      ),
-    ).toBeNull();
   });
 });
 

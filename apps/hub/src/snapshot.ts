@@ -1,8 +1,20 @@
 import { estimateFace } from '@golf/analytics';
 import { FairwayState } from '@golf/store';
-import { Club, Environment, WristDevice } from '@golf/types';
+import { Club, Environment, visitStepFor, WristDevice } from '@golf/types';
 
-import { HubSnapshot, ShotRowDto } from './shared/protocol';
+import {
+  ActiveVisitWire,
+  DrillWire,
+  HubSnapshot,
+  LadderHelpWire,
+  LadderVerdictWire,
+  ShotRowDto,
+  TrainingDayWire,
+  FocusWire,
+  StrokesWire,
+  WedgeGameWire,
+  WristCalibrationWire,
+} from './shared/protocol';
 
 /**
  * Enough for a whole training session (warmup + check + drill + transfer runs
@@ -15,6 +27,64 @@ export interface SnapshotExtras {
   clubs: Club[];
   wristCandidates: WristDevice[];
   environment: Environment;
+  /** null when the hub runs without a wrist sensor */
+  wristCalibration: WristCalibrationWire | null;
+  trainingDay: TrainingDayWire | null;
+  wedgeGame: WedgeGameWire | null;
+  focus: FocusWire | null;
+  strokes: StrokesWire | null;
+  focusRefused: string | null;
+  ladderHelp: LadderHelpWire | null;
+  ladderVerdict: LadderVerdictWire | null;
+  ladderWedges: boolean;
+}
+
+/** The visit in progress: how far along, and what the next ball is. */
+export function activeVisitWire(
+  state: FairwayState,
+  clubs: readonly Club[],
+  ladder: LadderHelpWire | null = null,
+  ladderVerdict: LadderVerdictWire | null = null,
+): ActiveVisitWire | null {
+  const visit = state.activeVisit;
+  if (!visit) return null;
+  const ballsHit = state.sessionShots.filter((s) => !s.discarded).length;
+  const step = visitStepFor(visit, ballsHit + 1);
+  return {
+    index: visit.index,
+    kind: visit.kind,
+    balls: visit.balls,
+    ballsHit,
+    nextIsTest: visit.testBalls.includes(ballsHit + 1),
+    restrapNow:
+      visit.restrapAfterBall !== null && ballsHit === visit.restrapAfterBall,
+    next: step
+      ? {
+          clubName: clubs.find((c) => c.id === step.clubId)?.name ?? '',
+          targetM: step.targetM,
+          test: visit.testBalls.includes(ballsHit + 1),
+          showAfter: step.showAfter,
+        }
+      : null,
+    cue: visit.cue?.text ?? null,
+    ladder,
+    ladderVerdict,
+  };
+}
+
+/** The ladder drill as the screen shows it. */
+export function drillWire(state: FairwayState): DrillWire | null {
+  const drill = state.drill;
+  if (!drill) return null;
+  return {
+    wedges: drill.plan.wedges.map((w) => ({
+      clubId: w.club.id,
+      clubName: w.club.name,
+      rungs: w.rungs,
+    })),
+    active: drill.active,
+    lastRep: drill.lastRep,
+  };
 }
 
 export function buildSnapshot(
@@ -62,6 +132,15 @@ export function buildSnapshot(
         estStrike: estimate?.strike ?? null,
         intent: shot.intent,
         warmup: shot.warmup,
+        callHeight: shot.callHeight,
+        callTargetM: shot.callTargetM,
+        guessSide: shot.guessSide,
+        guessDepth: shot.guessDepth,
+        showAfter: shot.showAfter,
+        ballModel: shot.ballModel,
+        ballTempC: shot.ballTempC,
+        visitBall: shot.visitBall,
+        testBall: shot.testBall,
       };
     });
 
@@ -72,6 +151,11 @@ export function buildSnapshot(
     session: state.session,
     activeClubId: state.activeClub?.id ?? null,
     activeIntent: state.activeIntent,
+    activeCall: state.activeCall,
+    showAfter: state.showAfter,
+    ball: state.ball,
+    dayTag: state.dayTag,
+    dayEndedAt: state.dayEndedAt,
     clubs: extras.clubs,
     shots,
     wristConnection: state.wristConnection,
@@ -80,5 +164,20 @@ export function buildSnapshot(
     wristAlert: state.wristAlert,
     wristCandidates: extras.wristCandidates,
     environment: extras.environment,
+    wristCalibration: extras.wristCalibration,
+    trainingDay: extras.trainingDay,
+    activeVisit: activeVisitWire(
+      state,
+      extras.clubs,
+      extras.ladderHelp,
+      extras.ladderVerdict,
+    ),
+    wedgeGame: extras.wedgeGame,
+    focus: extras.focus,
+    strokes: extras.strokes,
+    focusRefused: extras.focusRefused,
+    drill: drillWire(state),
+    wristArmed: state.wristHold?.armed ?? false,
+    ladderWedges: extras.ladderWedges,
   };
 }

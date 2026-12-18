@@ -5,12 +5,21 @@ import {
   ImpactFrames,
   Club,
   DataStore,
+  DayTagSchema,
   DrillRep,
+  CueRoleSchema,
+  Experiment,
+  ExperimentOptionSchema,
   FlightResult,
+  Focus,
+  FocusCue,
+  MoveSchema,
+  TargetFromSchema,
   MeasuredShot,
+  PredictionSchema,
   Session,
   ShotRecord,
-  TrainingBlock,
+  WedgeTarget,
   WristSwingRecord,
 } from '@golf/types';
 
@@ -23,7 +32,6 @@ import {
   mapDrillRepRow,
   mapSessionRow,
   mapShotRow,
-  mapTrainingBlockRow,
   mapWristSwingRow,
   AnalysisRow,
   ClipRow,
@@ -32,7 +40,6 @@ import {
   DrillRepRow,
   SessionRow,
   ShotRow,
-  TrainingBlockRow,
   WristSwingRow,
 } from './rows';
 
@@ -55,6 +62,17 @@ const defaultNewId = (): string => {
   // Fallback for runtimes without WebCrypto (documented: time + random).
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 };
+
+/** A stored JSON list of numbers. */
+function numbers(json: string): number[] {
+  const parsed: unknown = JSON.parse(json);
+  if (!Array.isArray(parsed)) throw new Error(`not a list: ${json}`);
+  const list: unknown[] = parsed;
+  return list.map((x) => {
+    if (typeof x !== 'number') throw new Error(`not a number list: ${json}`);
+    return x;
+  });
+}
 
 export function createDataStore(
   db: SqlDatabase,
@@ -146,13 +164,17 @@ export function createDataStore(
         ...input,
         defaultIntent: input.defaultIntent ?? 'stock',
         focusClubId: input.focusClubId ?? null,
+        visitKind: input.visitKind ?? null,
+        visitIndex: input.visitIndex ?? null,
+        cueId: input.cueId ?? null,
+        cueInHead: null,
         id: newId(),
         createdAt: now(),
         endedAt: null,
       };
       await db.runAsync(
-        `INSERT INTO sessions (id, name, notes, started_at, ended_at, altitude_m, temperature_c, env_preset, default_intent, focus_club_id, created_at)
-         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO sessions (id, name, notes, started_at, ended_at, altitude_m, temperature_c, env_preset, default_intent, focus_club_id, visit_kind, visit_index, cue_id, created_at)
+         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           session.id,
           session.name,
@@ -163,15 +185,18 @@ export function createDataStore(
           session.environment.presetName,
           session.defaultIntent,
           session.focusClubId,
+          session.visitKind,
+          session.visitIndex,
+          session.cueId,
           session.createdAt,
         ],
       );
       return session;
     },
 
-    async endSession(id) {
+    async endSession(id, at) {
       await db.runAsync('UPDATE sessions SET ended_at = ? WHERE id = ?', [
-        now(),
+        at ?? now(),
         id,
       ]);
       const row = await db.getFirstAsync<SessionRow>(
@@ -183,15 +208,28 @@ export function createDataStore(
     },
 
     async clearSessionFocus(id) {
-      await db.runAsync('UPDATE sessions SET focus_club_id = NULL WHERE id = ?', [
-        id,
-      ]);
+      await db.runAsync(
+        'UPDATE sessions SET focus_club_id = NULL WHERE id = ?',
+        [id],
+      );
       const row = await db.getFirstAsync<SessionRow>(
         'SELECT * FROM sessions WHERE id = ?',
         [id],
       );
       if (!row) throw new Error(`Unknown session: ${id}`);
       return mapSessionRow(row);
+    },
+
+    async setSessionEnvironment(id, environment) {
+      await db.runAsync(
+        'UPDATE sessions SET altitude_m = ?, temperature_c = ?, env_preset = ? WHERE id = ?',
+        [
+          environment.altitudeM,
+          environment.temperatureC,
+          environment.presetName,
+          id,
+        ],
+      );
     },
 
     async getSession(id) {
@@ -220,6 +258,16 @@ export function createDataStore(
         discarded: false,
         intent: insertOpts?.intent ?? 'untagged',
         warmup: insertOpts?.warmup ?? false,
+        callHeight: insertOpts?.callHeight ?? 'stock',
+        callTargetM: insertOpts?.callTargetM ?? null,
+        guessSide: null,
+        guessDepth: null,
+        showAfter: insertOpts?.showAfter ?? 'ball',
+        ballModel: insertOpts?.ballModel ?? null,
+        ballTempC: insertOpts?.ballTempC ?? null,
+        visitBall: insertOpts?.visitBall ?? null,
+        testBall: insertOpts?.testBall ?? false,
+        wedgeTargetId: insertOpts?.wedgeTargetId ?? null,
         measured: m,
         flight,
       };
@@ -232,6 +280,14 @@ export function createDataStore(
         m.impactTimestamp,
         record.intent,
         record.warmup ? 1 : 0,
+        record.callHeight,
+        record.callTargetM,
+        record.showAfter,
+        record.ballModel,
+        record.ballTempC,
+        record.visitBall,
+        record.testBall ? 1 : 0,
+        record.wedgeTargetId,
         m.handedness,
         m.ball.speedMs,
         m.ball.launchAngleDeg,
@@ -277,6 +333,8 @@ export function createDataStore(
           `INSERT INTO shots (
              id, session_id, club_id, shot_guid, captured_at, impact_timestamp,
              intent, warmup,
+             call_height, call_target_m, show_after, ball_model, ball_temp_c,
+             visit_ball, test_ball, wedge_target_id,
              discarded, handedness,
              ball_speed_ms, launch_angle_deg, launch_direction_deg,
              backspin_rpm, sidespin_rpm, rollspin_rpm,
@@ -290,7 +348,7 @@ export function createDataStore(
              carry_m, total_m, apex_m, descent_deg, flight_time_s, offline_m,
              curve_m, rollout_m, landing_x_m, landing_z_m, flight_path_json,
              raw_json
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           params,
         );
       } catch (err) {
@@ -358,6 +416,248 @@ export function createDataStore(
         warmup ? 1 : 0,
         shotId,
       ]);
+    },
+
+    async setCueInHead(sessionId, answer) {
+      await db.runAsync('UPDATE sessions SET cue_in_head = ? WHERE id = ?', [
+        answer,
+        sessionId,
+      ]);
+    },
+
+    async setShotGuess(shotId, side, depth) {
+      await db.runAsync(
+        'UPDATE shots SET guess_side = ?, guess_depth = ? WHERE id = ?',
+        [side, depth, shotId],
+      );
+    },
+
+    async setPracticeDayTag(day, tag) {
+      await db.runAsync(
+        `INSERT INTO practice_days (day, day_tag, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(day) DO UPDATE SET day_tag = excluded.day_tag,
+           updated_at = excluded.updated_at`,
+        [day, tag, now()],
+      );
+    },
+
+    async setPracticeDayEnded(day, endedAt) {
+      await db.runAsync(
+        `INSERT INTO practice_days (day, ended_at, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(day) DO UPDATE SET ended_at = excluded.ended_at,
+           updated_at = excluded.updated_at`,
+        [day, endedAt, now()],
+      );
+    },
+
+    async getPracticeDay(day) {
+      const row = await db.getFirstAsync<{
+        day: string;
+        day_tag: string | null;
+        ended_at: number | null;
+      }>('SELECT day, day_tag, ended_at FROM practice_days WHERE day = ?', [
+        day,
+      ]);
+      if (!row) return null;
+      return {
+        day: row.day,
+        dayTag: row.day_tag ? DayTagSchema.parse(row.day_tag) : null,
+        endedAt: row.ended_at,
+      };
+    },
+
+    async createExperiment(question, prediction) {
+      const experiment: Experiment = {
+        id: newId(),
+        question,
+        startedAt: now(),
+        prediction,
+        endedAt: null,
+      };
+      await db.runAsync(
+        'INSERT INTO experiments (id, question, started_at, prediction) VALUES (?, ?, ?, ?)',
+        [experiment.id, question, experiment.startedAt, prediction],
+      );
+      return experiment;
+    },
+
+    async listExperiments() {
+      const rows = await db.getAllAsync<{
+        id: string;
+        question: number;
+        started_at: number;
+        prediction: string;
+        ended_at: number | null;
+      }>('SELECT * FROM experiments ORDER BY started_at ASC');
+      return rows.map((r) => ({
+        id: r.id,
+        question: r.question,
+        startedAt: r.started_at,
+        prediction: PredictionSchema.parse(r.prediction),
+        endedAt: r.ended_at,
+      }));
+    },
+
+    async endExperiment(id) {
+      await db.runAsync(
+        'UPDATE experiments SET ended_at = ? WHERE id = ? AND ended_at IS NULL',
+        [now(), id],
+      );
+    },
+
+    async insertWedgeTarget(target) {
+      const created: WedgeTarget = { ...target, id: newId(), drawnAt: now() };
+      await db.runAsync(
+        `INSERT INTO wedge_targets
+           (id, experiment_id, day, club_id, carry_m, option, slot, drawn_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          created.id,
+          created.experimentId,
+          created.day,
+          created.clubId,
+          created.carryM,
+          created.option,
+          created.slot,
+          created.drawnAt,
+        ],
+      );
+      return created;
+    },
+
+    async listWedgeTargets() {
+      const rows = await db.getAllAsync<{
+        id: string;
+        experiment_id: string | null;
+        day: string;
+        club_id: string;
+        carry_m: number;
+        option: string | null;
+        slot: number;
+        drawn_at: number;
+      }>('SELECT * FROM wedge_targets ORDER BY drawn_at ASC, slot ASC');
+      return rows.map((r) => ({
+        id: r.id,
+        experimentId: r.experiment_id,
+        day: r.day,
+        clubId: r.club_id,
+        carryM: r.carry_m,
+        option: r.option ? ExperimentOptionSchema.parse(r.option) : null,
+        slot: r.slot,
+        drawnAt: r.drawn_at,
+      }));
+    },
+
+    async createFocus(input) {
+      const focus: Focus = {
+        ...input,
+        id: newId(),
+        endedAt: null,
+        endReason: null,
+        createdAt: now(),
+      };
+      await db.runAsync(
+        `INSERT INTO focuses (id, club_id, move, miss, target, target_from,
+           baseline_mornings, baseline_balls, baseline_spread, started_day,
+           created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          focus.id,
+          focus.clubId,
+          focus.move,
+          focus.miss,
+          focus.target,
+          focus.targetFrom,
+          JSON.stringify(focus.baselineMornings),
+          JSON.stringify(focus.baselineBalls),
+          focus.baselineSpread,
+          focus.startedDay,
+          focus.createdAt,
+        ],
+      );
+      return focus;
+    },
+
+    async listFocuses() {
+      const rows = await db.getAllAsync<{
+        id: string;
+        club_id: string;
+        move: string;
+        miss: string | null;
+        target: number;
+        target_from: string;
+        baseline_mornings: string;
+        baseline_balls: string;
+        baseline_spread: number;
+        started_day: string;
+        ended_at: number | null;
+        end_reason: string | null;
+        created_at: number;
+      }>('SELECT * FROM focuses ORDER BY created_at ASC');
+      return rows.map((r) => ({
+        id: r.id,
+        clubId: r.club_id,
+        move: MoveSchema.parse(r.move),
+        miss: r.miss,
+        target: r.target,
+        targetFrom: TargetFromSchema.parse(r.target_from),
+        baselineMornings: numbers(r.baseline_mornings),
+        baselineBalls: numbers(r.baseline_balls),
+        baselineSpread: r.baseline_spread,
+        startedDay: r.started_day,
+        endedAt: r.ended_at,
+        endReason: r.end_reason,
+        createdAt: r.created_at,
+      }));
+    },
+
+    async endFocus(id, reason) {
+      await db.runAsync(
+        'UPDATE focuses SET ended_at = ?, end_reason = ? WHERE id = ? AND ended_at IS NULL',
+        [now(), reason, id],
+      );
+    },
+
+    async createCue(input) {
+      const cue: FocusCue = { ...input, id: newId(), createdAt: now() };
+      await db.runAsync(
+        `INSERT INTO focus_cues (id, focus_id, text, role, decided_on, reason, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          cue.id,
+          cue.focusId,
+          cue.text,
+          cue.role,
+          cue.decidedOn,
+          cue.reason,
+          cue.createdAt,
+        ],
+      );
+      return cue;
+    },
+
+    async listCues(focusId) {
+      const rows = await db.getAllAsync<{
+        id: string;
+        focus_id: string;
+        text: string;
+        role: string;
+        decided_on: string;
+        reason: string | null;
+        created_at: number;
+      }>(
+        'SELECT * FROM focus_cues WHERE focus_id = ? ORDER BY created_at ASC, rowid ASC',
+        [focusId],
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        focusId: r.focus_id,
+        text: r.text,
+        role: CueRoleSchema.parse(r.role),
+        decidedOn: r.decided_on,
+        reason: r.reason,
+        createdAt: r.created_at,
+      }));
     },
 
     async listShots(sessionId) {
@@ -489,60 +789,6 @@ export function createDataStore(
       return rows.map(mapDrillRepRow);
     },
 
-    /* ── training blocks ── */
-    async insertTrainingBlock(input) {
-      const block: TrainingBlock = { ...input, id: newId(), createdAt: now() };
-      await db.runAsync(
-        `INSERT INTO training_blocks (id, source, finding_key, drill_id,
-           drill_version, club_id, intent, tolerance_json, remeasure_shots,
-           status, started_at, resolved_at, resolution_note, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          block.id,
-          block.source,
-          block.findingKey,
-          block.drillId,
-          block.drillVersion,
-          block.clubId,
-          block.intent,
-          // the band is frozen as issued (§6.10) — stringify, never recompute
-          block.tolerance === null ? null : JSON.stringify(block.tolerance),
-          block.remeasureShots,
-          block.status,
-          block.startedAt,
-          block.resolvedAt,
-          block.resolutionNote,
-          block.createdAt,
-        ],
-      );
-      return block;
-    },
-
-    async updateTrainingBlockStatus(id, status, resolvedAt, note) {
-      // resolvedAt is a parameter, not now(): the verdict is stamped with the
-      // time of the shot that closed the re-measure window, not of the write.
-      await db.runAsync(
-        `UPDATE training_blocks SET status = ?, resolved_at = ?, resolution_note = ?
-         WHERE id = ?`,
-        [status, resolvedAt, note, id],
-      );
-    },
-
-    async listTrainingBlocks(listOpts) {
-      if (listOpts?.status) {
-        const rows = await db.getAllAsync<TrainingBlockRow>(
-          `SELECT * FROM training_blocks WHERE status = ?
-           ORDER BY created_at ASC`,
-          [listOpts.status],
-        );
-        return rows.map(mapTrainingBlockRow);
-      }
-      const rows = await db.getAllAsync<TrainingBlockRow>(
-        'SELECT * FROM training_blocks ORDER BY created_at ASC',
-      );
-      return rows.map(mapTrainingBlockRow);
-    },
-
     async insertClip(input) {
       const clip: Clip = { ...input, id: newId(), createdAt: now() };
       await db.runAsync(
@@ -604,6 +850,18 @@ export function createDataStore(
         [shotId],
       );
       return rows.map(mapClipRow);
+    },
+
+    async listClipsBefore(capturedAt) {
+      const rows = await db.getAllAsync<ClipRow>(
+        'SELECT * FROM clips WHERE captured_at < ? ORDER BY captured_at ASC',
+        [capturedAt],
+      );
+      return rows.map(mapClipRow);
+    },
+
+    async deleteClip(id) {
+      await db.runAsync('DELETE FROM clips WHERE id = ?', [id]);
     },
 
     async insertImpactFrames(input) {

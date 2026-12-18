@@ -2,17 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { ShotIntent } from '@golf/types';
 
+import { CalibrateOverlay } from './CalibrateOverlay';
 import { ClubBar, INTENTS } from './ClubBar';
 import { ClubPicker } from './ClubPicker';
+import { DayBar } from './DayBar';
+import { ExperimentCard } from './ExperimentCard';
+import { FocusCard } from './FocusCard';
+import { GuessCard } from './GuessCard';
 import { clubColor, shotNumbers } from './clubs';
 import { HelpOverlay } from './HelpOverlay';
 import { ImpactView } from './ImpactView';
 import { InsightsView } from './InsightsView';
+import { loadPhrases } from './hum';
+import { LadderCard } from './LadderCard';
 import { LiveView } from './LiveView';
+import { PlanBar } from './PlanBar';
+import { loadRevealedAt, saveRevealedAt, splitHidden } from './reveal';
 import { SessionView } from './SessionView';
 import { CaptureProps } from './ShotTable';
 import { Mark, TopBar, View, VIEWS } from './TopBar';
-import { activeBlocks } from './TrainingPanel';
 import { useClips, useImpactFrames } from './use-captures';
 import { isLive, useHub, useNow } from './use-hub';
 import { useInsights, useRecaps } from './use-insights';
@@ -35,13 +43,51 @@ export function App(): React.JSX.Element {
 
   const [view, setView] = useState<View>('live');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // the hum's words: yours to change, kept in this browser
+  const [phrases, setPhrases] = useState(loadPhrases);
   const [picking, setPicking] = useState(false);
   const [help, setHelp] = useState(false);
   const [openFramesId, setOpenFramesId] = useState<string | null>(null);
   const [openClipId, setOpenClipId] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
-  const shots = snapshot?.shots ?? [];
+  const [revealedAt, setRevealedAt] = useState(loadRevealedAt);
+  // Balls set to show after the visit are kept off every view until shown.
+  const { shown: shots, hidden } = splitHidden(
+    snapshot?.shots ?? [],
+    revealedAt,
+  );
+  const reveal = (): void => {
+    const at = Math.max(...hidden.map((shot) => shot.capturedAt));
+    saveRevealedAt(at);
+    setRevealedAt(at);
+  };
+
+  // A planned visit shows its numbers once it is over.
+  const visitIndex = snapshot?.activeVisit?.index ?? null;
+  const previousVisit = useRef(visitIndex);
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
+  useEffect(() => {
+    const before = previousVisit.current;
+    previousVisit.current = visitIndex;
+    if (before === null || before === visitIndex) return;
+    // the hub's clock, as Show hidden balls uses: the screen's may differ
+    if (hiddenRef.current.length === 0) return;
+    const at = Math.max(...hiddenRef.current.map((shot) => shot.capturedAt));
+    saveRevealedAt(at);
+    setRevealedAt(at);
+  }, [visitIndex]);
+
+  // Guess it: the newest ball, hidden or not, until guessed or skipped.
+  const [skippedGuess, setSkippedGuess] = useState<string | null>(null);
+  const newest = snapshot?.shots.find((shot) => !shot.discarded) ?? null;
+  const guessFor =
+    newest &&
+    newest.id !== skippedGuess &&
+    (newest.guessSide === null || newest.guessDepth === null)
+      ? newest
+      : null;
   const latestId = shots[0]?.id ?? null;
   const activeClubId = snapshot?.activeClubId ?? null;
 
@@ -59,7 +105,8 @@ export function App(): React.JSX.Element {
     return () => window.clearTimeout(timer);
   }, [activeClubId]);
 
-  const overlay = picking || help;
+  const calibrating = snapshot?.wristCalibration?.capture != null;
+  const overlay = picking || help || calibrating;
   const live = isLive(snapshot);
 
   const startSession = (): void => {
@@ -141,10 +188,6 @@ export function App(): React.JSX.Element {
   const activeClub = clubs.find((club) => club.id === activeClubId) ?? null;
   const numbers = shotNumbers(shots);
   const focus = shots.find((s) => s.id === selectedId) ?? shots[0] ?? null;
-  const block =
-    activeBlocks(insights?.blocks ?? []).find(
-      (b) => b.club_id === activeClubId && b.intent === snapshot.activeIntent,
-    ) ?? null;
   const shotsByClub = new Map<string, number>();
   for (const shot of shots) {
     shotsByClub.set(shot.clubId, (shotsByClub.get(shot.clubId) ?? 0) + 1);
@@ -177,6 +220,7 @@ export function App(): React.JSX.Element {
         view={view}
         onView={setView}
         onHelp={() => setHelp(true)}
+        onCalibrate={() => send({ cmd: 'openWristCalibration' })}
       />
 
       {snapshot.wristAlert && (
@@ -187,6 +231,21 @@ export function App(): React.JSX.Element {
           </button>
         </div>
       )}
+      {snapshot.wristConnection === 'connected' &&
+        snapshot.wristCalibration?.calibratedAt === null && (
+          <div className="banner">
+            <span>
+              Wrist sensor on: calibrate it before hitting, or its angles are
+              stored empty.
+            </span>
+            <button
+              className="primary"
+              onClick={() => send({ cmd: 'openWristCalibration' })}
+            >
+              Calibrate
+            </button>
+          </div>
+        )}
       {snapshot.wristConnection === 'disconnected' &&
         snapshot.wristCandidates.length > 0 && (
           <div className="banner">
@@ -210,9 +269,80 @@ export function App(): React.JSX.Element {
         now={now}
         onPick={() => setPicking(true)}
         onIntent={setIntent}
+        onCall={(call) => send({ cmd: 'setActiveCall', call })}
         onStart={startSession}
         onEnd={() => send({ cmd: 'endSession' })}
       />
+
+      <DayBar
+        snapshot={snapshot}
+        hiddenCount={hidden.length}
+        onShowAfter={(showAfter) => send({ cmd: 'setShowAfter', showAfter })}
+        onBall={(ball) => send({ cmd: 'setBall', ball })}
+        onDayTag={(tag) => send({ cmd: 'setDayTag', tag })}
+        onReveal={reveal}
+        onEndDay={() => send({ cmd: 'endPracticeDay' })}
+      />
+
+      {snapshot.trainingDay && (
+        <PlanBar
+          plan={snapshot.trainingDay}
+          visit={snapshot.activeVisit}
+          now={now}
+          phrases={phrases}
+          armed={snapshot.wristArmed}
+          onStart={(index) => send({ cmd: 'startVisit', index })}
+          onEndVisit={() => send({ cmd: 'endSession' })}
+        />
+      )}
+
+      {view === 'live' && snapshot.wedgeGame && (
+        <ExperimentCard
+          game={snapshot.wedgeGame}
+          full={false}
+          onPredict={(prediction) =>
+            send({ cmd: 'predictExperiment', prediction })
+          }
+          onClose={() => send({ cmd: 'closeExperiment' })}
+        />
+      )}
+
+      {view === 'live' &&
+        snapshot.ladderWedges &&
+        (snapshot.activeVisit === null ||
+          snapshot.activeVisit.kind === 'free') && (
+          <LadderCard
+            drill={snapshot.drill}
+            armed={snapshot.wristArmed}
+            wrist={snapshot.wristConnection === 'connected'}
+            phrases={phrases}
+            onPhrases={setPhrases}
+            send={send}
+          />
+        )}
+
+      {view === 'live' && snapshot.focus && (
+        <FocusCard
+          focus={snapshot.focus}
+          full={false}
+          onChoose={(cueId) => send({ cmd: 'chooseCue', cueId })}
+          onWrite={(text) => send({ cmd: 'writeCue', text })}
+          onInHead={(sessionId, answer) =>
+            send({ cmd: 'setCueInHead', sessionId, answer })
+          }
+        />
+      )}
+
+      {view === 'live' && guessFor && (
+        <GuessCard
+          key={guessFor.id}
+          shot={guessFor}
+          onGuess={(side, depth) =>
+            send({ cmd: 'setShotGuess', shotId: guessFor.id, side, depth })
+          }
+          onSkip={() => setSkippedGuess(guessFor.id)}
+        />
+      )}
 
       <main className="main">
         {view === 'live' && (
@@ -223,9 +353,8 @@ export function App(): React.JSX.Element {
             focus={focus}
             following={selectedId === null}
             ballReady={snapshot.ballReady}
-            altitudeM={snapshot.environment.altitudeM}
             activeClub={activeClub}
-            block={block}
+            hiddenCount={hidden.length}
             onSelect={setSelectedId}
           />
         )}
@@ -249,7 +378,16 @@ export function App(): React.JSX.Element {
           />
         )}
         {view === 'insights' && (
-          <InsightsView insights={insights} recaps={recaps} clubs={clubs} />
+          <InsightsView
+            insights={insights}
+            recaps={recaps}
+            plan={snapshot.trainingDay}
+            wedgeGame={snapshot.wedgeGame}
+            focus={snapshot.focus}
+            strokes={snapshot.strokes}
+            focusRefused={snapshot.focusRefused}
+            send={send}
+          />
         )}
       </main>
 
@@ -263,6 +401,14 @@ export function App(): React.JSX.Element {
         />
       )}
       {help && <HelpOverlay onClose={() => setHelp(false)} />}
+      {snapshot.wristCalibration && (
+        <CalibrateOverlay
+          calibration={snapshot.wristCalibration}
+          onInPosition={() => send({ cmd: 'wristInPosition' })}
+          onRestart={() => send({ cmd: 'restartWristCalibration' })}
+          onClose={() => send({ cmd: 'closeWristCalibration' })}
+        />
+      )}
       {flashClub && (
         <div className="club-flash" key={flashClub.id}>
           <span className="club-flash-label">Now hitting</span>

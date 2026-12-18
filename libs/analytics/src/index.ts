@@ -6,7 +6,6 @@ export type { LandingPoint } from './dispersion';
 export { computeContact } from './contact';
 export { computeGapping, GAP_OVERLAP_THRESHOLD_M } from './gapping';
 export { analyticsEngine, summarizeClub, summarizeSession } from './summarize';
-export type { SummarizeClubOptions } from './summarize';
 export {
   buildWristSessionExport,
   EXT_BOUNDS_DEG,

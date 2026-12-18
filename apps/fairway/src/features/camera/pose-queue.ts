@@ -8,9 +8,8 @@ import { UploadedClip } from './capture-loop';
  * seconds, and a shot hit meanwhile must still be cut out of the buffer
  * before it ages out.
  *
- * The window runs from 3 s before the trigger to 0.5 s after it. The trigger
- * is when the hub heard about the shot, which lands about half a second after
- * impact, so this covers takeaway through the follow-through.
+ * The window runs from 1.5 s before the strike to 1 s after it, the strike
+ * found by its sound (capture-loop.ts): takeaway through the follow-through.
  */
 
 export type PoseEvent =
@@ -21,7 +20,12 @@ export type PoseEvent =
 
 export interface PoseQueueDeps {
   /** Runs the tracker; resolves with whatever it produced, checked here. */
-  track(uri: string, fromMs: number, toMs: number, maxFps: number): Promise<unknown>;
+  track(
+    uri: string,
+    fromMs: number,
+    toMs: number,
+    maxFps: number,
+  ): Promise<unknown>;
   send(clipId: string, pose: SwingPose): Promise<void>;
   discard(uri: string): void;
   onEvent(event: PoseEvent): void;
@@ -29,7 +33,11 @@ export interface PoseQueueDeps {
   maxWaiting?: number;
 }
 
-export const POSE_WINDOW = { beforeMs: 2_000, afterMs: 500, maxFps: 120 } as const;
+export const POSE_WINDOW = {
+  beforeMs: 1_500,
+  afterMs: 1_000,
+  maxFps: 120,
+} as const;
 
 export interface PoseQueue {
   push(clip: UploadedClip): void;
@@ -37,7 +45,8 @@ export interface PoseQueue {
   stop(): void;
 }
 
-const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+const message = (err: unknown): string =>
+  err instanceof Error ? err.message : String(err);
 
 export function createPoseQueue(deps: PoseQueueDeps): PoseQueue {
   const maxWaiting = deps.maxWaiting ?? 2;
@@ -47,12 +56,19 @@ export function createPoseQueue(deps: PoseQueueDeps): PoseQueue {
 
   const trackOne = async (clip: UploadedClip): Promise<void> => {
     try {
-      const fromMs = Math.max(0, clip.triggerMs - POSE_WINDOW.beforeMs);
-      const toMs = Math.min(clip.durationMs, clip.triggerMs + POSE_WINDOW.afterMs);
+      const fromMs = Math.max(0, clip.impactMs - POSE_WINDOW.beforeMs);
+      const toMs = Math.min(
+        clip.durationMs,
+        clip.impactMs + POSE_WINDOW.afterMs,
+      );
       const raw = await deps.track(clip.uri, fromMs, toMs, POSE_WINDOW.maxFps);
       const pose = SwingPoseSchema.parse(raw);
       await deps.send(clip.clipId, pose);
-      deps.onEvent({ kind: 'tracked', frames: pose.frames.length, analysisMs: pose.analysisMs });
+      deps.onEvent({
+        kind: 'tracked',
+        frames: pose.frames.length,
+        analysisMs: pose.analysisMs,
+      });
     } catch (err) {
       deps.onEvent({ kind: 'track-failed', reason: message(err) });
     } finally {

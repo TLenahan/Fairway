@@ -133,15 +133,20 @@ final class SegmentRing {
 
   func appendAudio(_ sample: CMSampleBuffer) {
     let time = CMSampleBufferGetPresentationTimeStamp(sample)
+    let end = CMTimeAdd(time, CMSampleBufferGetDuration(sample))
     if let old = retiring, time < old.end {
       if time >= old.start, let audio = old.audio, audio.isReadyForMoreMediaData {
         audio.append(sample)
       }
-      return
+      // A buffer straddling the join goes to both: each writer keeps only
+      // its own session's part, so the new segment's sound starts with its
+      // picture and the strike lands on the right frame (§12).
+      if end <= old.end { return }
+    } else if let old = retiring {
+      // Audio has reached past the retiring segment's end: nothing more for it.
+      retire(old)
     }
-    // Audio has reached past the retiring segment's end: nothing more for it.
-    if let old = retiring { retire(old) }
-    guard let writer = current, let audio = writer.audio, time >= writer.start,
+    guard let writer = current, let audio = writer.audio, end > writer.start,
       audio.isReadyForMoreMediaData
     else { return }
     audio.append(sample)

@@ -1,8 +1,6 @@
 import {
   AnalysisRecord,
   AnalysisScope,
-  Baseline,
-  BaselineSet,
   Environment,
   SessionSummary,
 } from '@golf/types';
@@ -40,7 +38,6 @@ export interface AnalysisPayload {
     issues: AnalysisRecord['verdict']['issues'];
     drills: AnalysisRecord['verdict']['drills'];
   }[];
-  baselines: Baseline[];
 }
 
 export const COMPUTED_METRIC_KEYS = [
@@ -51,21 +48,9 @@ export const COMPUTED_METRIC_KEYS = [
   'curveM',
 ];
 
-/** Baselines for the club categories present in the summary — never invented. */
-function relevantBaselines(
-  summary: SessionSummary,
-  baselineSet: BaselineSet,
-): Baseline[] {
-  // ClubSummary doesn't carry the category; offer the full curated set (it is
-  // tiny and cited) and let the model match clubs by name/level.
-  void summary;
-  return baselineSet.list();
-}
-
 export function buildAnalysisPayload(
   scope: Scope,
   input: AnalysisInput,
-  baselineSet: BaselineSet,
 ): AnalysisPayload {
   const wantsPriors = scope === 'trend' || scope === 'compare';
   return {
@@ -88,7 +73,6 @@ export function buildAnalysisPayload(
           })),
         }
       : {}),
-    baselines: relevantBaselines(input.current, baselineSet),
   };
 }
 

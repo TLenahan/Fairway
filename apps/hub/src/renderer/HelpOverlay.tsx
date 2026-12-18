@@ -3,7 +3,7 @@ import { useKeys } from './use-keys';
 const SHORTCUTS: [string, string][] = [
   ['1 – 4', 'Live · Session · Impact · Insights'],
   ['C', 'Change club'],
-  ['I', 'Cycle intent: stock → draw → fade'],
+  ['I', 'Cycle the called shape: stock → draw → fade'],
   ['Enter', 'Start a session on the club in hand'],
   ['← →', 'Older / newer shot (Live, Session) · frame (Impact)'],
   ['L or Esc', 'Back to the latest shot'],

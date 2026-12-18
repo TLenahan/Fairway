@@ -2,12 +2,43 @@ import { AnalysisRecord } from './analysis';
 import { Clip, ClipSync, ImpactFrames } from './clip';
 import { Club } from './club';
 import { DrillRep } from './drill';
-import { ShotIntent } from './enums';
+import {
+  CallHeight,
+  DayTag,
+  GuessDepth,
+  GuessSide,
+  ShotIntent,
+  VisitKind,
+  ShowAfter,
+} from './enums';
 import { FlightResult } from './flight';
-import { TrainingBlock, TrainingBlockStatus } from './program';
-import { Session } from './session';
+import { Experiment, Prediction, WedgeTarget } from './experiment';
+import { CueInHead, Focus, FocusCue } from './focus';
+import { Environment, Session } from './session';
 import { MeasuredShot, ShotRecord } from './shot';
 import { WristShot, WristSwingRecord } from './wrist';
+
+/** A practice day (local date) the golfer tagged or ended. */
+export interface PracticeDay {
+  day: string;
+  dayTag: DayTag | null;
+  endedAt: number | null;
+}
+
+/** What is stamped on a shot at capture, beyond the measurement. Every field
+    is optional; an absent one takes its stored default. */
+export interface ShotCaptureTags {
+  intent?: ShotIntent;
+  warmup?: boolean;
+  callHeight?: CallHeight;
+  callTargetM?: number | null;
+  showAfter?: ShowAfter;
+  ballModel?: string | null;
+  ballTempC?: number | null;
+  visitBall?: number | null;
+  testBall?: boolean;
+  wedgeTargetId?: string | null;
+}
 
 /* ───────────────────────── persistence — WP2 public API ───────────────────────── */
 export interface DataStore {
@@ -23,15 +54,31 @@ export interface DataStore {
   createSession(
     input: Omit<
       Session,
-      'id' | 'createdAt' | 'endedAt' | 'defaultIntent' | 'focusClubId'
+      | 'id'
+      | 'createdAt'
+      | 'endedAt'
+      | 'defaultIntent'
+      | 'focusClubId'
+      | 'visitKind'
+      | 'visitIndex'
+      | 'cueId'
+      | 'cueInHead'
     > & {
       defaultIntent?: ShotIntent;
       focusClubId?: string | null;
+      visitKind?: VisitKind | null;
+      visitIndex?: number | null;
+      cueId?: string | null;
     },
   ): Promise<Session>;
-  endSession(id: string): Promise<Session>;
+  /** The after-visit tap on a work visit. */
+  setCueInHead(sessionId: string, answer: CueInHead): Promise<void>;
+  /** `at` defaults to now */
+  endSession(id: string, at?: number): Promise<Session>;
   /** The golfer changed clubs mid-session: the session is mixed from now on. */
   clearSessionFocus(id: string): Promise<Session>;
+  /** Re-file a session's environment (re-flying its shots at the real altitude). */
+  setSessionEnvironment(id: string, environment: Environment): Promise<void>;
   getSession(id: string): Promise<Session | null>;
   listSessions(): Promise<Session[]>;
   // shots — opts optional so pre-Insights callers keep compiling
@@ -40,7 +87,7 @@ export interface DataStore {
     clubId: string,
     m: MeasuredShot,
     flight: FlightResult | null,
-    opts?: { intent?: ShotIntent; warmup?: boolean },
+    opts?: ShotCaptureTags,
   ): Promise<ShotRecord>;
   attachFlight(shotId: string, flight: FlightResult): Promise<void>;
   /** Late-attach wrist mechanics once a swing is correlated to this shot. */
@@ -49,6 +96,43 @@ export interface DataStore {
   /** Per-shot intent override (or warmup re-tag into a real bucket). */
   setShotIntent(shotId: string, intent: ShotIntent): Promise<void>;
   setShotWarmup(shotId: string, warmup: boolean): Promise<void>;
+  /** The golfer's guess for a ball, before its numbers show. */
+  setShotGuess(
+    shotId: string,
+    side: GuessSide | null,
+    depth: GuessDepth | null,
+  ): Promise<void>;
+  /** Tag a practice day (YYYY-MM-DD) normal or off; null clears the tag. */
+  setPracticeDayTag(day: string, tag: DayTag | null): Promise<void>;
+  /** Mark a practice day ended at `endedAt`; null reopens it. */
+  setPracticeDayEnded(day: string, endedAt: number | null): Promise<void>;
+  /** A practice day's record; null when nothing was ever set for it. */
+  getPracticeDay(day: string): Promise<PracticeDay | null>;
+  // experiments on the wedge game (training design §5)
+  /** Start a question with the golfer's prediction, written once with it.
+      Refused while the same question is already running. */
+  createExperiment(
+    question: number,
+    prediction: Prediction,
+  ): Promise<Experiment>;
+  listExperiments(): Promise<Experiment[]>;
+  endExperiment(id: string): Promise<void>;
+  insertWedgeTarget(
+    target: Omit<WedgeTarget, 'id' | 'drawnAt'>,
+  ): Promise<WedgeTarget>;
+  /** oldest first */
+  listWedgeTargets(): Promise<WedgeTarget[]>;
+  // the focus and its cues (training design §3, §5, §12)
+  /** Refused while another focus is open. */
+  createFocus(
+    focus: Omit<Focus, 'id' | 'createdAt' | 'endedAt' | 'endReason'>,
+  ): Promise<Focus>;
+  /** oldest first */
+  listFocuses(): Promise<Focus[]>;
+  endFocus(id: string, reason: string): Promise<void>;
+  createCue(cue: Omit<FocusCue, 'id' | 'createdAt'>): Promise<FocusCue>;
+  /** oldest first */
+  listCues(focusId: string): Promise<FocusCue[]>;
   listShots(sessionId: string): Promise<ShotRecord[]>;
   listShotsByClub(
     clubId: string,
@@ -76,24 +160,6 @@ export interface DataStore {
   ): Promise<void>;
   /** All reps for these wedges across all time, createdAt ascending. */
   listDrillReps(clubIds: string[]): Promise<DrillRep[]>;
-  // training blocks (§6.11 / §6.12 rule 4 — ONE primitive for both
-  // program-planned work and finding-driven prescriptions; the drill itself
-  // lives in the curated library and is referenced by id + version, never
-  // copied here)
-  insertTrainingBlock(
-    input: Omit<TrainingBlock, 'id' | 'createdAt'>,
-  ): Promise<TrainingBlock>;
-  /** Close (or re-open) a block: `resolvedAt`/`note` are null while active. */
-  updateTrainingBlockStatus(
-    id: string,
-    status: TrainingBlockStatus,
-    resolvedAt: number | null,
-    note: string | null,
-  ): Promise<void>;
-  /** createdAt ascending; unfiltered returns every block. */
-  listTrainingBlocks(opts?: {
-    status?: TrainingBlockStatus;
-  }): Promise<TrainingBlock[]>;
   // swing clips (Phase 2) — `shotId` is assigned by the capture request the
   // clip was uploaded against, never inferred from timing (see clip.ts)
   insertClip(input: Omit<Clip, 'id' | 'createdAt'>): Promise<Clip>;
@@ -107,6 +173,10 @@ export interface DataStore {
   /** capturedAt ascending. */
   listClips(sessionId: string): Promise<Clip[]>;
   listClipsByShot(shotId: string): Promise<Clip[]>;
+  /** Clips captured before this instant, capturedAt ascending. */
+  listClipsBefore(capturedAt: number): Promise<Clip[]>;
+  /** Drops a clip's row; its shot and the shot's data stay. */
+  deleteClip(id: string): Promise<void>;
   // impact frames (EYE MINI) — assigned by capture request, like a clip
   insertImpactFrames(
     input: Omit<ImpactFrames, 'id' | 'createdAt'>,

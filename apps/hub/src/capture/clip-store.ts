@@ -36,6 +36,8 @@ export interface ClipStore {
   posePath(clip: Clip): string;
   /** Relative path → absolute, refusing anything that escapes the root. */
   resolve(relativePath: string): string;
+  /** Deletes a clip's file; one already gone is fine. */
+  remove(relativePath: string): Promise<void>;
 }
 
 /** A clip path that tried to leave the clips directory. */
@@ -83,6 +85,10 @@ export function createClipStore(clipsDir: string): ClipStore {
       } finally {
         await rm(partial, { force: true });
       }
+    },
+
+    async remove(relativePath) {
+      await rm(resolve(relativePath), { force: true });
     },
 
     async write(request, bytes) {

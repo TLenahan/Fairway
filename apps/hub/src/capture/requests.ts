@@ -36,9 +36,10 @@ export interface CaptureRegistryOptions {
   now?(): number;
   newId?(): string;
   /**
-   * How long a camera has to deliver. The phone cuts and uploads within a few
-   * seconds of the shot, so two minutes is slack, not a deadline — its job is
-   * to make sure a camera that silently died stops being waited on.
+   * How long a camera has to deliver. The phone cuts a clip a second after
+   * impact and sends it over Wi-Fi in seconds, so two minutes is slack, not a
+   * deadline: its job is to make sure a camera that silently died stops
+   * being waited on.
    */
   ttlMs?: number;
 }

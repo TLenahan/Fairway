@@ -1,10 +1,10 @@
 import { CaptureRequest, CaptureRequestSchema } from '@golf/types';
 
 /**
- * The camera's half of the capture endpoints — poll for asks, send the answer
- * back quoting the id. The EYE MINI image client runs inside the hub process
- * and could reach the registry directly; it goes over HTTP anyway so the seam
- * has exactly one shape, the same one the phone speaks.
+ * A hub-side client's half of the capture endpoints (the Mini's impact
+ * frames): poll for asks, send the answer back quoting the id. It goes over
+ * HTTP though it runs in the hub process, so the seam has one shape for every
+ * camera.
  */
 export interface ClipSeam {
   /** Every live ask; the caller filters to the camera it is. */

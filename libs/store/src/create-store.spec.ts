@@ -1,28 +1,41 @@
 import {
   AnalysisRecord,
+  CueInHead,
+  Focus,
+  FocusCue,
   Clip,
-  ImpactFrames,
   ClipSync,
   Club,
   DataStore,
+  DayTag,
+  DEFAULT_BALL_MODEL,
+  DEFAULT_SHOT_TAGS,
   DrillRep,
+  Environment,
+  Experiment,
   FlightModel,
   FlightResult,
+  GuessDepth,
+  GuessSide,
+  ImpactFrames,
   MeasuredShot,
   MonitorService,
   MonitorServiceEvents,
+  PracticeDay,
+  practiceDayOf,
+  Prediction,
   Session,
+  ShotCaptureTags,
   ShotIntent,
   ShotRecord,
-  TrainingBlock,
-  TrainingBlockStatus,
+  WedgeTarget,
   WristService,
   WristServiceEvents,
   WristShot,
   WristSwingRecord,
 } from '@golf/types';
 
-import { createFairwayStore, WARMUP_SHOT_COUNT } from './create-store';
+import { createFairwayStore } from './create-store';
 
 const flightFixture: FlightResult = {
   path: [{ t: 0, x: 0, y: 0, z: 0 }],
@@ -116,7 +129,6 @@ class FakeData implements DataStore {
   shots: ShotRecord[] = [];
   drillReps: DrillRep[] = [];
   wristSwings: WristSwingRecord[] = [];
-  trainingBlocks: TrainingBlock[] = [];
   private nextId = 1;
   private nextCreatedAt = 1;
 
@@ -149,18 +161,16 @@ class FakeData implements DataStore {
   }
   async archiveClub(): Promise<void> {}
   async createSession(
-    input: Omit<
-      Session,
-      'id' | 'createdAt' | 'endedAt' | 'defaultIntent' | 'focusClubId'
-    > & {
-      defaultIntent?: ShotIntent;
-      focusClubId?: string | null;
-    },
+    input: Parameters<DataStore['createSession']>[0],
   ): Promise<Session> {
     const created: Session = {
       ...input,
       defaultIntent: input.defaultIntent ?? 'stock',
       focusClubId: input.focusClubId ?? null,
+      visitKind: input.visitKind ?? null,
+      visitIndex: input.visitIndex ?? null,
+      cueId: input.cueId ?? null,
+      cueInHead: null,
       id: `session-${this.nextId++}`,
       createdAt: 1,
       endedAt: null,
@@ -168,10 +178,10 @@ class FakeData implements DataStore {
     this.sessions.push(created);
     return created;
   }
-  async endSession(id: string): Promise<Session> {
+  async endSession(id: string, at?: number): Promise<Session> {
     const session = this.sessions.find((s) => s.id === id);
     if (!session) throw new Error('missing');
-    session.endedAt = 2;
+    session.endedAt = at ?? 2;
     return session;
   }
   async clearSessionFocus(id: string): Promise<Session> {
@@ -179,6 +189,13 @@ class FakeData implements DataStore {
     if (!session) throw new Error('missing');
     session.focusClubId = null;
     return session;
+  }
+  async setSessionEnvironment(
+    id: string,
+    environment: Environment,
+  ): Promise<void> {
+    const session = this.sessions.find((s) => s.id === id);
+    if (session) session.environment = environment;
   }
   async getSession(): Promise<Session | null> {
     return null;
@@ -191,7 +208,7 @@ class FakeData implements DataStore {
     clubId: string,
     m: MeasuredShot,
     flight: FlightResult | null,
-    opts?: { intent?: ShotIntent; warmup?: boolean },
+    opts?: ShotCaptureTags,
   ): Promise<ShotRecord> {
     const record: ShotRecord = {
       id: `shot-${this.nextId++}`,
@@ -200,6 +217,8 @@ class FakeData implements DataStore {
       shotGuid: m.shotGuid,
       capturedAt: 3,
       discarded: false,
+      ...DEFAULT_SHOT_TAGS,
+      ...opts,
       intent: opts?.intent ?? 'untagged',
       warmup: opts?.warmup ?? false,
       measured: m,
@@ -223,6 +242,114 @@ class FakeData implements DataStore {
     const shot = this.shots.find((s) => s.id === shotId);
     if (!shot) throw new Error('missing');
     shot.warmup = warmup;
+  }
+  async setShotGuess(
+    shotId: string,
+    side: GuessSide | null,
+    depth: GuessDepth | null,
+  ): Promise<void> {
+    const shot = this.shots.find((s) => s.id === shotId);
+    if (!shot) throw new Error('missing');
+    shot.guessSide = side;
+    shot.guessDepth = depth;
+  }
+  days = new Map<string, PracticeDay>();
+  private day(day: string): PracticeDay {
+    const known = this.days.get(day) ?? { day, dayTag: null, endedAt: null };
+    this.days.set(day, known);
+    return known;
+  }
+  async setPracticeDayTag(day: string, tag: DayTag | null): Promise<void> {
+    this.day(day).dayTag = tag;
+  }
+  async setPracticeDayEnded(
+    day: string,
+    endedAt: number | null,
+  ): Promise<void> {
+    this.day(day).endedAt = endedAt;
+  }
+  async getPracticeDay(day: string): Promise<PracticeDay | null> {
+    return this.days.get(day) ?? null;
+  }
+  experiments: Experiment[] = [];
+  wedgeTargets: WedgeTarget[] = [];
+  async createExperiment(
+    question: number,
+    prediction: Prediction,
+  ): Promise<Experiment> {
+    const e: Experiment = {
+      id: `e${this.nextId++}`,
+      question,
+      startedAt: this.nextCreatedAt++,
+      prediction,
+      endedAt: null,
+    };
+    this.experiments.push(e);
+    return e;
+  }
+  async listExperiments(): Promise<Experiment[]> {
+    return this.experiments;
+  }
+  async endExperiment(id: string): Promise<void> {
+    const e = this.experiments.find((x) => x.id === id);
+    if (e) e.endedAt = 1;
+  }
+  async insertWedgeTarget(
+    target: Omit<WedgeTarget, 'id' | 'drawnAt'>,
+  ): Promise<WedgeTarget> {
+    const t = {
+      ...target,
+      id: `t${this.nextId++}`,
+      drawnAt: this.nextCreatedAt++,
+    };
+    this.wedgeTargets.push(t);
+    return t;
+  }
+  async listWedgeTargets(): Promise<WedgeTarget[]> {
+    return this.wedgeTargets;
+  }
+  focuses: Focus[] = [];
+  cues: FocusCue[] = [];
+  async setCueInHead(sessionId: string, answer: CueInHead): Promise<void> {
+    const session = this.sessions.find((s) => s.id === sessionId);
+    if (session) session.cueInHead = answer;
+  }
+  async createFocus(
+    input: Parameters<DataStore['createFocus']>[0],
+  ): Promise<Focus> {
+    const focus: Focus = {
+      ...input,
+      id: `f${this.nextId++}`,
+      endedAt: null,
+      endReason: null,
+      createdAt: this.nextCreatedAt++,
+    };
+    this.focuses.push(focus);
+    return focus;
+  }
+  async listFocuses(): Promise<Focus[]> {
+    return this.focuses;
+  }
+  async endFocus(id: string, reason: string): Promise<void> {
+    const focus = this.focuses.find((f) => f.id === id);
+    if (focus) {
+      focus.endedAt = 3;
+      focus.endReason = reason;
+    }
+  }
+  async createCue(
+    input: Parameters<DataStore['createCue']>[0],
+  ): Promise<FocusCue> {
+    const cue: FocusCue = {
+      ...input,
+      id: `c${this.nextId++}`,
+      createdAt: this.nextCreatedAt++,
+    };
+    this.cues.push(cue);
+    return cue;
+  }
+  async listCues(focusId: string): Promise<FocusCue[]> {
+    return this.cues.filter((c) => c.focusId === focusId);
   }
   async listShots(): Promise<ShotRecord[]> {
     return this.shots;
@@ -277,42 +404,9 @@ class FakeData implements DataStore {
       .sort((a, b) => a.createdAt - b.createdAt);
   }
 
-  // Training blocks are issued by the hub, never by the store pipeline; the
-  // fake implements them only to satisfy the DataStore contract.
-  async insertTrainingBlock(
-    input: Omit<TrainingBlock, 'id' | 'createdAt'>,
-  ): Promise<TrainingBlock> {
-    const created: TrainingBlock = {
-      ...input,
-      id: `block-${this.nextId++}`,
-      createdAt: this.nextCreatedAt++,
-    };
-    this.trainingBlocks.push(created);
-    return created;
-  }
-  async updateTrainingBlockStatus(
-    id: string,
-    status: TrainingBlockStatus,
-    resolvedAt: number | null,
-    note: string | null,
-  ): Promise<void> {
-    const block = this.trainingBlocks.find((b) => b.id === id);
-    if (!block) throw new Error('missing');
-    block.status = status;
-    block.resolvedAt = resolvedAt;
-    block.resolutionNote = note;
-  }
-  async listTrainingBlocks(opts?: {
-    status?: TrainingBlockStatus;
-  }): Promise<TrainingBlock[]> {
-    return opts?.status === undefined
-      ? [...this.trainingBlocks]
-      : this.trainingBlocks.filter((b) => b.status === opts.status);
-  }
-
   // Clips are written by the hub's capture endpoint against a request it
-  // minted, never by the store pipeline — the store never sees a camera. Same
-  // as training blocks: implemented to satisfy the contract.
+  // minted, never by the store pipeline — the store never sees a camera;
+  // implemented only to satisfy the contract.
   clips: Clip[] = [];
   async insertClip(input: Omit<Clip, 'id' | 'createdAt'>): Promise<Clip> {
     const created: Clip = {
@@ -341,6 +435,12 @@ class FakeData implements DataStore {
   }
   async listClipsByShot(shotId: string): Promise<Clip[]> {
     return this.clips.filter((c) => c.shotId === shotId);
+  }
+  async listClipsBefore(capturedAt: number): Promise<Clip[]> {
+    return this.clips.filter((c) => c.capturedAt < capturedAt);
+  }
+  async deleteClip(id: string): Promise<void> {
+    this.clips = this.clips.filter((c) => c.id !== id);
   }
   impactFrames: ImpactFrames[] = [];
   async insertImpactFrames(
@@ -427,9 +527,9 @@ const fakeFlightModel: FlightModel = {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function build(opts: { wrist?: FakeWrist } = {}) {
+function build(opts: { wrist?: FakeWrist; data?: FakeData } = {}) {
   const monitor = new FakeMonitor();
-  const data = new FakeData();
+  const data = opts.data ?? new FakeData();
   const errors: Error[] = [];
   const store = createFairwayStore({
     monitor,
@@ -523,7 +623,12 @@ describe('createFairwayStore', () => {
     await club('Driver', 'driver');
     const sevenIron = await club('7 Iron', 'iron');
     const env = { altitudeM: 1849, temperatureC: null, presetName: null };
-    await data.createSession({ name: null, notes: null, startedAt: 1, environment: env });
+    await data.createSession({
+      name: null,
+      notes: null,
+      startedAt: 1,
+      environment: env,
+    });
     await data.createSession({
       name: null,
       notes: null,
@@ -724,23 +829,20 @@ describe('createFairwayStore', () => {
 });
 
 describe('createFairwayStore — intent & warmup', () => {
-  it('stamps shots with the active intent and flags the first shots as warmup', async () => {
+  it('stamps shots with the active intent and never drops the first balls as warmup', async () => {
     const { monitor, data, store, errors } = build();
     await withActiveIron(store);
 
-    for (let i = 0; i < WARMUP_SHOT_COUNT + 1; i++) {
+    for (let i = 0; i < 6; i++) {
       monitor.emit('shot', measuredFixture(`g-${i}`));
       await flush();
     }
 
     expect(errors).toHaveLength(0);
-    expect(data.shots).toHaveLength(WARMUP_SHOT_COUNT + 1);
+    expect(data.shots).toHaveLength(6);
     // activeIntent defaults to 'stock' — never 'untagged' from the pipeline
     expect(data.shots.every((s) => s.intent === 'stock')).toBe(true);
-    for (let i = 0; i < WARMUP_SHOT_COUNT; i++) {
-      expect(data.shots[i].warmup).toBe(true);
-    }
-    expect(data.shots[WARMUP_SHOT_COUNT].warmup).toBe(false);
+    expect(data.shots.every((s) => !s.warmup)).toBe(true);
   });
 
   it('startSession seeds activeIntent from defaultIntent; setActiveIntent re-stamps', async () => {
@@ -790,15 +892,125 @@ describe('createFairwayStore — intent & warmup', () => {
     await flush();
     const shot = store.getState().sessionShots[0];
     expect(shot.intent).toBe('stock');
-    expect(shot.warmup).toBe(true); // first shot of the session
+    expect(shot.warmup).toBe(false); // first balls are data
 
     await store.getState().setShotIntent(shot.id, 'draw');
-    await store.getState().setShotWarmup(shot.id, false);
+    await store.getState().setShotWarmup(shot.id, true);
 
     expect(data.shots[0].intent).toBe('draw');
-    expect(data.shots[0].warmup).toBe(false);
+    expect(data.shots[0].warmup).toBe(true);
     expect(store.getState().sessionShots[0].intent).toBe('draw');
-    expect(store.getState().sessionShots[0].warmup).toBe(false);
+    expect(store.getState().sessionShots[0].warmup).toBe(true);
+  });
+
+  it('stamps the full call, show-after and ball on each ball, and keeps the guess', async () => {
+    const { monitor, data, store } = build();
+    await withActiveIron(store);
+    store.getState().setActiveIntent('draw');
+    store.getState().setActiveCall({ height: 'high', targetM: 128 });
+    store.getState().setShowAfter('visit');
+    store.getState().setBall({ model: 'Pro V1', tempC: 8 });
+
+    monitor.emit('shot', measuredFixture('g-1'));
+    await flush();
+    expect(data.shots[0]).toMatchObject({
+      intent: 'draw',
+      callHeight: 'high',
+      callTargetM: 128,
+      showAfter: 'visit',
+      ballModel: 'Pro V1',
+      ballTempC: 8,
+    });
+
+    const shot = store.getState().sessionShots[0];
+    await store.getState().setShotGuess(shot.id, 'right', 'long');
+    expect(data.shots[0]).toMatchObject({
+      guessSide: 'right',
+      guessDepth: 'long',
+    });
+    expect(store.getState().sessionShots[0]).toMatchObject({
+      guessSide: 'right',
+      guessDepth: 'long',
+    });
+  });
+
+  it("tags today's practice day and reads the tag back at session start", async () => {
+    const { data, store } = build();
+    await store.getState().setDayTag('off');
+    expect(store.getState().dayTag).toBe('off');
+    expect([...data.days.values()].map((d) => d.dayTag)).toEqual(['off']);
+
+    store.setState({ dayTag: null });
+    await withActiveIron(store);
+    await store
+      .getState()
+      .startSession({ altitudeM: 0, temperatureC: null, presetName: null });
+    expect(store.getState().dayTag).toBe('off');
+  });
+
+  it('ending the practice day ends the session and marks the day; a new session reopens it', async () => {
+    const { monitor, data, store } = build();
+    await withActiveIron(store);
+    monitor.emit('shot', measuredFixture('g-1'));
+    await flush();
+    expect(store.getState().session).not.toBeNull();
+
+    const day = await store.getState().endPracticeDay();
+    if (day === null) throw new Error('the day was not ended');
+    expect(store.getState().session).toBeNull();
+    expect(data.days.get(day)?.endedAt).not.toBeNull();
+
+    monitor.emit('shot', measuredFixture('g-2'));
+    await flush();
+    expect(data.days.get(day)?.endedAt).toBeNull();
+  });
+
+  it('ending a day already ended does nothing, so no second recap', async () => {
+    const { store } = build();
+    expect(await store.getState().endPracticeDay()).not.toBeNull();
+    expect(await store.getState().endPracticeDay()).toBeNull();
+  });
+
+  it('a visit that runs past midnight ends the day it started on', async () => {
+    const { data, store } = build();
+    await withActiveIron(store);
+    await store
+      .getState()
+      .startSession({ altitudeM: 0, temperatureC: null, presetName: null });
+    const session = store.getState().session;
+    if (!session) throw new Error('no session');
+    const yesterday = session.startedAt - 86_400_000;
+    store.setState({ session: { ...session, startedAt: yesterday } });
+    const day = await store.getState().endPracticeDay();
+    expect(day).toBe(practiceDayOf(yesterday));
+    expect(data.days.get(practiceDayOf(yesterday))?.endedAt).not.toBeNull();
+  });
+
+  it("after a restart, restores today's tag, that it ended, and the last ball", async () => {
+    const first = build();
+    await withActiveIron(first.store);
+    first.store.getState().setBall({ model: 'Chrome Soft', tempC: 9 });
+    first.monitor.emit('shot', measuredFixture('g-1'));
+    await flush();
+    await first.store.getState().setDayTag('off');
+    await first.store.getState().endPracticeDay();
+
+    const second = build({ data: first.data });
+    await second.store.getState().restoreDay();
+    const state = second.store.getState();
+    expect(state.dayTag).toBe('off');
+    expect(state.dayEndedAt).not.toBeNull();
+    expect(state.ball).toEqual({ model: 'Chrome Soft', tempC: null });
+  });
+
+  it('with no shots yet, restores the default ball', async () => {
+    const { store } = build();
+    store.getState().setBall({ model: null, tempC: null });
+    await store.getState().restoreDay();
+    expect(store.getState().ball).toEqual({
+      model: DEFAULT_BALL_MODEL,
+      tempC: null,
+    });
   });
 });
 
@@ -827,9 +1039,19 @@ describe('createFairwayStore — wrist slice', () => {
     const wrist = new FakeWrist();
     const { store } = build({ wrist });
     wrist.emit('connection', 'connected');
-    wrist.emit('hold', { tMs: 1000, heldMs: 900, requiredMs: 1500, armed: false });
+    wrist.emit('hold', {
+      tMs: 1000,
+      heldMs: 900,
+      requiredMs: 1500,
+      armed: false,
+    });
     expect(store.getState().wristHold?.heldMs).toBe(900);
-    wrist.emit('hold', { tMs: 1700, heldMs: 1600, requiredMs: 1500, armed: true });
+    wrist.emit('hold', {
+      tMs: 1700,
+      heldMs: 1600,
+      requiredMs: 1500,
+      armed: true,
+    });
     expect(store.getState().wristHold?.armed).toBe(true);
     wrist.emit('connection', 'disconnected');
     expect(store.getState().wristHold).toBeNull();
@@ -883,6 +1105,61 @@ describe('createFairwayStore — wrist slice', () => {
 });
 
 describe('createFairwayStore — drill mode', () => {
+  it('learns a partial target from wedge swings outside the drill (§12)', async () => {
+    const wrist = new FakeWrist();
+    const { data, store, errors } = build({ wrist });
+    const wedge = await createWedge(data, '56°', 56);
+    // the anchor: three full ladder reps on carry = 1.2·angle + 4
+    for (const [angle, carry] of [
+      [78, 97.6],
+      [80, 100],
+      [82, 102.4],
+    ]) {
+      await data.insertDrillRep({
+        clubId: wedge.id,
+        rung: 'full',
+        shotId: `full-${angle}`,
+        tMs: angle,
+        topAngleDeg: angle,
+        topExtensionDeg: null,
+        backswingMs: 720,
+        downswingMs: 240,
+        targetAngleDeg: null,
+        outcome: 'calibrating',
+        carryM: carry,
+      });
+    }
+    const plain = async (): Promise<ReturnType<typeof drillOf>> => {
+      await store.getState().startDrill([wedge.id]);
+      return drillOf(store);
+    };
+    expect((await plain()).plan.wedges[0].rungs[1].status).toBe('calibrating');
+    store.getState().endDrill();
+    // two wedge-game swings, no rung, on the same line
+    const session = await data.createSession({
+      name: null,
+      notes: null,
+      startedAt: 1,
+      environment: { altitudeM: 0, temperatureC: null, presetName: null },
+    });
+    for (const [i, [angle, carry]] of [
+      [60, 76],
+      [62, 78.4],
+    ].entries()) {
+      const shot = await data.insertShot(
+        session.id,
+        wedge.id,
+        measuredFixture(`game-${i}`),
+        { ...flightFixture, carryM: carry },
+      );
+      await data.attachWrist(shot.id, swingAt(i, [angle, 0, 0]));
+    }
+    const mid = (await plain()).plan.wedges[0].rungs[1];
+    expect(errors).toHaveLength(0);
+    expect(mid.status).toBe('ready');
+    expect(mid.repCount).toBe(0);
+  });
+
   it('records a calibrating rep and fires lastRep when no target exists', async () => {
     const wrist = new FakeWrist();
     const { data, store, errors } = build({ wrist });
@@ -1118,5 +1395,340 @@ describe('createFairwayStore — session focus', () => {
 
     expect(data.sessions[0].focusClubId).toBeNull();
     expect(store.getState().sessionShots[0].clubId).toBe(iron?.id);
+  });
+});
+
+describe('createFairwayStore — planned visits (training design §1)', () => {
+  const env = { altitudeM: 1981, temperatureC: null, presetName: null };
+  const check = {
+    kind: 'check' as const,
+    index: 1,
+    balls: 3,
+    testBalls: [1, 2, 3],
+    showAfter: 'visit' as const,
+    restrapAfterBall: null,
+  };
+
+  it('numbers each ball, stamps test balls as a stock call, and ends itself after the last ball', async () => {
+    const { monitor, store } = build();
+    await withActiveIron(store);
+    const iron = store.getState().activeClub;
+    if (!iron) throw new Error('no club');
+    await store.getState().startVisit(env, check, iron.id);
+    store.getState().setActiveIntent('draw');
+    store.getState().setActiveCall({ height: 'high', targetM: 150 });
+    const session = store.getState().session;
+    expect(session).toMatchObject({ visitKind: 'check', visitIndex: 1 });
+
+    for (const g of ['v-1', 'v-2', 'v-3']) {
+      monitor.emit('shot', measuredFixture(g));
+      await flush();
+    }
+    const shots = [...store.getState().sessionShots].reverse();
+    expect(
+      shots.map((s) => [
+        s.visitBall,
+        s.testBall,
+        s.intent,
+        s.callHeight,
+        s.callTargetM,
+        s.showAfter,
+      ]),
+    ).toEqual([
+      [1, true, 'stock', 'stock', 150, 'visit'],
+      [2, true, 'stock', 'stock', 150, 'visit'],
+      [3, true, 'stock', 'stock', 150, 'visit'],
+    ]);
+    // ended by its last ball, its balls still on screen
+    expect(store.getState().session).toBeNull();
+    expect(store.getState().activeVisit).toBeNull();
+    expect(store.getState().sessionShots).toHaveLength(3);
+  });
+
+  it('balls past the test balls keep the call; a discarded ball does not take a number', async () => {
+    const { monitor, store } = build();
+    await withActiveIron(store);
+    await store
+      .getState()
+      .startVisit(
+        env,
+        { ...check, kind: 'wedge-game', balls: 4, testBalls: [1] },
+        null,
+      );
+    store.getState().setActiveIntent('fade');
+    monitor.emit('shot', measuredFixture('w-1'));
+    await flush();
+    // the first ball is thrown out (a misread)
+    store.setState({
+      sessionShots: store
+        .getState()
+        .sessionShots.map((s) => ({ ...s, discarded: true })),
+    });
+    monitor.emit('shot', measuredFixture('w-2'));
+    await flush();
+    monitor.emit('shot', measuredFixture('w-3'));
+    await flush();
+    const [third, second] = store.getState().sessionShots;
+    expect([second.visitBall, second.testBall, second.intent]).toEqual([
+      1,
+      true,
+      'stock',
+    ]);
+    expect([third.visitBall, third.testBall, third.intent]).toEqual([
+      2,
+      false,
+      'fade',
+    ]);
+    expect(store.getState().session).not.toBeNull();
+  });
+
+  it("the last ball's swing, finishing after the visit ends itself, still joins and is logged to the visit", async () => {
+    const wrist = new FakeWrist();
+    const { monitor, data, store } = build({ wrist });
+    await withActiveIron(store);
+    await store.getState().startVisit(env, check, null);
+    const visitId = store.getState().session?.id;
+    for (const g of ['s-1', 's-2', 's-3']) {
+      monitor.emit('shot', measuredFixture(g));
+      await flush();
+    }
+    expect(store.getState().session).toBeNull();
+    wrist.emit('swing', swingAt(Date.now()));
+    await flush();
+    expect(store.getState().sessionShots[0].wrist).toBeDefined();
+    expect(data.wristSwings.map((w) => w.sessionId)).toEqual([visitId]);
+  });
+
+  it('a visit is active from the moment its session starts', async () => {
+    const { store } = build();
+    await withActiveIron(store);
+    const states: (number | null)[] = [];
+    const stop = store.subscribe((st) => {
+      if (st.session) states.push(st.activeVisit?.index ?? null);
+    });
+    await store.getState().startVisit(env, check, null);
+    stop();
+    expect(states.every((x) => x === 1)).toBe(true);
+  });
+
+  it('after a restart, a session left open is ended', async () => {
+    const first = build();
+    await withActiveIron(first.store);
+    await first.store.getState().startVisit(env, check, null);
+    const second = build({ data: first.data });
+    await second.store.getState().restoreDay();
+    expect(first.data.sessions.map((x) => x.endedAt)).toEqual([
+      first.data.sessions[0].startedAt, // no balls: over when it began
+    ]);
+  });
+
+  it('a wedge-game visit sets each ball’s wedge, called carry, showing and target from its steps', async () => {
+    const { monitor, data, store } = build();
+    await withActiveIron(store);
+    const gap = await createWedge(data, '52° Wedge', 52);
+    const lob = await createWedge(data, '60° Wedge', 60);
+    const own = { height: 'high' as const, targetM: 120 };
+    store.getState().setActiveCall(own);
+    await store.getState().startVisit(
+      env,
+      {
+        kind: 'wedge-game',
+        index: 4,
+        balls: 4,
+        testBalls: [1, 2],
+        showAfter: 'visit',
+        restrapAfterBall: null,
+        steps: [
+          {
+            fromBall: 1,
+            clubId: gap.id,
+            targetM: 50,
+            showAfter: 'visit',
+            wedgeTargetId: 'old',
+          },
+          {
+            fromBall: 3,
+            clubId: lob.id,
+            targetM: 40,
+            showAfter: 'ball',
+            wedgeTargetId: 'new',
+          },
+        ],
+      },
+      null,
+    );
+    // the first ball's wedge and carry are in hand before it is hit
+    expect(store.getState().activeClub?.id).toBe(gap.id);
+    expect(store.getState().activeCall.targetM).toBe(50);
+    for (const g of ['x-1', 'x-2', 'x-3', 'x-4']) {
+      monitor.emit('shot', measuredFixture(g));
+      await flush();
+      if (g === 'x-2') {
+        expect(store.getState().activeClub?.id).toBe(lob.id);
+        expect(store.getState().activeCall.targetM).toBe(40);
+      }
+    }
+    const shots = [...store.getState().sessionShots].reverse();
+    expect(
+      shots.map((x) => [
+        x.clubId,
+        x.callTargetM,
+        x.showAfter,
+        x.wedgeTargetId,
+        x.testBall,
+      ]),
+    ).toEqual([
+      [gap.id, 50, 'visit', 'old', true],
+      [gap.id, 50, 'visit', 'old', true],
+      [lob.id, 40, 'ball', 'new', false],
+      [lob.id, 40, 'ball', 'new', false],
+    ]);
+    expect(store.getState().session).toBeNull();
+    // the golfer's own call is back once the visit ends
+    expect(store.getState().activeCall).toEqual(own);
+  });
+
+  it('a stepped visit started over another still hands back the golfer’s own call', async () => {
+    const { data, store } = build();
+    await withActiveIron(store);
+    const gap = await createWedge(data, '52° Wedge', 52);
+    const own = { height: 'low' as const, targetM: null };
+    store.getState().setActiveCall(own);
+    const visit = (index: number, targetM: number) => ({
+      kind: 'wedge-game' as const,
+      index,
+      balls: 4,
+      testBalls: [],
+      showAfter: 'visit' as const,
+      restrapAfterBall: null,
+      steps: [
+        {
+          fromBall: 1,
+          clubId: gap.id,
+          targetM,
+          showAfter: 'ball' as const,
+          wedgeTargetId: `t${index}`,
+        },
+      ],
+    });
+    await store.getState().startVisit(env, visit(4, 45), null);
+    await store.getState().startVisit(env, visit(5, 60), null);
+    expect(store.getState().activeCall.targetM).toBe(60);
+    await store.getState().endSession();
+    expect(store.getState().activeCall).toEqual(own);
+  });
+
+  it('a work visit keeps your own call, records its cue, and shows ball 1 after the visit', async () => {
+    const { monitor, store } = build();
+    await withActiveIron(store);
+    const iron = store.getState().activeClub;
+    if (!iron) throw new Error('no iron');
+    store.getState().setActiveCall({ height: 'low', targetM: 140 });
+    await store.getState().startVisit(
+      env,
+      {
+        kind: 'work',
+        index: 2,
+        balls: 5,
+        testBalls: [1],
+        showAfter: 'visit',
+        restrapAfterBall: null,
+        steps: [
+          {
+            fromBall: 1,
+            clubId: iron.id,
+            targetM: null,
+            showAfter: 'visit',
+            wedgeTargetId: null,
+          },
+          {
+            fromBall: 2,
+            clubId: iron.id,
+            targetM: null,
+            showAfter: 'ball',
+            wedgeTargetId: null,
+          },
+        ],
+        cue: { id: 'cue-1', text: 'swing to right field' },
+      },
+      iron.id,
+    );
+    expect(store.getState().session?.cueId).toBe('cue-1');
+    for (const g of ['w-1', 'w-2']) {
+      monitor.emit('shot', measuredFixture(g));
+      await flush();
+    }
+    const [two, one] = store.getState().sessionShots;
+    expect([one.showAfter, one.testBall, one.callTargetM]).toEqual([
+      'visit',
+      true,
+      140,
+    ]);
+    expect([
+      two.showAfter,
+      two.testBall,
+      two.callTargetM,
+      two.callHeight,
+    ]).toEqual(['ball', false, 140, 'low']);
+    expect(store.getState().activeCall).toEqual({
+      height: 'low',
+      targetM: 140,
+    });
+  });
+
+  it('a ball hit with another club than the step’s is not hit at its target', async () => {
+    const { monitor, data, store } = build();
+    await withActiveIron(store);
+    const gap = await createWedge(data, '52° Wedge', 52);
+    const iron = store.getState().activeClub;
+    await store.getState().startVisit(
+      env,
+      {
+        kind: 'wedge-game',
+        index: 4,
+        balls: 2,
+        testBalls: [],
+        showAfter: 'visit',
+        restrapAfterBall: null,
+        steps: [
+          {
+            fromBall: 1,
+            clubId: gap.id,
+            targetM: 50,
+            showAfter: 'ball',
+            wedgeTargetId: 't',
+          },
+        ],
+      },
+      null,
+    );
+    if (!iron) throw new Error('no iron');
+    await store.getState().selectClub(iron.id);
+    monitor.emit('shot', measuredFixture('y-1'));
+    await flush();
+    expect(store.getState().sessionShots[0].wedgeTargetId).toBeNull();
+  });
+
+  it('a session started by the first ball is no planned visit', async () => {
+    const { monitor, store } = build();
+    await withActiveIron(store);
+    monitor.emit('shot', measuredFixture('q-1'));
+    await flush();
+    expect(store.getState().session?.visitKind).toBeNull();
+    expect(store.getState().sessionShots[0]).toMatchObject({
+      visitBall: null,
+      testBall: false,
+    });
+  });
+
+  it('starting the next session clears the last visit off the screen', async () => {
+    const { monitor, store } = build();
+    await withActiveIron(store);
+    await store.getState().startVisit(env, { ...check, balls: 1 }, null);
+    monitor.emit('shot', measuredFixture('a-1'));
+    await flush();
+    expect(store.getState().sessionShots).toHaveLength(1);
+    await store.getState().startVisit(env, { ...check, index: 2 }, null);
+    expect(store.getState().sessionShots).toHaveLength(0);
   });
 });

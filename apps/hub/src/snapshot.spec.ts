@@ -76,6 +76,15 @@ describe('buildSnapshot', () => {
     const [row] = buildSnapshot(state, {
       clubs,
       wristCandidates: [],
+      wristCalibration: null,
+      trainingDay: null,
+      wedgeGame: null,
+      focus: null,
+      strokes: null,
+      focusRefused: null,
+      ladderHelp: null,
+      ladderVerdict: null,
+      ladderWedges: false,
       environment: ENVIRONMENT,
     }).shots;
 
@@ -106,6 +115,15 @@ describe('buildSnapshot', () => {
     const snapshot = buildSnapshot(hub.services.store.getState(), {
       clubs: await hub.services.data.listClubs(),
       wristCandidates: [],
+      wristCalibration: null,
+      trainingDay: null,
+      wedgeGame: null,
+      focus: null,
+      strokes: null,
+      focusRefused: null,
+      ladderHelp: null,
+      ladderVerdict: null,
+      ladderWedges: false,
       environment: ENVIRONMENT,
     });
     expect(count).toBeLessThan(MAX_SHOT_ROWS);

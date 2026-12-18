@@ -81,12 +81,12 @@ export const normalCdf = (z: number): number => {
   return z >= 0 ? 0.5 * (1 + erf) : 0.5 * (1 - erf);
 };
 
-/** EWMA weights by session recency: weight(sessionAge) = 0.5^(age/halfLife).
-    `sessionOrder` maps sessionId → 0-based age (0 = most recent). */
+/** EWMA weights by practice-day recency: weight(age) = 0.5^(age/halfLife),
+    age 0 = the most recent practice day. */
 export const ewmaWeight = (
-  sessionAge: number,
-  halfLifeSessions: number,
-): number => 0.5 ** (sessionAge / halfLifeSessions);
+  dayAge: number,
+  halfLifePracticeDays: number,
+): number => 0.5 ** (dayAge / halfLifePracticeDays);
 
 export const weightedMean = (
   xs: readonly number[],

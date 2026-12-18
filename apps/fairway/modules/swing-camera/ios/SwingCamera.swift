@@ -46,7 +46,7 @@ struct SavedClip {
 }
 
 /// The phone's swing camera: one back-camera session filming at the highest
-/// frame rate 1080p allows (240 fps on an iPhone 15 Pro), feeding the
+/// frame rate 1080p allows up to the asked one (120 fps for Fairway), feeding the
 /// segment ring, plus the cut-and-join that turns a time window into a clip.
 ///
 /// Times cross the JavaScript boundary as wall-clock milliseconds, because
@@ -365,7 +365,10 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
             audioTrack = composition.addMutableTrack(
               withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
           }
-          let at = CMTimeAdd(place, CMTimeSubtract(covered.start, range.start))
+          var at = CMTimeAdd(place, CMTimeSubtract(covered.start, range.start))
+          // never inside sound already placed: an insert there would push
+          // the rest later (a sub-sample rounding at a join)
+          if let track = audioTrack { at = CMTimeMaximum(at, track.timeRange.end) }
           if let track = audioTrack, at > track.timeRange.end {
             track.insertEmptyTimeRange(CMTimeRange(start: track.timeRange.end, end: at))
           }

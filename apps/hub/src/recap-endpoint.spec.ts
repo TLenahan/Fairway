@@ -23,7 +23,7 @@ describe('createRecapTracker', () => {
     const tracker = createRecapTracker();
     expect(tracker.snapshot()).toEqual({ status: 'idle', error: null });
 
-    tracker.begin('session-1');
+    tracker.begin();
     expect(tracker.snapshot()).toEqual({ status: 'running', error: null });
 
     tracker.succeed();
@@ -32,7 +32,7 @@ describe('createRecapTracker', () => {
 
   it('keeps a failure visible until the next run starts', () => {
     const tracker = createRecapTracker();
-    tracker.begin('session-1');
+    tracker.begin();
     tracker.fail('coach agent timed out');
 
     // the whole point of the error state: a failed run must not read as
@@ -46,7 +46,7 @@ describe('createRecapTracker', () => {
       error: 'coach agent timed out',
     });
 
-    tracker.begin('session-2');
+    tracker.begin();
     expect(tracker.snapshot()).toEqual({ status: 'running', error: null });
   });
 });

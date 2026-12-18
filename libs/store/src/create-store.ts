@@ -1,25 +1,42 @@
-import { classifyRep, computeDrillPlan, swingMetrics } from '@golf/drill';
 import {
+  CarrySample,
+  classifyRep,
+  computeDrillPlan,
+  DRILL_FLOOR_CARRY_M,
+  swingMetrics,
+} from '@golf/drill';
+import {
+  ActiveCall,
+  ActiveVisit,
   ActiveSessionSlice,
+  BallInUse,
   Club,
   ConnectionSlice,
   DataStore,
+  DayTag,
+  DEFAULT_BALL_MODEL,
+  DrillPlan,
   DrillRep,
   DrillRung,
   DrillSlice,
   DrillState,
   Environment,
   FlightModel,
+  GuessDepth,
+  GuessSide,
   LaunchConditions,
   LiveSlice,
   MeasuredShot,
   MonitorService,
+  practiceDayOf,
   ShotIntent,
   ShotRecord,
+  ShowAfter,
   StartSessionOptions,
   WristService,
   WristShot,
   WristSlice,
+  visitStepFor,
 } from '@golf/types';
 import { createStore } from 'zustand/vanilla';
 
@@ -28,10 +45,6 @@ import { createStore } from 'zustand/vanilla';
     within this window; buffered events older than PRUNE_MS are dropped. */
 const JOIN_WINDOW_MS = 1500;
 const PRUNE_MS = 5000;
-
-/** First shots of a session are warmup (Insights §6.1) — stamped at capture,
-    excluded from stats, re-taggable via setShotWarmup. */
-export const WARMUP_SHOT_COUNT = 5;
 
 export type FairwayState = ConnectionSlice &
   LiveSlice &
@@ -53,7 +66,8 @@ export interface FairwayStoreDeps {
 
 export type FairwayStore = ReturnType<typeof createFairwayStore>;
 
-const launchConditionsFrom = (m: MeasuredShot): LaunchConditions => ({
+/** What the flight model needs from a measured shot. */
+export const launchConditionsFrom = (m: MeasuredShot): LaunchConditions => ({
   ballSpeedMs: m.ball.speedMs,
   launchAngleDeg: m.ball.launchAngleDeg,
   launchDirectionDeg: m.ball.launchDirectionDeg,
@@ -99,6 +113,12 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     session: null,
     activeClub: null,
     activeIntent: 'stock',
+    activeCall: { height: 'stock', targetM: null },
+    showAfter: 'ball',
+    ball: { model: DEFAULT_BALL_MODEL, tempC: null },
+    dayTag: null,
+    dayEndedAt: null,
+    activeVisit: null,
     async startSession(env: Environment, opts: StartSessionOptions = {}) {
       const defaultIntent = opts.defaultIntent ?? 'stock';
       // A declared focus is ACTIVATED here, so the session's subject and the
@@ -107,6 +127,8 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         ? await clubById(opts.focusClubId)
         : await ensureClub();
       await activateClub(club);
+      // a session still open (a visit started over another) is ended first
+      await get().endSession();
       const session = await data.createSession({
         name: null,
         notes: null,
@@ -114,14 +136,62 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         environment: env,
         defaultIntent,
         focusClubId: opts.focusClubId ? club.id : null,
+        visitKind: opts.visit?.kind ?? null,
+        visitIndex: opts.visit?.index ?? null,
+        cueId: opts.visit?.cue?.id ?? null,
       });
-      set({ session, sessionShots: [], activeIntent: defaultIntent });
+      const dayTag = await openPracticeDay(session.startedAt);
+      set({
+        session,
+        sessionShots: [],
+        lastShot: null,
+        // set with the session, so no ball can land between the two
+        activeVisit: opts.visit ?? null,
+        activeIntent: defaultIntent,
+        dayTag,
+      });
+    },
+    async startVisit(
+      env: Environment,
+      visit: ActiveVisit,
+      clubId: string | null,
+    ) {
+      // over another stepped visit, the golfer's own call is the one it saved
+      const callBefore = callAfterVisit ?? get().activeCall;
+      await get().startSession(env, {
+        defaultIntent: 'stock',
+        ...(clubId ? { focusClubId: clubId } : {}),
+        visit,
+      });
+      // a visit that sets the call ball by ball hands the golfer's own back
+      callAfterVisit = visit.steps?.some((s) => s.targetM !== null)
+        ? callBefore
+        : null;
+      await applyStep(visit, 1);
     },
     async endSession() {
       const current = get().session;
       if (!current) return;
       await data.endSession(current.id);
-      set({ session: null, sessionShots: [], lastShot: null });
+      // only a planned visit ends on a ball whose swing is still to come
+      justEnded =
+        current.visitKind !== null ? { id: current.id, at: Date.now() } : null;
+      if (callAfterVisit) {
+        set({ activeCall: callAfterVisit });
+        callAfterVisit = null;
+      }
+      // A planned visit's balls stay on screen until the next session
+      // starts: their numbers may only show now that it has ended.
+      if (current.visitKind !== null) {
+        set({ session: null, activeVisit: null });
+      } else {
+        set({
+          session: null,
+          activeVisit: null,
+          sessionShots: [],
+          lastShot: null,
+        });
+      }
     },
     async selectClub(clubId: string) {
       const club = await clubById(clubId);
@@ -145,6 +215,81 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     },
     setActiveIntent(intent: ShotIntent) {
       set({ activeIntent: intent });
+    },
+    setActiveCall(call: ActiveCall) {
+      set({ activeCall: call });
+    },
+    setShowAfter(showAfter: ShowAfter) {
+      set({ showAfter });
+    },
+    setBall(ball: BallInUse) {
+      set({ ball });
+    },
+    async setShotGuess(
+      shotId: string,
+      side: GuessSide | null,
+      depth: GuessDepth | null,
+    ) {
+      await data.setShotGuess(shotId, side, depth);
+      set({
+        sessionShots: get().sessionShots.map((s) =>
+          s.id === shotId ? { ...s, guessSide: side, guessDepth: depth } : s,
+        ),
+      });
+    },
+    async setDayTag(tag: DayTag | null) {
+      await data.setPracticeDayTag(practiceDayOf(Date.now()), tag);
+      set({ dayTag: tag });
+    },
+    async endPracticeDay() {
+      // The day a visit started on, so a visit that runs past midnight ends
+      // its own day, not the next one.
+      const endedAt = Date.now();
+      const day = practiceDayOf(get().session?.startedAt ?? endedAt);
+      const known = await data.getPracticeDay(day);
+      if (known?.endedAt != null) {
+        set({ dayEndedAt: known.endedAt });
+        return null;
+      }
+      // Marked before the session ends, so whatever reacts to the session
+      // ending already sees the day as over.
+      await data.setPracticeDayEnded(day, endedAt);
+      set({ dayEndedAt: endedAt });
+      await get().endSession();
+      return day;
+    },
+    async restoreDay() {
+      // No session is live when the store starts: one left open by a crash
+      // or restart is over, so it can't stand as today's visit "now".
+      for (const open of (await data.listSessions()).filter(
+        (x) => x.endedAt === null,
+      )) {
+        // over at its last ball, not now
+        const last = Math.max(
+          open.startedAt,
+          ...(await data.listShots(open.id)).map((shot) => shot.capturedAt),
+        );
+        await data.endSession(open.id, last);
+      }
+      const today = await data.getPracticeDay(practiceDayOf(Date.now()));
+      const sessions = [...(await data.listSessions())].sort(
+        (a, b) => b.startedAt - a.startedAt,
+      );
+      let ballModel: string | null = DEFAULT_BALL_MODEL;
+      for (const session of sessions) {
+        const shots = await data.listShots(session.id);
+        if (shots.length === 0) continue;
+        const last = shots.reduce((a, b) =>
+          b.capturedAt > a.capturedAt ? b : a,
+        );
+        ballModel = last.ballModel ?? DEFAULT_BALL_MODEL;
+        break;
+      }
+      set({
+        dayTag: today?.dayTag ?? null,
+        dayEndedAt: today?.endedAt ?? null,
+        ball: { model: ballModel, tempC: null },
+      });
     },
     async setShotIntent(shotId: string, intent: ShotIntent) {
       await data.setShotIntent(shotId, intent);
@@ -198,9 +343,30 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       });
       drillWedges = wedges;
       drillReps = await data.listDrillReps(wedgeClubIds);
+      const repShots = new Set(drillReps.map((r) => r.shotId));
+      drillExtra = new Map();
+      for (const w of wedges) {
+        const shots = await data.listShotsByClub(w.id);
+        drillExtra.set(
+          w.id,
+          shots.flatMap((shot) =>
+            shot.wrist &&
+            shot.flight &&
+            !shot.discarded &&
+            !repShots.has(shot.id)
+              ? [
+                  {
+                    topAngleDeg: swingMetrics(shot.wrist).topAngleDeg,
+                    carryM: shot.flight.carryM,
+                  },
+                ]
+              : [],
+          ),
+        );
+      }
       set({
         drill: {
-          plan: computeDrillPlan(wedges, drillReps),
+          plan: drillPlanNow(),
           active: null,
           lastRep: null,
         },
@@ -209,6 +375,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     endDrill() {
       drillWedges = [];
       drillReps = [];
+      drillExtra = new Map();
       repBySwing.clear();
       set({ drill: null });
     },
@@ -256,8 +423,21 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       environment: getDefaultEnvironment(),
       focusClubId: null,
     });
-    set({ session, sessionShots: [] });
+    const dayTag = await openPracticeDay(session.startedAt);
+    set({ session, sessionShots: [], dayTag });
     return session;
+  }
+
+  /**
+   * A session starting on a day re-opens that day if it was ended: the day's
+   * last visit is the last one hit, not the last one ended. Returns the
+   * day's tag.
+   */
+  async function openPracticeDay(at: number): Promise<DayTag | null> {
+    const day = await data.getPracticeDay(practiceDayOf(at));
+    if (day?.endedAt != null) await data.setPracticeDayEnded(day.day, null);
+    set({ dayEndedAt: null });
+    return day?.dayTag ?? null;
   }
 
   async function ensureClub(): Promise<Club> {
@@ -293,13 +473,24 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
   // its one-to-one pairing. Flushed into wrist_swings by the shot handler
   // right after ensureSession; pruned on the same horizon as the join.
   const preSessionSwings: { swing: WristShot; at: number }[] = [];
+  // The session that just ended, and when: a visit ends on its last ball, and
+  // that ball's swing finishes after it, so a swing within the join horizon
+  // of the end still belongs to it.
+  let justEnded: { id: string; at: number } | null = null;
+  // The golfer's call from before a visit that set it ball by ball.
+  let callAfterVisit: ActiveCall | null = null;
 
   // Drill-mode closure state. drillReps mirrors the persisted rows for the
   // drill's wedges (SQLite stays the source of truth); repBySwing lets the
   // wrist↔shot join late-attach a carry to the rep created for that swing.
   let drillWedges: Club[] = [];
   let drillReps: DrillRep[] = [];
+  // the wedges' other swings with a wrist reading and a carry: points for
+  // the angle↔carry fit, never reps (training design §12)
+  let drillExtra = new Map<string, CarrySample[]>();
   const repBySwing = new Map<WristShot, string>();
+  const drillPlanNow = (): DrillPlan =>
+    computeDrillPlan(drillWedges, drillReps, DRILL_FLOOR_CARRY_M, drillExtra);
 
   function nearestWithin(times: { at: number }[], target: number): number {
     let best = -1;
@@ -335,7 +526,18 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     });
 
     const repId = repBySwing.get(swing);
-    if (!repId) return;
+    if (!repId) {
+      // a drill wedge swung outside the rungs still feeds its fit
+      const drill = get().drill;
+      const extra = drillExtra.get(record.clubId);
+      if (!drill || !extra || !record.flight || record.discarded) return;
+      extra.push({
+        topAngleDeg: swingMetrics(swing).topAngleDeg,
+        carryM: record.flight.carryM,
+      });
+      set({ drill: { ...drill, plan: drillPlanNow() } });
+      return;
+    }
     repBySwing.delete(swing);
     // No flight ⇒ no carry to learn from (putter guard; wedges always fly).
     if (!record.flight) return;
@@ -348,7 +550,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     const drill = get().drill;
     if (drill) {
       set({
-        drill: { ...drill, plan: computeDrillPlan(drillWedges, drillReps) },
+        drill: { ...drill, plan: drillPlanNow() },
       });
     }
   }
@@ -377,28 +579,86 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
             launchConditionsFrom(measured),
             session.environment,
           );
-    // Stamp intent + warmup at capture (Insights §6.1): the active intent,
-    // and warmup for the session's first shots — discarded shots don't count
-    // toward the warmup window.
-    const priorShots = get().sessionShots.filter((s) => !s.discarded).length;
-    const record = await data.insertShot(session.id, club.id, measured, flight, {
-      intent: get().activeIntent,
-      warmup: priorShots < WARMUP_SHOT_COUNT,
-    });
+    // Stamp the active intent at capture (Insights §6.1). Nothing is tagged
+    // warmup: a visit is five or six balls, and its first balls are the data
+    // (training design, section 10 row 2). The tag stays re-taggable by hand.
+    const { activeIntent, activeCall, showAfter, ball, activeVisit } = get();
+    // In a planned visit: the ball's number, and a test ball's stock call
+    // (training design §1: on test balls the call is always your stock shot).
+    const visitBall = activeVisit
+      ? get().sessionShots.filter((s) => !s.discarded).length + 1
+      : null;
+    const step =
+      activeVisit && visitBall !== null
+        ? visitStepFor(activeVisit, visitBall)
+        : null;
+    const testBall =
+      activeVisit !== null &&
+      visitBall !== null &&
+      activeVisit.testBalls.includes(visitBall);
+    const record = await data.insertShot(
+      session.id,
+      club.id,
+      measured,
+      flight,
+      {
+        intent: testBall ? 'stock' : activeIntent,
+        callHeight: testBall ? 'stock' : activeCall.height,
+        callTargetM: step?.targetM ?? activeCall.targetM,
+        // a free visit is anything you like, the golfer's own setting too
+        showAfter: step
+          ? step.showAfter
+          : activeVisit && activeVisit.kind !== 'free'
+            ? activeVisit.showAfter
+            : showAfter,
+        // only a ball hit with the target's wedge is hit at it
+        wedgeTargetId:
+          step && step.clubId === club.id ? step.wedgeTargetId : null,
+        ballModel: ball.model,
+        ballTempC: ball.tempC,
+        visitBall,
+        testBall,
+      },
+    );
     set({
       lastShot: measured,
       sessionShots: [record, ...get().sessionShots],
     });
 
-    if (!wrist) return;
-    const arrivalAt = Date.now();
-    prune(arrivalAt);
-    const idx = nearestWithin(pendingSwings, arrivalAt);
-    if (idx >= 0) {
-      const [{ swing }] = pendingSwings.splice(idx, 1);
-      await attachWrist(record, swing);
-    } else {
-      pendingShots.push({ record, at: arrivalAt });
+    if (wrist) {
+      const arrivalAt = Date.now();
+      prune(arrivalAt);
+      const idx = nearestWithin(pendingSwings, arrivalAt);
+      if (idx >= 0) {
+        const [{ swing }] = pendingSwings.splice(idx, 1);
+        await attachWrist(record, swing);
+      } else {
+        pendingShots.push({ record, at: arrivalAt });
+      }
+    }
+
+    // The visit's last ball ends it; otherwise the next ball's step is set.
+    if (
+      activeVisit?.balls != null &&
+      visitBall !== null &&
+      visitBall >= activeVisit.balls
+    ) {
+      await get().endSession();
+    } else if (activeVisit && visitBall !== null) {
+      await applyStep(activeVisit, visitBall + 1);
+    }
+  }
+
+  /** Put the club and call of a visit's ball in hand, where its step sets
+      them, so the screen shows what to hit next. */
+  async function applyStep(visit: ActiveVisit, ball: number): Promise<void> {
+    const step = visitStepFor(visit, ball);
+    if (!step) return;
+    if (get().activeClub?.id !== step.clubId) {
+      await get().selectClub(step.clubId);
+    }
+    if (step.targetM !== null) {
+      set({ activeCall: { ...get().activeCall, targetM: step.targetM } });
     }
   }
 
@@ -438,7 +698,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     repBySwing.set(swing, rep.id);
     set({
       drill: {
-        plan: computeDrillPlan(drillWedges, drillReps),
+        plan: drillPlanNow(),
         active,
         lastRep: {
           repId: rep.id,
@@ -459,7 +719,10 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
 
   /** Log a validated swing for the coach export's coverage. Isolated
       failure: a DB hiccup here must not cost the drill rep or the join. */
-  async function logWristSwing(sessionId: string, swing: WristShot): Promise<void> {
+  async function logWristSwing(
+    sessionId: string,
+    swing: WristShot,
+  ): Promise<void> {
     await data
       .insertWristSwing({
         sessionId,
@@ -477,8 +740,14 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     // trace). With no session yet, hold the swing for the shot handler to
     // flush once its ensureSession runs.
     const session = get().session;
+    const recent =
+      justEnded && swing.tImpactMs - justEnded.at <= PRUNE_MS
+        ? justEnded
+        : null;
     if (session) {
       await logWristSwing(session.id, swing);
+    } else if (recent) {
+      await logWristSwing(recent.id, swing);
     } else {
       while (
         preSessionSwings.length &&

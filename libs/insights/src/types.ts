@@ -22,6 +22,12 @@ type Handed = z.infer<typeof Handedness>;
 export interface InsightShot {
   id: string;
   sessionId: string;
+  /**
+   * The local calendar date the shot was hit on (YYYY-MM-DD). Rules count
+   * practice days, never sessions: a practice day is six short visits, and
+   * each visit is its own session (training design, section 10 rows 3, 12).
+   */
+  practiceDay: string;
   clubId: string;
   clubCategory: 'driver' | 'wood' | 'hybrid' | 'iron' | 'wedge' | 'putter';
   intent: ShotIntent;
@@ -116,6 +122,9 @@ export interface GreatShotResult {
   criteria: Partial<Record<GreatCriterion, boolean>>;
   /** low smash disambiguation (§6.2): null when smash passed or unknown */
   lowSmashCause: 'contact' | 'delivery' | 'ambiguous' | null;
+  /** true while the bucket is too small for limits from the golfer's own
+      shots, so the provisional fixed limits judged it */
+  provisional: boolean;
 }
 
 /* ── baselines (§6.3/6.4) ── */
@@ -182,7 +191,7 @@ export interface Finding {
   effectSize: number; // Cohen's d, bad vs great
   direction: 'higher' | 'lower'; // bad bucket relative to great bucket
   pApprox: number; // rank-sum normal approximation
-  sessionsSeen: number;
+  practiceDaysSeen: number;
   counts: { bad: number; great: number; badBeyondGreatRange: number };
   firstSeenTs: number;
   lastSeenTs: number;

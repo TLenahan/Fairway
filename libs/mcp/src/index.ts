@@ -10,5 +10,4 @@ export * from './clubs';
 export * from './sessions';
 export * from './shots';
 export * from './insights';
-export * from './program';
 export * from './recaps';

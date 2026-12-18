@@ -11,8 +11,8 @@ const RECAP_POLL_MS = 5000;
 
 /**
  * Findings are cross-session by construction, so the engine only has something
- * new to say once a session closes — fetch on mount and on that falling edge
- * rather than polling. Returns null until the first fetch resolves, which is
+ * new to say once a session closes — fetch on mount, on that falling edge and
+ * when the day is ended (which is what releases them), rather than polling. Returns null until the first fetch resolves, which is
  * what keeps the panel hidden instead of flashing an empty state.
  */
 export function useInsights(
@@ -21,6 +21,8 @@ export function useInsights(
   const [insights, setInsights] = useState<HubInsightsPayload | null>(null);
   const fetched = useRef(false);
   const live = isLive(snapshot);
+  // ending the day releases them: fetch again when it happens
+  const dayEndedAt = snapshot?.dayEndedAt ?? null;
 
   useEffect(() => {
     if (live && fetched.current) return;
@@ -29,17 +31,13 @@ export function useInsights(
     fetch('/api/insights')
       .then((response) => (response.ok ? response.json() : null))
       .then((wire: HubInsightsPayload | null) => {
-        // `blocks` is defaulted at the boundary so a hub build that predates
-        // the prescription endpoint still renders insights instead of
-        // throwing on a field that isn't on the wire yet.
-        if (!disposed && wire)
-          setInsights({ ...wire, blocks: wire.blocks ?? [] });
+        if (!disposed && wire) setInsights(wire);
       })
       .catch(() => undefined);
     return () => {
       disposed = true;
     };
-  }, [live]);
+  }, [live, dayEndedAt]);
 
   return insights;
 }
@@ -61,8 +59,8 @@ async function fetchRecaps(): Promise<RecapsPayload | null> {
 }
 
 /**
- * The coach writes a recap when a session closes, so this fetches on the same
- * falling edge `useInsights` uses. The difference is what happens next: a
+ * The coach writes a recap once the practice day is ended, so this fetches on
+ * the same edges `useInsights` uses. The difference is what happens next: a
  * coach run is a managed-agent session that takes minutes, so while the server
  * reports `running` this polls until it isn't — the recap arrives in the panel
  * on its own rather than on a manual refresh. The interval lives only for the
@@ -73,6 +71,7 @@ export function useRecaps(snapshot: HubSnapshot | null): RecapsPayload | null {
   const fetched = useRef(false);
   const live = isLive(snapshot);
   const running = recaps?.status === 'running';
+  const dayEndedAt = snapshot?.dayEndedAt ?? null;
 
   useEffect(() => {
     if (live && fetched.current) return;
@@ -84,7 +83,7 @@ export function useRecaps(snapshot: HubSnapshot | null): RecapsPayload | null {
     return () => {
       disposed = true;
     };
-  }, [live]);
+  }, [live, dayEndedAt]);
 
   // Leaving `running` re-runs this effect, which is what stops the poll —
   // there is no other exit, so the interval can never outlive the run (or the

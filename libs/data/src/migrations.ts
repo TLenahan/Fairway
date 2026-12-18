@@ -278,9 +278,7 @@ export const MIGRATIONS: Migration[] = [
       // before v10 and anything imported from the phone are legitimately
       // unfocused, and the club may be archived later. Plain ALTER — same
       // crash-window trade-off as v2–v4/v6/v8.
-      await db.execAsync(
-        'ALTER TABLE sessions ADD COLUMN focus_club_id TEXT;',
-      );
+      await db.execAsync('ALTER TABLE sessions ADD COLUMN focus_club_id TEXT;');
     },
   },
   {
@@ -386,7 +384,190 @@ export const MIGRATIONS: Migration[] = [
       // read like a ~11 mm heel one), so the reader was removed and its
       // column goes with it rather than sit there holding numbers that look
       // like data and aren't. INSIGHTS_STATUS.md keeps what was learned.
-      await db.execAsync('ALTER TABLE impact_frames DROP COLUMN strike_toe_mm;');
+      await db.execAsync(
+        'ALTER TABLE impact_frames DROP COLUMN strike_toe_mm;',
+      );
+    },
+  },
+  {
+    version: 16,
+    async up(db) {
+      // The training design (section 10 rows 5, 6 and 10): the full call
+      // (intent stays its shape), the golfer's guess, when the ball's numbers
+      // show, and the ball model and temperature. Defaults make every older
+      // shot a stock call with no target that showed straight away.
+      // A practice day's normal/off tag, and when the golfer ended it (the
+      // coach recap and Insights wait for that, §10 row 11), live in their
+      // own table keyed on the local date.
+      //
+      // Each column is added only if missing, so a crash part way through
+      // (the runner bumps user_version separately) leaves a migration that
+      // simply runs again.
+      const columns = new Set(
+        (
+          await db.getAllAsync<{ name: string }>(
+            "SELECT name FROM pragma_table_info('shots')",
+          )
+        ).map((c) => c.name),
+      );
+      const add: [string, string][] = [
+        ['call_height', "TEXT NOT NULL DEFAULT 'stock'"],
+        ['call_target_m', 'REAL'],
+        ['guess_side', 'TEXT'],
+        ['guess_depth', 'TEXT'],
+        ['show_after', "TEXT NOT NULL DEFAULT 'ball'"],
+        ['ball_model', 'TEXT'],
+        ['ball_temp_c', 'REAL'],
+      ];
+      for (const [name, type] of add) {
+        if (!columns.has(name)) {
+          await db.execAsync(`ALTER TABLE shots ADD COLUMN ${name} ${type};`);
+        }
+      }
+      // Every warmup flag so far came from the old rule that marked a
+      // session's first 5 shots (nothing tagged by hand): those shots count
+      // again (§10 rows 2 and 3, Tim 17 December).
+      await db.execAsync('UPDATE shots SET warmup = 0 WHERE warmup = 1;');
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS practice_days (
+          day TEXT PRIMARY KEY,
+          day_tag TEXT,
+          ended_at INTEGER,
+          updated_at INTEGER NOT NULL
+        );
+      `);
+    },
+  },
+  {
+    version: 17,
+    async up(db) {
+      // The day plan (training design §1): a session can be one of the day's
+      // planned visits, and each ball keeps its number in the visit and
+      // whether it was a test ball. Older sessions are no planned visit.
+      // Each column only if missing, so a crash part way through re-runs.
+      const has = async (table: string): Promise<Set<string>> =>
+        new Set(
+          (
+            await db.getAllAsync<{ name: string }>(
+              `SELECT name FROM pragma_table_info('${table}')`,
+            )
+          ).map((c) => c.name),
+        );
+      const sessions = await has('sessions');
+      if (!sessions.has('visit_kind')) {
+        await db.execAsync('ALTER TABLE sessions ADD COLUMN visit_kind TEXT;');
+      }
+      if (!sessions.has('visit_index')) {
+        await db.execAsync(
+          'ALTER TABLE sessions ADD COLUMN visit_index INTEGER;',
+        );
+      }
+      const shots = await has('shots');
+      if (!shots.has('visit_ball')) {
+        await db.execAsync('ALTER TABLE shots ADD COLUMN visit_ball INTEGER;');
+      }
+      if (!shots.has('test_ball')) {
+        await db.execAsync(
+          'ALTER TABLE shots ADD COLUMN test_ball INTEGER NOT NULL DEFAULT 0;',
+        );
+      }
+    },
+  },
+  {
+    version: 18,
+    async up(db) {
+      // Experiments on the wedge game (training design §5): each question,
+      // the golfer's prediction, the day's coin-flipped targets, and which
+      // target a ball was hit at.
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS experiments (
+          id TEXT PRIMARY KEY,
+          question INTEGER NOT NULL,
+          started_at INTEGER NOT NULL,
+          prediction TEXT NOT NULL,
+          ended_at INTEGER
+        );
+        -- one running copy of a question, however fast the taps come
+        CREATE UNIQUE INDEX IF NOT EXISTS experiments_running
+          ON experiments(question) WHERE ended_at IS NULL;
+        CREATE TABLE IF NOT EXISTS wedge_targets (
+          id TEXT PRIMARY KEY,
+          experiment_id TEXT REFERENCES experiments(id),
+          day TEXT NOT NULL,
+          club_id TEXT NOT NULL REFERENCES clubs(id),
+          carry_m REAL NOT NULL,
+          option TEXT,
+          slot INTEGER NOT NULL,
+          drawn_at INTEGER NOT NULL
+        );
+        -- one target per wedge-game visit a day
+        CREATE UNIQUE INDEX IF NOT EXISTS wedge_targets_day_slot
+          ON wedge_targets(day, slot);
+      `);
+      const shots = new Set(
+        (
+          await db.getAllAsync<{ name: string }>(
+            "SELECT name FROM pragma_table_info('shots')",
+          )
+        ).map((c) => c.name),
+      );
+      if (!shots.has('wedge_target_id')) {
+        await db.execAsync(
+          'ALTER TABLE shots ADD COLUMN wedge_target_id TEXT REFERENCES wedge_targets(id);',
+        );
+      }
+    },
+  },
+  {
+    version: 19,
+    async up(db) {
+      // The focus (training design §3, §12): one club, one move toward a
+      // target, its baseline stored on its first day; its cues; and on each
+      // work visit, the cue hummed and the after-visit tap.
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS focuses (
+          id TEXT PRIMARY KEY,
+          club_id TEXT NOT NULL REFERENCES clubs(id),
+          move TEXT NOT NULL,
+          miss TEXT,
+          target REAL NOT NULL,
+          target_from TEXT NOT NULL,
+          baseline_mornings TEXT NOT NULL,
+          baseline_balls TEXT NOT NULL,
+          baseline_spread REAL NOT NULL,
+          started_day TEXT NOT NULL,
+          ended_at INTEGER,
+          end_reason TEXT,
+          created_at INTEGER NOT NULL
+        );
+        -- one focus at a time
+        CREATE UNIQUE INDEX IF NOT EXISTS focuses_open
+          ON focuses((1)) WHERE ended_at IS NULL;
+        CREATE TABLE IF NOT EXISTS focus_cues (
+          id TEXT PRIMARY KEY,
+          focus_id TEXT NOT NULL REFERENCES focuses(id),
+          text TEXT NOT NULL,
+          role TEXT NOT NULL,
+          decided_on TEXT NOT NULL,
+          reason TEXT,
+          created_at INTEGER NOT NULL
+        );
+      `);
+      const sessions = new Set(
+        (
+          await db.getAllAsync<{ name: string }>(
+            "SELECT name FROM pragma_table_info('sessions')",
+          )
+        ).map((c) => c.name),
+      );
+      if (!sessions.has('cue_id')) {
+        await db.execAsync(
+          'ALTER TABLE sessions ADD COLUMN cue_id TEXT REFERENCES focus_cues(id);',
+        );
+      }
+      if (!sessions.has('cue_in_head')) {
+        await db.execAsync('ALTER TABLE sessions ADD COLUMN cue_in_head TEXT;');
+      }
     },
   },
 ];

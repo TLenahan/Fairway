@@ -4,7 +4,7 @@ import { IncomingMessage, ServerResponse } from 'node:http';
 
 import { Clip, ClipSourceSchema, ClipViewSchema, DataStore } from '@golf/types';
 
-import { handlePoseRequest } from './pose';
+import { handlePoseRequest, handlePoseUpload } from './pose';
 import { CaptureRegistry } from './requests';
 import { ClipStore } from './clip-store';
 import { handleImpactFramesRequest } from './impact-frames';
@@ -13,16 +13,16 @@ import { handleImpactFramesRequest } from './impact-frames';
  * The capture endpoints: cameras push clips in, the UI reads them back.
  *
  *   GET  /api/clips/pending                → what the hub is waiting for, and its clock
- *   POST /api/clips?request=<id>&durationMs=&fps=&width=&height=[&impactOffsetMs=]
+ *   POST /api/clips?request=<id>&durationMs=&fps=&width=&height=[&impactOffsetMs=&impactFrom=sound]
  *   GET  /api/clips?shotId=<id> | ?sessionId=<id>
  *   GET  /api/clips/<id>/file
  *   POST/GET /api/clips/<id>/pose  (pose.ts)
  *
  * A camera's whole loop is the first two: poll for asks addressed to it, send
  * bytes back quoting the id. Polling rather than pushing because the hub does
- * not know what cameras exist or how to reach them — a phone on the range
- * moves between networks, and the EYE MINI image pull is a client inside this
- * same process. Both can ask; neither can reliably be told.
+ * not know what cameras exist or how to reach them: a phone can ask, it can't
+ * reliably be told. Those two, and the phone's pose upload, are all the local
+ * network sees (`handleCameraRequest`); the rest stays on the hub's own machine.
  */
 
 export interface CaptureEndpointDeps {
@@ -32,9 +32,9 @@ export interface CaptureEndpointDeps {
 }
 
 /**
- * A 6.5 s 1080p240 phone clip runs a few MB a second. The cap is far clear of
- * that: it exists to stop a stuck or lying client from filling the disk, not
- * to police clip length.
+ * A 4 s 1080p120 phone clip at 35 Mbit/s runs under 20 MB. The cap is far
+ * clear of that: it exists to stop a stuck or lying client from filling the
+ * disk, not to police clip length.
  */
 export const MAX_CLIP_BYTES = 256 * 1024 * 1024;
 
@@ -121,6 +121,8 @@ async function handleUpload(
     width: number;
     height: number;
     impactOffsetMs: number | null;
+    /** the camera found impact in its own audio: exact to the frame */
+    fromSound: boolean;
   };
   try {
     const impactRaw = params.get('impactOffsetMs');
@@ -134,6 +136,8 @@ async function handleUpload(
       width: requireNumber(params, 'width'),
       height: requireNumber(params, 'height'),
       impactOffsetMs,
+      fromSound:
+        params.get('impactFrom') === 'sound' && impactOffsetMs !== null,
     };
   } catch (err) {
     json(res, 400, { error: err instanceof Error ? err.message : String(err) });
@@ -167,11 +171,10 @@ async function handleUpload(
     fps: meta.fps,
     width: meta.width,
     height: meta.height,
-    // Ingest never claims 'fine'. Whatever offset the client sends is derived
-    // from when it was told to stop, which is the trigger-time estimate by
-    // definition — locating impact in the audio is a later pass, and it is
-    // that pass alone that may call the sync fine (see setClipImpactOffset).
-    sync: 'coarse',
+    // 'fine' only when the camera found the strike in its own audio (the
+    // phone does, §12): any other offset is a trigger-time estimate, and only
+    // a later audio pass may call it fine (see setClipImpactOffset).
+    sync: meta.fromSound ? 'fine' : 'coarse',
     impactOffsetMs: meta.impactOffsetMs,
     capturedAt: request.requestedAt,
   });
@@ -253,9 +256,7 @@ async function handleFile(
   // scrubbing to impact is the entire point of looking at a swing clip.
   const range = parseRange(req.headers.range, size);
   if (range === 'unsatisfiable') {
-    res
-      .writeHead(416, { 'content-range': `bytes */${size}` })
-      .end();
+    res.writeHead(416, { 'content-range': `bytes */${size}` }).end();
     return;
   }
   const headers: Record<string, string> = {
@@ -283,6 +284,32 @@ async function handleFile(
 }
 
 /**
+ * What a camera on the local network may use: what the hub is waiting for, the
+ * clip upload, and the pose upload for a filed clip. Nothing else is served to
+ * the network.
+ */
+export async function handleCameraRequest(
+  deps: CaptureEndpointDeps,
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+): Promise<boolean> {
+  if (await handlePoseUpload(deps, req, res, url)) return true;
+  if (url.pathname === '/api/clips/pending' && req.method === 'GET') {
+    // Every live ask, not just this camera's: a camera filters by the source
+    // and view it is. `now` is the hub's clock, so a camera on another
+    // device can turn a request's `requestedAt` into its own time.
+    json(res, 200, { requests: deps.registry.pending(), now: Date.now() });
+    return true;
+  }
+  if (url.pathname === '/api/clips' && req.method === 'POST') {
+    await handleUpload(deps, req, res, url.searchParams);
+    return true;
+  }
+  return false;
+}
+
+/**
  * Route a request at the capture endpoints. Returns false when the path is not
  * one of ours, so the caller falls through to the rest of the server.
  */
@@ -294,30 +321,19 @@ export async function handleCaptureRequest(
 ): Promise<boolean> {
   if (await handleImpactFramesRequest(deps, req, res, url)) return true;
   if (await handlePoseRequest(deps, req, res, url)) return true;
-  if (url.pathname === '/api/clips/pending' && req.method === 'GET') {
-    // Every live ask, not just this camera's: a camera filters by the source
-    // and view it is. Filtering here would mean the hub deciding which device
-    // is "the" phone, which it has no way to know and no reason to guess.
-    // `now` is the hub's clock, so a camera on another device can turn a
-    // request's `requestedAt` into its own time (the phone; the EYE MINI image
-    // pull shares this process's clock and ignores it).
-    json(res, 200, { requests: deps.registry.pending(), now: Date.now() });
-    return true;
-  }
+  if (await handleCameraRequest(deps, req, res, url)) return true;
   const fileMatch = /^\/api\/clips\/([^/]+)\/file$/.exec(url.pathname);
   if (fileMatch && req.method === 'GET') {
     await handleFile(deps, req, res, decodeURIComponent(fileMatch[1]));
     return true;
   }
   if (url.pathname !== '/api/clips') return false;
-  if (req.method === 'POST') {
-    await handleUpload(deps, req, res, url.searchParams);
-    return true;
-  }
   if (req.method === 'GET') {
     await handleList(deps, res, url.searchParams);
     return true;
   }
-  json(res, 405, { error: `${req.method ?? 'unknown'} not allowed on /api/clips` });
+  json(res, 405, {
+    error: `${req.method ?? 'unknown'} not allowed on /api/clips`,
+  });
   return true;
 }

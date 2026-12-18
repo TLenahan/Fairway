@@ -15,14 +15,19 @@ const pose: SwingPose = {
 const clip = (id: string, over: Partial<UploadedClip> = {}): UploadedClip => ({
   clipId: id,
   uri: `file:///${id}.mp4`,
-  triggerMs: 5_000,
+  impactMs: 5_000,
   durationMs: 6_500,
   ...over,
 });
 
 /** A tracker whose calls finish only when the test says so. */
 function setup(track: (uri: string) => Promise<unknown> = async () => pose) {
-  const calls: Array<{ uri: string; fromMs: number; toMs: number; maxFps: number }> = [];
+  const calls: Array<{
+    uri: string;
+    fromMs: number;
+    toMs: number;
+    maxFps: number;
+  }> = [];
   const sent: Array<[string, SwingPose]> = [];
   const discarded: string[] = [];
   const events: PoseEvent[] = [];
@@ -40,36 +45,46 @@ function setup(track: (uri: string) => Promise<unknown> = async () => pose) {
   return { queue, calls, sent, discarded, events };
 }
 
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('pose queue', () => {
   it('tracks 2 s before to 0.5 s after the trigger, sends it, and deletes the file', async () => {
     const h = setup();
     h.queue.push(clip('a'));
     await settle();
-    expect(h.calls).toEqual([{ uri: 'file:///a.mp4', fromMs: 3_000, toMs: 5_500, maxFps: 120 }]);
+    expect(h.calls).toEqual([
+      { uri: 'file:///a.mp4', fromMs: 3_500, toMs: 6_000, maxFps: 120 },
+    ]);
     expect(h.sent).toEqual([['a', pose]]);
     expect(h.discarded).toEqual(['file:///a.mp4']);
-    expect(h.events).toEqual([{ kind: 'tracked', frames: 1, analysisMs: 5_800 }]);
+    expect(h.events).toEqual([
+      { kind: 'tracked', frames: 1, analysisMs: 5_800 },
+    ]);
   });
 
   it('keeps the window inside the clip', async () => {
     const h = setup();
-    h.queue.push(clip('a', { triggerMs: 1_000, durationMs: 1_200 }));
+    h.queue.push(clip('a', { impactMs: 1_000, durationMs: 1_200 }));
     await settle();
     expect(h.calls[0]).toMatchObject({ fromMs: 0, toMs: 1_200 });
   });
 
   it('tracks one clip at a time, in order', async () => {
     const releases: Array<() => void> = [];
-    const h = setup(() => new Promise((resolve) => releases.push(() => resolve(pose))));
+    const h = setup(
+      () => new Promise((resolve) => releases.push(() => resolve(pose))),
+    );
     h.queue.push(clip('a'));
     h.queue.push(clip('b'));
     await settle();
     expect(h.calls.map((c) => c.uri)).toEqual(['file:///a.mp4']);
     releases[0]();
     await settle();
-    expect(h.calls.map((c) => c.uri)).toEqual(['file:///a.mp4', 'file:///b.mp4']);
+    expect(h.calls.map((c) => c.uri)).toEqual([
+      'file:///a.mp4',
+      'file:///b.mp4',
+    ]);
     releases[1]();
     await settle();
     expect(h.sent.map(([id]) => id)).toEqual(['a', 'b']);
@@ -77,7 +92,9 @@ describe('pose queue', () => {
 
   it('drops the oldest waiting clip when too many pile up', async () => {
     const releases: Array<() => void> = [];
-    const h = setup(() => new Promise((resolve) => releases.push(() => resolve(pose))));
+    const h = setup(
+      () => new Promise((resolve) => releases.push(() => resolve(pose))),
+    );
     h.queue.push(clip('a')); // tracking
     h.queue.push(clip('b'));
     h.queue.push(clip('c'));
@@ -87,7 +104,10 @@ describe('pose queue', () => {
     expect(h.events).toEqual([{ kind: 'track-skipped' }]);
     releases[0]();
     await settle();
-    expect(h.calls.map((c) => c.uri)).toEqual(['file:///a.mp4', 'file:///c.mp4']);
+    expect(h.calls.map((c) => c.uri)).toEqual([
+      'file:///a.mp4',
+      'file:///c.mp4',
+    ]);
   });
 
   it('reports a tracker that fails or returns something that is not a pose, and still deletes', async () => {
@@ -101,12 +121,17 @@ describe('pose queue', () => {
     await settle();
     expect(h.sent).toEqual([]);
     expect(h.discarded).toEqual(['file:///a.mp4', 'file:///b.mp4']);
-    expect(h.events.map((e) => e.kind)).toEqual(['track-failed', 'track-failed']);
+    expect(h.events.map((e) => e.kind)).toEqual([
+      'track-failed',
+      'track-failed',
+    ]);
   });
 
   it('deletes what is waiting on stop, and anything pushed after', async () => {
     const releases: Array<() => void> = [];
-    const h = setup(() => new Promise((resolve) => releases.push(() => resolve(pose))));
+    const h = setup(
+      () => new Promise((resolve) => releases.push(() => resolve(pose))),
+    );
     h.queue.push(clip('a'));
     h.queue.push(clip('b'));
     await settle();
@@ -116,7 +141,11 @@ describe('pose queue', () => {
     expect(h.discarded).toEqual(['file:///b.mp4', 'file:///c.mp4']);
     releases[0]();
     await settle();
-    expect(h.discarded).toEqual(['file:///b.mp4', 'file:///c.mp4', 'file:///a.mp4']);
+    expect(h.discarded).toEqual([
+      'file:///b.mp4',
+      'file:///c.mp4',
+      'file:///a.mp4',
+    ]);
     expect(h.calls).toHaveLength(1);
   });
 });
@@ -135,9 +164,10 @@ describe('sendPose', () => {
   });
 
   it('throws with what the hub said', async () => {
-    const fetcher = (async () => new Response('already has a pose', { status: 409 })) as typeof fetch;
-    await expect(sendPose('http://hub:4271', 'c', pose, fetcher)).rejects.toThrow(
-      'hub answered 409 already has a pose',
-    );
+    const fetcher = (async () =>
+      new Response('already has a pose', { status: 409 })) as typeof fetch;
+    await expect(
+      sendPose('http://hub:4271', 'c', pose, fetcher),
+    ).rejects.toThrow('hub answered 409 already has a pose');
   });
 });

@@ -3,13 +3,10 @@ import { z } from 'zod';
 /**
  * The curated drill library's content schema (BUILD_SPEC §6.10).
  *
- * ONE library serves both the prescription loop and the coaching agent
- * (§6.12 rule 1) — the agent selects by `id` and may add cues and framing,
- * but never invents a drill, or the re-measure loop has nothing to track.
+ * ONE library (§6.12 rule 1) — the coaching agent selects by `id` and may
+ * add cues and framing, but never invents a drill.
  *
- * Content lives in ../content/drills.json, versioned in the repo. A drill's
- * `version` is recorded on every block issued against it, so a later edit to
- * the wording never silently changes what an in-flight block was judged on.
+ * Content lives in ../content/drills.json, versioned in the repo.
  *
  * Tolerances here are RELATIVE (a multiple of the user's own great-shot
  * IQR), never absolute numbers — §6.10 requires bands derived from the
@@ -62,7 +59,7 @@ export const DrillToleranceSchema = z.object({
 });
 
 export const DrillGraduationSchema = z.object({
-  /** qualifying shots in the bucket before the block is judged */
+  /** qualifying shots in the bucket before the drill is re-measured */
   remeasureShots: z.number().int().positive(),
   /** fraction of the metric's gap-to-band that must close (0–1) */
   metricGapClosed: z.number().min(0).max(1),
@@ -79,7 +76,7 @@ export const DrillSchema = z.object({
   summary: z.string().min(1),
   /** metrics this drill is intended to move */
   targets: z.array(DrillTargetMetricSchema).min(1),
-  /** failure modes it is indicated for — the prescription matcher's key */
+  /** failure modes it is indicated for */
   addresses: z.array(DrillFailureModeSchema).min(1),
   /** how to run it; the coach may reframe but not contradict this */
   protocol: z.string().min(1),

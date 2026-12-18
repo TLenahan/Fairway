@@ -21,7 +21,7 @@ export interface AppServices {
   monitor: MonitorService;
   wrist: WristService;
   data: DataStore;
-  /** concrete engine — the extra optional params (clubs, baselines) matter here */
+  /** concrete engine — the extra optional params (clubs) matter here */
   analytics: {
     summarizeSession: typeof summarizeSession;
     summarizeClub: typeof summarizeClub;

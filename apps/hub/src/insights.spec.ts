@@ -1,12 +1,17 @@
 import { join } from 'node:path';
 
 import { openNodeDatabase } from '@golf/data/node';
-import { InsightsWire } from '@golf/insights';
 import { FakeTcpFactory, FakeUdpFactory } from '@golf/monitor/testing';
-import { Environment, FlightResult, MeasuredShot } from '@golf/types';
+import {
+  Environment,
+  FlightResult,
+  MeasuredShot,
+  practiceDayOf,
+} from '@golf/types';
 
 import { startHubServer } from './server';
 import { createHubServices } from './services';
+import { HubInsightsPayload } from './shared/protocol';
 
 /**
  * The /api/insights seam end to end: real SQLite, the real hub composition
@@ -75,7 +80,7 @@ const flight = (i: number): FlightResult => ({
 });
 
 describe('GET /api/insights', () => {
-  it('serves the engine wire for the persisted shot history', async () => {
+  it('holds the engine wire until today is ended, then serves it', async () => {
     const db = openNodeDatabase(':memory:');
     const services = await createHubServices({
       db,
@@ -110,7 +115,6 @@ describe('GET /api/insights', () => {
       environment: ENVIRONMENT,
       uiDir: join(__dirname, 'renderer'),
       port: 0,
-      host: '127.0.0.1',
     });
     const address = server.server.address();
     if (address === null || typeof address === 'string') {
@@ -118,11 +122,24 @@ describe('GET /api/insights', () => {
     }
     const base = `http://127.0.0.1:${address.port}`;
 
+    // today has a visit and isn't ended: Insights wait (§10 row 11)
+    const held = await fetch(`${base}/api/insights`);
+    expect(held.status).toBe(200);
+    const heldPayload: HubInsightsPayload = await held.json();
+    expect(heldPayload).toEqual({ held: true });
+
+    await services.data.setPracticeDayEnded(
+      practiceDayOf(Date.now()),
+      Date.now(),
+    );
     const response = await fetch(`${base}/api/insights`);
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('application/json');
 
-    const wire: InsightsWire = await response.json();
+    const payload: HubInsightsPayload = await response.json();
+    if (payload.held)
+      throw new Error('insights still held after the day ended');
+    const wire = payload.insights;
     expect(Array.isArray(wire.findings)).toBe(true);
     const bucket = wire.buckets.find(
       (b) => b.club_id === club.id && b.intent === 'stock',

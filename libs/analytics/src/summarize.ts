@@ -1,7 +1,5 @@
 import {
   AnalyticsEngine,
-  Baseline,
-  BaselineGap,
   Club,
   ClubSummary,
   Environment,
@@ -15,16 +13,6 @@ import { computeDispersion, LandingPoint } from './dispersion';
 import { computeGapping } from './gapping';
 import { METRIC_KEYS, MetricKey, metricValue } from './metric-keys';
 import { computeMetricStat, mean } from './stats';
-
-export interface SummarizeClubOptions {
-  /**
-   * Curated, cited reference numbers for this club's category/level. When
-   * provided, `baselineGap.perMetricDelta` = golfer mean − baseline value
-   * over the metric keys present on BOTH sides; otherwise `baselineGap` is
-   * null. Baselines are never generated here.
-   */
-  baseline?: Baseline;
-}
 
 const measuredValues = (shots: ShotRecord[], key: MetricKey): number[] =>
   shots.flatMap((shot) => {
@@ -48,24 +36,11 @@ const computePathFaceGap = (shots: ShotRecord[]): number | null => {
   return mean(pairs.map((p) => p.face)) - mean(pairs.map((p) => p.path));
 };
 
-const computeBaselineGap = (
-  metrics: Record<string, MetricStat>,
-  baseline: Baseline,
-): BaselineGap => {
-  const perMetricDelta: Record<string, number> = {};
-  for (const [key, baselineValue] of Object.entries(baseline.metrics)) {
-    const stat: MetricStat | undefined = metrics[key];
-    if (stat !== undefined) perMetricDelta[key] = stat.mean - baselineValue;
-  }
-  return { source: baseline.source, level: baseline.level, perMetricDelta };
-};
-
 /** Core per-club aggregation over shots already filtered to non-discarded. */
 const buildClubSummary = (
   clubId: string,
   clubName: string,
   shots: ShotRecord[],
-  baseline: Baseline | undefined,
   focusNote: string | null = null,
 ): ClubSummary => {
   const metrics: Record<string, MetricStat> = {};
@@ -93,8 +68,6 @@ const buildClubSummary = (
     contact: computeContact(shots),
     pathFaceGapDeg: computePathFaceGap(shots),
     carryM,
-    baselineGap:
-      baseline === undefined ? null : computeBaselineGap(metrics, baseline),
   };
 };
 
@@ -105,13 +78,10 @@ const buildClubSummary = (
  * `summarizeSession` resolves real names via its `clubs` parameter (the app
  * always passes it).
  */
-export const summarizeClub = (
-  shots: ShotRecord[],
-  opts?: SummarizeClubOptions,
-): ClubSummary => {
+export const summarizeClub = (shots: ShotRecord[]): ClubSummary => {
   const clubId = shots.length > 0 ? shots[0].clubId : '';
   const active = shots.filter((shot) => !shot.discarded);
-  return buildClubSummary(clubId, clubId, active, opts?.baseline);
+  return buildClubSummary(clubId, clubId, active);
 };
 
 /**
@@ -147,7 +117,6 @@ export const summarizeSession = (
       clubId,
       clubById.get(clubId)?.name ?? clubId,
       clubShots,
-      undefined,
       clubById.get(clubId)?.focusNote ?? null,
     ),
   );

@@ -81,18 +81,11 @@ function weightedSd(
   return sw === 0 ? 0 : Math.sqrt(acc / sw);
 }
 
-/** sessionId → EWMA age: distinct sessions ordered by max shot ts,
-    age 0 = most recent session. */
-function sessionAges(shots: readonly InsightShot[]): Map<string, number> {
-  const maxTs = new Map<string, number>();
-  for (const s of shots) {
-    const prev = maxTs.get(s.sessionId);
-    if (prev === undefined || s.ts > prev) maxTs.set(s.sessionId, s.ts);
-  }
-  const ordered = [...maxTs.entries()].sort((a, b) => b[1] - a[1]);
-  const ages = new Map<string, number>();
-  ordered.forEach(([sessionId], index) => ages.set(sessionId, index));
-  return ages;
+/** practiceDay → EWMA age: distinct practice days, newest first, age 0 =
+    the most recent day. Six visits on one day share one age. */
+function practiceDayAges(shots: readonly InsightShot[]): Map<string, number> {
+  const days = [...new Set(shots.map((s) => s.practiceDay))].sort().reverse();
+  return new Map(days.map((day, index) => [day, index]));
 }
 
 /** Non-null carries ordered by shot ts ascending. */
@@ -132,8 +125,9 @@ export function computeReferenceBaseline(
 /**
  * Dispersion baseline over EVERY shot in the bucket (§6.3) — the brand
  * guarantees the input is unfiltered and no quality filter is applied here.
- * Sigmas are EWMA-recency-weighted by session (weight = ewmaWeight(age,
- * halfLifeSessions)), so the same values in older sessions contribute less.
+ * Sigmas are EWMA-recency-weighted by practice day (weight = ewmaWeight(age,
+ * halfLifePracticeDays)), so the same values on older days contribute less.
+ * For display only: the training program's baselines never fade.
  * Null for untagged (quarantine) or empty buckets. A metric sigma needs
  * >= 3 non-null values; strikeScatterMm needs >= 5 strike locations.
  */
@@ -143,10 +137,10 @@ export function computeDispersionBaseline(
 ): DispersionBaseline | null {
   if (bucket.key.intent === 'untagged' || bucket.shots.length === 0) return null;
 
-  const ages = sessionAges(bucket.shots);
-  const halfLife = config.ewma.halfLifeSessions;
+  const ages = practiceDayAges(bucket.shots);
+  const halfLife = config.ewma.halfLifePracticeDays;
   const weightOf = (s: InsightShot): number =>
-    ewmaWeight(ages.get(s.sessionId) ?? 0, halfLife);
+    ewmaWeight(ages.get(s.practiceDay) ?? 0, halfLife);
 
   const perMetric: Partial<Record<InsightMetricKey, number>> = {};
   for (const key of METRIC_KEYS) {

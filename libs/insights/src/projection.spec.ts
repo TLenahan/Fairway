@@ -1,4 +1,10 @@
-import { ShotRecord, WristCoachAngles, WristKeyframe, WristShot } from '@golf/types';
+import {
+  DEFAULT_SHOT_TAGS,
+  ShotRecord,
+  WristCoachAngles,
+  WristKeyframe,
+  WristShot,
+} from '@golf/types';
 
 import { toInsightShot } from './projection';
 
@@ -46,6 +52,7 @@ const shot = (wrist?: WristShot): ShotRecord => ({
   shotGuid: 'guid-1',
   capturedAt: 1000,
   discarded: false,
+  ...DEFAULT_SHOT_TAGS,
   intent: 'stock',
   warmup: false,
   measured: {
@@ -91,6 +98,17 @@ const shot = (wrist?: WristShot): ShotRecord => ({
 });
 
 describe('toInsightShot', () => {
+  it('stamps the local practice day the shot was hit on', () => {
+    const late = new Date(2026, 11, 17, 23, 50).getTime();
+    const early = new Date(2026, 11, 18, 0, 10).getTime();
+    expect(
+      toInsightShot({ ...shot(), capturedAt: late }, 'iron').practiceDay,
+    ).toBe('2026-12-17');
+    expect(
+      toInsightShot({ ...shot(), capturedAt: early }, 'iron').practiceDay,
+    ).toBe('2026-12-18');
+  });
+
   it('leaves wrist metrics null when no swing joined', () => {
     const out = toInsightShot(shot(), 'iron');
     expect(out.wristExtTop).toBeNull();

@@ -3,7 +3,6 @@ import {
   DrillRep,
   FlightResult,
   MeasuredShot,
-  TrainingBlock,
   WristShot,
 } from '@golf/types';
 
@@ -150,25 +149,6 @@ const clipInput = (
   sync: 'coarse',
   impactOffsetMs: null,
   capturedAt: 5_000,
-  ...overrides,
-});
-
-/** A finding-sourced block by default; overrides make it a program block. */
-const trainingBlockInput = (
-  overrides: Partial<Omit<TrainingBlock, 'id' | 'createdAt'>> = {},
-): Omit<TrainingBlock, 'id' | 'createdAt'> => ({
-  source: 'finding',
-  findingKey: 'club-1|stock|thin|carryM',
-  drillId: 'ladder',
-  drillVersion: 1,
-  clubId: null,
-  intent: 'stock',
-  tolerance: null,
-  remeasureShots: 20,
-  status: 'active',
-  startedAt: 500,
-  resolvedAt: null,
-  resolutionNote: null,
   ...overrides,
 });
 
@@ -440,6 +420,221 @@ describe('createDataStore', () => {
     expect(read.warmup).toBe(false);
   });
 
+  it('round-trips the full call, show-after and ball tags; old-style inserts take the defaults', async () => {
+    const { store } = await build();
+    const club = await store.createClub({
+      name: '7 Iron',
+      category: 'iron',
+      swingTag: 'full',
+      loftDeg: 34,
+      notes: null,
+      tracerColor: null,
+      focusNote: null,
+      archived: false,
+    });
+    const session = await store.createSession({
+      name: null,
+      notes: null,
+      startedAt: 1,
+      environment: env,
+    });
+    await store.insertShot(session.id, club.id, measured('g-1'), null);
+    const called = await store.insertShot(
+      session.id,
+      club.id,
+      measured('g-2'),
+      null,
+      {
+        intent: 'fade',
+        callHeight: 'low',
+        callTargetM: 140,
+        showAfter: 'visit',
+        ballModel: 'Pro V1',
+        ballTempC: 9.5,
+      },
+    );
+    await store.setShotGuess(called.id, 'left', 'short');
+
+    const [plain, read] = await store.listShots(session.id);
+    expect(plain).toMatchObject({
+      callHeight: 'stock',
+      callTargetM: null,
+      guessSide: null,
+      guessDepth: null,
+      showAfter: 'ball',
+      ballModel: null,
+      ballTempC: null,
+    });
+    expect(read).toMatchObject({
+      intent: 'fade',
+      callHeight: 'low',
+      callTargetM: 140,
+      guessSide: 'left',
+      guessDepth: 'short',
+      showAfter: 'visit',
+      ballModel: 'Pro V1',
+      ballTempC: 9.5,
+    });
+  });
+
+  it('keeps a planned visit on its session, and each ball its number and test flag', async () => {
+    const { store } = await build();
+    await seedDefaultClubs(store);
+    const [club] = await store.listClubs();
+    const visit = await store.createSession({
+      name: null,
+      notes: null,
+      startedAt: 1,
+      environment: env,
+      visitKind: 'check',
+      visitIndex: 2,
+    });
+    await store.insertShot(visit.id, club.id, measured('g-1'), null, {
+      visitBall: 1,
+      testBall: true,
+    });
+    const plain = await store.createSession({
+      name: null,
+      notes: null,
+      startedAt: 2,
+      environment: env,
+    });
+    expect(await store.getSession(visit.id)).toMatchObject({
+      visitKind: 'check',
+      visitIndex: 2,
+    });
+    expect(await store.getSession(plain.id)).toMatchObject({
+      visitKind: null,
+      visitIndex: null,
+    });
+    const [shot] = await store.listShots(visit.id);
+    expect(shot).toMatchObject({ visitBall: 1, testBall: true });
+  });
+
+  it('keeps a focus, its cues and a work visit’s cue and tap; one focus at a time', async () => {
+    const { store } = await build();
+    await seedDefaultClubs(store);
+    const [club] = await store.listClubs();
+    const focus = await store.createFocus({
+      clubId: club.id,
+      move: 'path',
+      miss: 'startLine',
+      target: 1,
+      targetFrom: 'good-balls',
+      baselineMornings: [3, 2.9],
+      baselineBalls: [10, 9],
+      baselineSpread: 1.2,
+      startedDay: '2027-01-04',
+    });
+    await expect(
+      store.createFocus({ ...focus, startedDay: '2027-01-05' }),
+    ).rejects.toThrow();
+    expect(await store.listFocuses()).toEqual([focus]);
+    const cue = await store.createCue({
+      focusId: focus.id,
+      text: 'swing to right field',
+      role: 'pick',
+      decidedOn: '2027-01-04',
+      reason: null,
+    });
+    expect(await store.listCues(focus.id)).toEqual([cue]);
+    const visit = await store.createSession({
+      name: null,
+      notes: null,
+      startedAt: 5,
+      environment: env,
+      visitKind: 'work',
+      visitIndex: 2,
+      cueId: cue.id,
+    });
+    await store.setCueInHead(visit.id, 'other');
+    expect(await store.getSession(visit.id)).toMatchObject({
+      cueId: cue.id,
+      cueInHead: 'other',
+    });
+    await store.endFocus(focus.id, 'parked');
+    const [ended] = await store.listFocuses();
+    expect(ended.endReason).toBe('parked');
+    expect(ended.endedAt).not.toBeNull();
+    // a new one may start once it has ended
+    await store.createFocus({ ...focus, startedDay: '2027-01-09' });
+  });
+
+  it('keeps an experiment, its one prediction, its targets and the balls hit at them', async () => {
+    const { store } = await build();
+    await seedDefaultClubs(store);
+    const [club] = await store.listClubs();
+    const exp = await store.createExperiment(1, 'B');
+    // a second start of a running question is refused
+    await expect(store.createExperiment(1, 'A')).rejects.toThrow();
+    const target = await store.insertWedgeTarget({
+      experimentId: exp.id,
+      day: '2026-12-18',
+      clubId: club.id,
+      carryM: 45.72,
+      option: 'B',
+      slot: 2,
+    });
+    const session = await store.createSession({
+      name: null,
+      notes: null,
+      startedAt: 1,
+      environment: env,
+    });
+    await store.insertShot(session.id, club.id, measured('w-1'), null, {
+      wedgeTargetId: target.id,
+    });
+    const [listed] = await store.listExperiments();
+    expect(listed).toMatchObject({
+      question: 1,
+      prediction: 'B',
+      endedAt: null,
+    });
+    await store.endExperiment(exp.id);
+    expect((await store.listExperiments())[0].endedAt).not.toBeNull();
+    expect(await store.listWedgeTargets()).toEqual([target]);
+    // and a second target for the same visit on the same day
+    await expect(
+      store.insertWedgeTarget({
+        experimentId: exp.id,
+        day: '2026-12-18',
+        clubId: club.id,
+        carryM: 60,
+        option: 'A',
+        slot: 2,
+      }),
+    ).rejects.toThrow();
+    const [shot] = await store.listShots(session.id);
+    expect(shot.wedgeTargetId).toBe(target.id);
+  });
+
+  it('tags a practice day normal or off and ends it, each without touching the other', async () => {
+    const { store } = await build();
+    expect(await store.getPracticeDay('2026-12-17')).toBeNull();
+    await store.setPracticeDayTag('2026-12-17', 'off');
+    expect(await store.getPracticeDay('2026-12-17')).toEqual({
+      day: '2026-12-17',
+      dayTag: 'off',
+      endedAt: null,
+    });
+    await store.setPracticeDayEnded('2026-12-17', 5000);
+    await store.setPracticeDayTag('2026-12-17', 'normal');
+    expect(await store.getPracticeDay('2026-12-17')).toEqual({
+      day: '2026-12-17',
+      dayTag: 'normal',
+      endedAt: 5000,
+    });
+    await store.setPracticeDayTag('2026-12-17', null);
+    await store.setPracticeDayEnded('2026-12-17', null);
+    expect(await store.getPracticeDay('2026-12-17')).toEqual({
+      day: '2026-12-17',
+      dayTag: null,
+      endedAt: null,
+    });
+    await store.setPracticeDayEnded('2026-12-18', 7000);
+    expect((await store.getPracticeDay('2026-12-18'))?.endedAt).toBe(7000);
+  });
+
   it('soft-deletes via the discarded flag', async () => {
     const { store } = await build();
     const club = await store.createClub({
@@ -664,9 +859,21 @@ describe('createDataStore', () => {
       coach: {
         status: 'ok',
         keyframes: {
-          setup: { extensionDeg: 24.04, deviationDeg: -2.51, rotationDeg: -1.02 },
-          top: { extensionDeg: 35.52, deviationDeg: -16.03, rotationDeg: -34.05 },
-          impact: { extensionDeg: 2.01, deviationDeg: 19.48, rotationDeg: 12.53 },
+          setup: {
+            extensionDeg: 24.04,
+            deviationDeg: -2.51,
+            rotationDeg: -1.02,
+          },
+          top: {
+            extensionDeg: 35.52,
+            deviationDeg: -16.03,
+            rotationDeg: -34.05,
+          },
+          impact: {
+            extensionDeg: 2.01,
+            deviationDeg: 19.48,
+            rotationDeg: 12.53,
+          },
           peakDownExtensionDeg: 38.11,
         },
       },
@@ -675,121 +882,6 @@ describe('createDataStore', () => {
     const listed = await store.listWristSwings(session.id);
     expect(listed).toEqual([earlier, later]);
     expect(await store.listWristSwings('nope')).toEqual([]);
-  });
-
-  it('round-trips training blocks — the issued tolerance band survives verbatim', async () => {
-    const { store } = await build();
-    const wedge = await store.createClub({
-      name: '56°',
-      category: 'wedge',
-      swingTag: 'full',
-      loftDeg: 56,
-      notes: null,
-      tracerColor: null,
-      focusNote: null,
-      archived: false,
-    });
-
-    // finding-sourced: bucketed, with the band derived from the user's own
-    // great-shot baseline at issue time (§6.10)
-    const prescribed = await store.insertTrainingBlock(
-      trainingBlockInput({
-        findingKey: `${wedge.id}|stock|thin|carryM`,
-        clubId: wedge.id,
-        tolerance: {
-          metric: 'carryM',
-          center: 74.2,
-          halfWidth: 3.5,
-          nGreat: 12,
-        },
-      }),
-    );
-    // program-sourced: no finding, no bucket, no band
-    const planned = await store.insertTrainingBlock(
-      trainingBlockInput({
-        source: 'program',
-        findingKey: null,
-        drillId: 'gate-tempo',
-        drillVersion: 2,
-        clubId: null,
-        intent: null,
-        remeasureShots: 30,
-        startedAt: 600,
-      }),
-    );
-
-    const blocks = await store.listTrainingBlocks();
-    expect(blocks).toEqual([prescribed, planned]);
-
-    expect(blocks[0].source).toBe('finding');
-    expect(blocks[0].findingKey).toBe(`${wedge.id}|stock|thin|carryM`);
-    expect(blocks[0].clubId).toBe(wedge.id);
-    expect(blocks[0].intent).toBe('stock');
-    expect(blocks[0].drillVersion).toBe(1);
-    expect(blocks[0].remeasureShots).toBe(20);
-    expect(blocks[0].tolerance).toEqual({
-      metric: 'carryM',
-      center: 74.2,
-      halfWidth: 3.5,
-      nGreat: 12,
-    });
-    expect(blocks[0].resolvedAt).toBeNull();
-    expect(blocks[0].resolutionNote).toBeNull();
-
-    expect(blocks[1].findingKey).toBeNull();
-    expect(blocks[1].clubId).toBeNull();
-    expect(blocks[1].intent).toBeNull();
-    expect(blocks[1].tolerance).toBeNull();
-    expect(blocks[1].drillId).toBe('gate-tempo');
-    expect(blocks[1].drillVersion).toBe(2);
-  });
-
-  it('updateTrainingBlockStatus stamps the verdict, resolution time and note', async () => {
-    const { store } = await build();
-    const block = await store.insertTrainingBlock(trainingBlockInput());
-    expect(block.status).toBe('active');
-
-    await store.updateTrainingBlockStatus(
-      block.id,
-      'graduated',
-      9_000,
-      'carry IQR 8.1 → 3.4 yd over 20 shots',
-    );
-    const [read] = await store.listTrainingBlocks();
-    expect(read.status).toBe('graduated');
-    // the caller's timestamp, not the write's clock
-    expect(read.resolvedAt).toBe(9_000);
-    expect(read.resolutionNote).toBe('carry IQR 8.1 → 3.4 yd over 20 shots');
-  });
-
-  it('listTrainingBlocks filters by status and orders by createdAt', async () => {
-    const { store } = await build();
-    const first = await store.insertTrainingBlock(trainingBlockInput());
-    const escalated = await store.insertTrainingBlock(
-      trainingBlockInput({
-        findingKey: 'club-2|stock|thin|carryM',
-        status: 'escalated',
-        resolvedAt: 800,
-        resolutionNote: 'window closed, no movement',
-      }),
-    );
-    const third = await store.insertTrainingBlock(
-      trainingBlockInput({ findingKey: 'club-3|stock|thin|carryM' }),
-    );
-
-    expect(await store.listTrainingBlocks()).toEqual([
-      first,
-      escalated,
-      third,
-    ]);
-    expect(await store.listTrainingBlocks({ status: 'active' })).toEqual([
-      first,
-      third,
-    ]);
-    expect(await store.listTrainingBlocks({ status: 'escalated' })).toEqual([
-      escalated,
-    ]);
-    expect(await store.listTrainingBlocks({ status: 'abandoned' })).toEqual([]);
   });
 
   it('round-trips clips per shot and per session, capturedAt ascending', async () => {
@@ -844,6 +936,13 @@ describe('createDataStore', () => {
     expect(await store.listClipsByShot(second.id)).toEqual([later]);
     expect(await store.listClips(session.id)).toEqual([dtl, faceOn, later]);
     expect(await store.listClips('nope')).toEqual([]);
+    expect(await store.listClipsBefore(9_000)).toEqual([dtl, faceOn]);
+    await store.deleteClip(faceOn.id);
+    expect(await store.listClipsBefore(9_001)).toEqual([dtl, later]);
+    // the shot stays
+    expect((await store.listShots(session.id)).map((s) => s.id)).toContain(
+      first.id,
+    );
     expect(await store.getClip(dtl.id)).toEqual(dtl);
     expect(await store.getClip('nope')).toBeNull();
   });
@@ -866,8 +965,18 @@ describe('createDataStore', () => {
       startedAt: 1,
       environment: env,
     });
-    const first = await store.insertShot(session.id, club.id, measured('f-1'), null);
-    const second = await store.insertShot(session.id, club.id, measured('f-2'), null);
+    const first = await store.insertShot(
+      session.id,
+      club.id,
+      measured('f-1'),
+      null,
+    );
+    const second = await store.insertShot(
+      session.id,
+      club.id,
+      measured('f-2'),
+      null,
+    );
 
     const a = await store.insertImpactFrames({
       shotId: first.id,

@@ -3,7 +3,16 @@ import { z } from 'zod';
 import { Club } from './club';
 import { DiscoveredDevice } from './device';
 import { DrillPlan, DrillRepFeedback, DrillRung } from './drill';
-import { ConnectionState, ShotIntent } from './enums';
+import {
+  CallHeight,
+  ConnectionState,
+  DayTag,
+  GuessDepth,
+  GuessSide,
+  ShotIntent,
+  ShowAfter,
+  VisitKind,
+} from './enums';
 import { Environment, Session } from './session';
 import { MeasuredShot, ShotRecord } from './shot';
 import { WristConnectionState, WristDevice, WristHold } from './wrist';
@@ -21,8 +30,55 @@ export interface LiveSlice {
   lastShot: MeasuredShot | null;
   sessionShots: ShotRecord[]; // shots in the active session, newest first
 }
+/**
+ * From one ball of a planned visit on: the club, the called carry and when
+ * the numbers show, and the wedge-game target the balls are hit at. A
+ * wedge-game visit has two: yesterday's target's test balls, then today's.
+ */
+export interface VisitStep {
+  fromBall: number;
+  clubId: string;
+  /** the carry the ball is called at; null leaves the golfer's own call */
+  targetM: number | null;
+  showAfter: ShowAfter;
+  wedgeTargetId: string | null;
+}
+
+/** A planned visit being hit (training design §1). */
+export interface ActiveVisit {
+  kind: VisitKind;
+  /** its place in the day */
+  index: number;
+  /** the visit ends itself after this many balls; null = any number */
+  balls: number | null;
+  /** ball numbers that are test balls: stamped as a stock call */
+  testBalls: readonly number[];
+  /** when its balls' numbers show */
+  showAfter: ShowAfter;
+  /** after this ball the wrist sensor is re-strapped and recalibrated */
+  restrapAfterBall: number | null;
+  /** ball by ball, where the visit sets club, call and showing itself */
+  steps?: readonly VisitStep[];
+  /** a work visit's cue: its balls after the test balls are hit humming it */
+  cue?: { id: string; text: string } | null;
+}
+
+/** The step a visit's ball falls in; null when the visit has none. */
+export function visitStepFor(
+  visit: ActiveVisit,
+  ball: number,
+): VisitStep | null {
+  let found: VisitStep | null = null;
+  for (const step of visit.steps ?? []) {
+    if (step.fromBall <= ball) found = step;
+  }
+  return found;
+}
+
 export interface StartSessionOptions {
   defaultIntent?: ShotIntent;
+  /** the day plan's visit this session is; active from its first ball */
+  visit?: ActiveVisit;
   /**
    * Declares the session a focused block on this club, and activates it.
    * Omitted = a mixed session on whatever club is in hand.
@@ -30,13 +86,47 @@ export interface StartSessionOptions {
   focusClubId?: string;
 }
 
+/** The rest of the call stamped on each incoming ball; `activeIntent` is its
+    shape. A target carry of null = no target called. */
+export interface ActiveCall {
+  height: CallHeight;
+  targetM: number | null;
+}
+
+/** The ball in use, stamped on each shot; null = not said. */
+export interface BallInUse {
+  model: string | null;
+  tempC: number | null;
+}
+
+/** The ball every shot is tagged with unless changed (decision 11). */
+export const DEFAULT_BALL_MODEL = 'Pro V1x Left Dash';
+
 export interface ActiveSessionSlice {
   session: Session | null;
   activeClub: Club | null;
   /** intent stamped onto every incoming shot (Insights §6.1); starts at the
       session's defaultIntent, changeable mid-session via setActiveIntent */
   activeIntent: ShotIntent;
+  activeCall: ActiveCall;
+  /** when each new ball's numbers show: straight away, or after its visit */
+  showAfter: ShowAfter;
+  ball: BallInUse;
   startSession(env: Environment, opts?: StartSessionOptions): Promise<void>;
+  /**
+   * Start one of the day's planned visits: a session on `clubId` (the club
+   * in hand when null), tagged with the visit. Each ball gets its number in
+   * the visit; test balls are stamped as a stock call; the visit's own
+   * show-after applies; after its last ball the visit ends itself, leaving
+   * its balls on screen until the next session starts.
+   */
+  startVisit(
+    env: Environment,
+    visit: ActiveVisit,
+    clubId: string | null,
+  ): Promise<void>;
+  /** the planned visit being hit; null outside one */
+  activeVisit: ActiveVisit | null;
   endSession(): Promise<void>;
   /**
    * Re-tags; reconfigures the sensor only if the mode changes. Allowed at any
@@ -52,6 +142,34 @@ export interface ActiveSessionSlice {
   /** per-shot override / warmup re-tag — persists, then patches sessionShots */
   setShotIntent(shotId: string, intent: ShotIntent): Promise<void>;
   setShotWarmup(shotId: string, warmup: boolean): Promise<void>;
+  setActiveCall(call: ActiveCall): void;
+  setShowAfter(showAfter: ShowAfter): void;
+  setBall(ball: BallInUse): void;
+  /** the golfer's guess for a ball, before its numbers show */
+  setShotGuess(
+    shotId: string,
+    side: GuessSide | null,
+    depth: GuessDepth | null,
+  ): Promise<void>;
+  /** tag today's practice day (local date) normal or off; null clears it */
+  setDayTag(tag: DayTag | null): Promise<void>;
+  /** today's tag, as last read or set */
+  dayTag: DayTag | null;
+  /**
+   * End today's practice (training design §10 row 11): ends the session and
+   * marks the day ended, which is what releases the coach recap and the
+   * Insights panel. Returns the day ended (YYYY-MM-DD): the open visit's
+   * day, else today. Null when that day was already ended, so nothing runs
+   * twice. A session started later that day opens it again.
+   */
+  endPracticeDay(): Promise<string | null>;
+  /**
+   * After a restart: today's tag and whether it was ended, from the store,
+   * and the ball of the last shot hit (its temperature is today's to set).
+   */
+  restoreDay(): Promise<void>;
+  /** when today was ended in this run of the store; null while it's open */
+  dayEndedAt: number | null;
 }
 
 /** Wrist sensor connection, mirrored into the store like ConnectionSlice.

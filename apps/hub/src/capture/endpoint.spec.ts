@@ -27,6 +27,44 @@ describe('capture endpoints', () => {
     await h.close();
   });
 
+  it('files impact as exact only when the camera found it in its sound', async () => {
+    const open = () =>
+      h.deps.registry.open({
+        shotId: h.shot.id,
+        sessionId: h.sessionId,
+        source: 'phone',
+        view: 'down_the_line',
+      });
+    const heard = await upload(
+      h.base,
+      open().id,
+      Buffer.from('a'),
+      '&impactOffsetMs=3000&impactFrom=sound',
+    );
+    expect(await heard.json()).toMatchObject({
+      sync: 'fine',
+      impactOffsetMs: 3000,
+    });
+    const guessed = await upload(
+      h.base,
+      open().id,
+      Buffer.from('b'),
+      '&impactOffsetMs=3000',
+    );
+    expect(await guessed.json()).toMatchObject({ sync: 'coarse' });
+    // no offset at all: nothing to call exact
+    const bare = await upload(
+      h.base,
+      open().id,
+      Buffer.from('c'),
+      '&impactFrom=sound',
+    );
+    expect(await bare.json()).toMatchObject({
+      sync: 'coarse',
+      impactOffsetMs: null,
+    });
+  });
+
   it('takes a clip against a live request and files it under that shot', async () => {
     const request = h.deps.registry.open({
       shotId: h.shot.id,
@@ -95,7 +133,9 @@ describe('capture endpoints', () => {
       source: 'phone',
       view: 'face_on',
     });
-    expect((await upload(h.base, request.id, Buffer.from('a'))).status).toBe(201);
+    expect((await upload(h.base, request.id, Buffer.from('a'))).status).toBe(
+      201,
+    );
 
     const second = await upload(h.base, request.id, Buffer.from('b'));
     expect(second.status).toBe(404);
@@ -176,8 +216,12 @@ describe('capture endpoints', () => {
     const byShot = await fetch(`${h.base}/api/clips?shotId=${h.shot.id}`);
     expect(((await byShot.json()) as { clips: Clip[] }).clips).toHaveLength(1);
 
-    const bySession = await fetch(`${h.base}/api/clips?sessionId=${h.sessionId}`);
-    expect(((await bySession.json()) as { clips: Clip[] }).clips).toHaveLength(1);
+    const bySession = await fetch(
+      `${h.base}/api/clips?sessionId=${h.sessionId}`,
+    );
+    expect(((await bySession.json()) as { clips: Clip[] }).clips).toHaveLength(
+      1,
+    );
 
     expect((await fetch(`${h.base}/api/clips`)).status).toBe(400);
     expect(
@@ -200,7 +244,9 @@ describe('capture endpoints', () => {
     expect(whole.status).toBe(200);
     expect(whole.headers.get('accept-ranges')).toBe('bytes');
     expect(whole.headers.get('content-type')).toBe('video/mp4');
-    expect(Buffer.from(await whole.arrayBuffer()).toString()).toBe('0123456789');
+    expect(Buffer.from(await whole.arrayBuffer()).toString()).toBe(
+      '0123456789',
+    );
 
     const part = await fetch(`${h.base}/api/clips/${clip.id}/file`, {
       headers: { range: 'bytes=2-5' },
@@ -231,7 +277,9 @@ describe('capture endpoints', () => {
     rmSync(join(h.clipsDir, clip.path));
     // 410, not 404: the clip is real and the row is right, the file is what
     // went missing — a different problem with a different fix
-    expect((await fetch(`${h.base}/api/clips/${clip.id}/file`)).status).toBe(410);
+    expect((await fetch(`${h.base}/api/clips/${clip.id}/file`)).status).toBe(
+      410,
+    );
   });
 
   it('refuses to serve a path that climbs out of the clips directory', async () => {
@@ -294,9 +342,8 @@ describe('parseRange', () => {
 });
 
 describe('MAX_CLIP_BYTES', () => {
-  it('clears a phone swing clip by a wide margin', () => {
-    // a 6.5 s 1080p240 phone clip runs a few MB a second; even 110 MB is far
-    // above what one should be
+  it('clears a long 1080p120 clip by an order of magnitude', () => {
+    // a ~9 s 1080p120 clip runs 60–110 MB
     expect(MAX_CLIP_BYTES).toBeGreaterThan(110 * 1024 * 1024);
   });
 });

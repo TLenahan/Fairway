@@ -13,10 +13,10 @@ Companion docs: [INSIGHTS_AUDIT.md](INSIGHTS_AUDIT.md)
 |---|---|
 | 0 — Audit + core extraction | **Done.** The `@golf/*` lib layer already was the extraction; audit + reuse matrix in INSIGHTS_AUDIT.md |
 | 1 — Mac hub MVP | **Code-complete.** Awaiting the first live-hardware run |
-| 2 — Capture clients + clips | **Phone camera built** (iPhone, compile-checked, not yet run on the phone) — seam, phone client, UI playback. GoPro dropped (Tim, 2026-12-18). **No batch mode (Tim).** |
+| 2 — Capture clients + clips | **Phone camera built** (iPhone, 2026-12-18): camera-only port on the network, Bonjour, strike found by sound, clips follow the device's orientation, UI playback. Compiled, never run on the iPhone. GoPro dropped (Tim, 2026-12-18). **No batch mode (Tim).** |
 | 3 — Pose pipeline | **Body tracking built** (2026-12-18): the iPhone tracks the body in each clip with Apple Vision and the hub draws it over the video. Checked on the Mac against real clips; first phone run pending. No metrics yet, no club detector yet |
 | 4 — Analytics engine | **Done.** `@golf/insights`, 122 tests incl. planted-effect acceptance + negative control |
-| 5 — Insights UI / drills / LLM / MCP | **Done.** Coach narrative layer, findings feed, drill library + prescription loop, and the MCP server are all built and running |
+| 5 — Insights UI / drills / LLM / MCP | **Done.** Coach narrative layer, findings feed, drill library, and the MCP server are all built and running |
 | 6 — Address station | Not started. Vibrate bench parked (harness recipe in memory; hardware unverified) |
 
 ## What runs today
@@ -77,22 +77,10 @@ mined from, so `flipFlag` and the `'delivery'` low-smash cause were dead
 until the projection read them. Raw keyframe angles are the fallback for
 swings without a coach block, and stay null until a calibration run.
 
-**Drill library + prescription loop** (`@golf/program`): six curated drills
-in `libs/program/content/drills.json` (versioned). `prescribe()` turns
-findings into `TrainingBlock`s — one primitive shared by finding-driven
-prescriptions and calendar program work — gated so a pure bias never earns
-a drill (§6.6) and skipped when a tolerance band cannot be derived from the
-user's own great-shot baseline (§6.10). `evaluateBlock()` graduates only
-when both the target metric moved and the linked outcome improved.
-Persisted via migration v9 (`training_blocks`). The coach's drill
-allow-list derives from this library, so the two can never diverge.
-The loop RUNS: `GET /api/insights` triggers `runProgramLoop`, which
-persists new prescriptions and resolves closed windows, returns findings
-and blocks in one payload, and feeds the same object to the coach. It is
-safe on a GET only because it is idempotent by construction (prescribe
-skips covered findings; evaluation only resolves closed windows) — the
-integration test asserts a second run prescribes nothing. Blocks appear
-in the UI's Training panel.
+**Drill library** (`@golf/program`): the prescription loop (findings →
+training blocks → graduation) was removed on 2026-12-17 in favour of the
+training design's focus rules and proof steps; the drill library stays as the
+move list.
 
 **Club stickers → club delivery in the engine** (2026-12-17). Six metrics
 join `InsightMetricKey`: `clubPathDeg`, `faceAngleDeg`, `faceToPathDeg`,
@@ -116,9 +104,9 @@ outlives the request that starts it) and a visible error state. Drill ids
 resolve to display names server-side.
 
 **MCP server** (`@golf/mcp` + `apps/hub/src/mcp`): the practice history as MCP
-tools, so Claude Desktop / Claude Code can ask about it directly. Eight tools —
+tools, so Claude Desktop / Claude Code can ask about it directly. Seven tools —
 `list_clubs`, `list_sessions`, `query_shots`, `get_bucket_status`,
-`get_baseline`, `get_findings`, `get_training_blocks`, `get_recaps`. Point a
+`get_baseline`, `get_findings`, `get_recaps`. Point a
 client at `tools/fairway-mcp.sh` (the config snippet is in the script's header).
 
 Three properties hold it together:
@@ -127,8 +115,7 @@ Three properties hold it together:
   read-only better-sqlite3 connection to `~/.fairway/hub.db`, so a write fails
   at the driver rather than depending on every tool remembering not to. That
   is what makes it safe for a model to call these speculatively: exploring
-  "what happened to my 7 iron" cannot prescribe a training block as a side
-  effect. Prescribing stays in the hub, driven by real shots arriving.
+  "what happened to my 7 iron" cannot change anything as a side effect.
   The hub need not be running; both processes can be live at once.
 - **The engine is the only source of numbers.** Tools project and filter
   what `analyzeShots` computed — `query_shots` even reports the engine's
@@ -149,77 +136,61 @@ dual-format rather than growing that file. Tool failures come back as results
 with `isError`, not JSON-RPC errors, so the model sees a rejected argument and
 can fix it instead of the client swallowing it.
 
-**Capture seam** (`apps/hub/src/capture`, schema v11 `clips`): the hub side of
-Phase 2 — where a swing clip comes from, where it lands, and how it gets back
-out. One video client plugs into it: the phone swing camera. The EYE MINI
-image pull uses the same pending list for its impact frames.
+**Capture seam** (`apps/hub/src/capture`, schema v11 `clips`): where a swing
+clip comes from, where it lands, and how it gets back out. One video client
+plugs into it, the phone (the GoPro was dropped on 2026-12-18; its rows still
+read as `source: 'gopro'`).
 
-The load-bearing idea is that **capture is retrospective**. The phone holds a
-rolling pre-roll in its ring buffer and is triggered *after* the ball is struck, at monitor time T. So
-the hub already knows which shot it is asking about when it asks. A clip is
-therefore **assigned** to its shot, never joined to it: the hub mints a
-`CaptureRequest` naming the shot, the camera returns bytes quoting that id.
-Contrast the wrist sensor, which streams on its own clock and must be matched
-by nearest-neighbour (±1.5 s in `@golf/store`). The rule that falls out is that
-a clip with no live request is **rejected, not guessed at** — a clip filed
-against the wrong swing is worse than a missing one, because every pose metric
-Phase 3 derives from it would be attributed to a swing that did not produce it.
-
-A camera's whole loop is two calls:
+**Capture is retrospective.** The phone keeps a rolling 8 s buffer and is
+asked *after* the ball is struck, so the hub already knows which shot it is
+asking about. A clip is **assigned** to its shot through a `CaptureRequest`,
+never joined by timing, and a clip with no live request is **rejected, not
+guessed at**: a clip filed against the wrong swing is worse than none.
+The EYE MINI image pull uses the same pending list for its impact frames.
 
 ```
 GET  /api/clips/pending                              → live requests + the hub's clock (`now`)
-POST /api/clips?request=<id>&durationMs=&fps=&width=&height=[&impactOffsetMs=]
+POST /api/clips?request=<id>&durationMs=&fps=&width=&height=[&impactOffsetMs=&impactFrom=sound]
 GET  /api/clips?shotId=<id> | ?sessionId=<id>        → the UI's read side
 GET  /api/clips/<id>/file                            → Range-capable playback
 ```
 
-Polling rather than pushing because the hub cannot reliably reach a camera: a
-phone on the range moves between networks, and the EYE MINI image pull is a
-client inside the hub process. Both can ask; neither can be told. Requests are
-in-memory and single-use with a 120 s TTL — an unfulfilled ask is not history,
-and two files cannot both be the clip one request asked for.
+Only the first two, and the phone's pose upload, are served on the local
+network, on port 4272 (`handleCameraRequest`); the UI, the clip files, pose
+reads and `/ws` stay on 127.0.0.1, and `/ws` also refuses pages from other
+sites (`socketAllowed`).
+The hub announces the camera port on Bonjour as `_fairway-hub._tcp` (`dns-sd`
+on a Mac, `avahi-publish-service` on the Pi). Requests are in-memory and
+single-use with a 120 s TTL.
 
-Two invariants worth not breaking:
+- **`sync: 'fine'` only from the sound.** A clip whose impact the camera found
+  in its own audio (`impactFrom=sound` with an offset) is filed `fine`;
+  anything else is `coarse`.
+- **Bytes live under the data dir; the row stores a relative path**, and the
+  read side re-checks it stays inside the clips directory.
+- **Old clips are swept** (`clip-sweep.ts`): past the last 10 practice days
+  (setting `clipKeepPracticeDays`), row first, then file. Check visits' clips
+  are kept: model clips are cut from them. The shot data stays.
 
-- **Ingest never claims `sync: 'fine'`.** Whatever offset a client sends is
-  derived from when it was told to stop, which is the trigger-time estimate by
-  definition. Only a later impact-audio pass earns `fine`, through
-  `setClipImpactOffset` (Phase 0 audit, decision 6). `impactOffsetMs` is
-  nullable because 0 is a real answer — impact on the first frame — and cannot
-  double as "unknown".
-- **Bytes live under the data dir; the row stores a relative path**, so a
-  `FAIRWAY_DATA_DIR` move does not orphan every clip. The read side re-checks
-  that a path stays inside the clips directory: a row is only as trustworthy as
-  whatever wrote it, and serving arbitrary files off the hub's disk is not a
-  risk worth taking on that.
+Cameras are configured, not assumed: `HUB_CAMERAS=phone:down_the_line`. Unset
+means no cameras, no requests and no network port.
 
-Cameras are configured, not assumed:
-`HUB_CAMERAS=phone:down_the_line` (or `phone:face_on`, or both). Unset means no
-cameras and therefore no requests — a hub with nothing pointed at the bay should
-not spend every shot asking an empty room for a clip.
-
-**Phone swing camera** (`apps/fairway`, Settings › Swing camera; Tim, 2026-12-17,
-iPhone 15 Pro Max on a tripod): the only video camera client. A native module (`modules/swing-camera`, iOS only) films 1080p
-at up to 240 fps into rolling 1 s segment files, keeps the last 10 s, and on
-request cuts and joins the window around a shot without re-encoding.
-`src/features/camera/capture-loop.ts` is the loop: 5 s of run-up before the trigger and 1.5 s after, a request too old for
-the buffer is refused, and so is a clip with under 1.5 s of run-up. The phone
-places the trigger on its own clock from the `now` the pending list returns
-(offset measured at the round-trip midpoint each poll). The hub needs
-`HUB_CAMERAS=phone:face_on` (or `down_the_line`). Built and compile-checked
-only; not yet run on the phone (Tim: build only for now). Three review rounds,
-no open blockers or majors. To check on the first device run: dropped-frame
-count at 1080p240 (shown on screen), heat over a long session, exposure at
-1/240 s in the garage, that the joined HEVC clip plays everywhere, and that a
-clip with a short hole keeps its timing in tools that ignore mp4 edit lists.
-Known limit: one shot at a time, so a shot during a slow upload can be too old
-for the buffer and is skipped. Android not run — no Android camera module;
-the screen says iPhone only.
-
-**No GoPro** (Tim, 2026-12-18): the GoPro driver, its bench tool and
-GOPRO_CAPTURE.md are deleted. The phone is the only video camera. The hub no
-longer needs ffmpeg; it only stores what the phone sends.
+**Phone swing camera** (`apps/fairway`, Settings › Swing camera; training
+design §12): stand the phone on its tripod down the line, plug it in, leave
+Fairway open. It finds the hub on Bonjour (a typed address only if that
+fails), films 1080p at 120 fps into 1 s segments keeping the last 8 s, and polls
+every 0.5 s. For each request it listens for the strike in the 2 s before it saw
+the request (`impact.ts`: sudden, broadband, short, the first strong click, so
+the hub's sine cues and a louder ball-on-screen crack are passed over), cuts
+3 s before to 1 s after it without re-encoding, and uploads it as exact. No
+strike heard: the shot is skipped. Needs camera and microphone. iOS only.
+**Compiled for the simulator; never run on the iPhone, and the strike detector
+has only met synthetic sound** — a recorded garage strike is the next test
+fixture. Clips follow the way the phone is held (iOS 17+), and record at
+35 Mbit/s. To check on the first run: dropped frames (on screen), heat over a
+long session, exposure in the garage, and that the clip plays everywhere.
+Known limits: one shot at a time (a second within ~4–5 s is skipped),
+and the cut's first frame is exact only in players that honour mp4 edit lists.
 
 **Impact frames** (`apps/hub/src/capture/eye-mini`, `impact-frames.ts`,
 schema v13 `impact_frames`): the EYE MINI's own stills, pulled after every
@@ -341,9 +312,9 @@ costs jest nothing and every derived timing is exactly reproducible.
    needs a Full Disk Access grant while the repo is under `~/Documents`; and
    the face channels, which the Mini has not yet read off the stickers.
 2. **API key** for the first real coach recap (path above).
-3. **Phone camera first run** on the iPhone: build it onto the phone, film a
-   few shots with `HUB_CAMERAS=phone:down_the_line`, and check the clips land
-   and play on the hub. The checklist is under "Phone swing camera" above.
+3. **First phone camera run**: install Fairway on the iPhone (Xcode, his
+   signing team), start the hub with `HUB_CAMERAS=phone:down_the_line`, and
+   record a few strikes (one with a hub cue over it) as test fixtures.
 4. **Who owns `impactOffsetMs`** once the pose worker exists — Python writing
    it directly (and `setClipImpactOffset` gets deleted), or the hub keeping the
    column and Python writing only pose results. Recommendation and reasoning
@@ -374,12 +345,9 @@ already carries `great` plus each criterion — `smash`, `strike`, `startLine`,
 `lowSmashCause` when smash failed. It is computed from Mini and wrist data that
 lands with the shot.
 
-**The thing that makes a session not aimless is already in the data model.** An
-active `TrainingBlock` carries a `tolerance` — one `metric`, a `center` (the
-great-shot median at issue), a `halfWidth` band, and the `nGreat` it came from
-— plus `remeasureShots`. That is a live scoreboard: this shot in the band or
-not, "5 of 12" against a window that closes. Today it renders as a static panel
-that states the target once and then says nothing while the golfer hits.
+**Superseded 2026-12-17.** The training block this design leaned on for its
+one declared metric and band was removed with the prescription loop; the
+training design's focus rules and proof steps replace it.
 
 **The rule that keeps it honest: per-shot feedback REPORTS, it never
 PRESCRIBES.** Two separate reasons, and the distinction matters because they
@@ -390,14 +358,13 @@ pull in different directions:
   into the engine, which will not raise a finding without effect size, sessions
   and counts behind it, and will not prescribe for a pure bias at all.
 - But feedback on the ONE metric the golfer declared they are working on is
-  not that (Tim, 2026-07-31). The block scopes to a single metric by
+  not that (Tim, 2026-07-31). One focus scopes to a single metric by
   construction, so "did this shot hit the target" is one comparison against one
   declared number — not a shot evaluation. That is the mechanism practice runs
   on, and withholding it is what makes a session aimless.
 
 So: one shot in band is an **observation, not a verdict**. The running count is
-the signal, and `evaluateBlock`'s requirement that both the metric move and the
-outcome improve stays exactly as it is.
+the signal.
 
 **The one piece of real work**: `GET /api/insights` is an on-demand recompute
 over all history. Re-running the whole engine after every ball is not viable —
@@ -418,17 +385,15 @@ this needs a cheaper live path or a debounce.
    apply as written, while the cold-start, windowing and metric-key points
    still do.
 
-   **Built so far:** `BodyTracker.swift` runs Vision body pose over 3 s
-   before to 0.5 s after the trigger at up to 120 fps, in a queue behind the
+   **Built so far:** `BodyTracker.swift` runs Vision body pose over 1.5 s
+   before to 1 s after the strike at up to 120 fps, in a queue behind the
    capture loop (`pose-queue.ts`). The phone posts it to
    `POST /api/clips/<id>/pose` (`apps/hub/src/capture/pose.ts`), stored as
    `<clip>.pose.json` beside the video, and Impact review draws the skeleton
    (`renderer/pose-overlay.ts`). Next: the club detector (shaft, head, grip),
    then swing metrics from the joints. This is the front of the hardware
-   queue once the phone camera produces clips, since nothing yet reads one. The
-   impact-audio pass that earns a clip `sync: 'fine'` belongs here too — every
-   phone clip is `coarse` by construction, and it is the only thing that can
-   change that.
+   queue once the phone camera produces clips, since nothing yet reads one.
+   Phone clips arrive `fine`: the phone finds impact in their own sound.
 
    **Reads off disk** (Tim, 2026-07-31): both the clip bytes and the work list
    come straight from the data dir and `hub.db`, not over HTTP. The row stores
@@ -464,8 +429,8 @@ this needs a cheaper live path or a debounce.
    from the user's own great shots — that is why `nGreat` rides on the
    tolerance at all. For a pose metric that band cannot exist until pose has
    run over enough past great swings, so **pose's first job is backfilling
-   history, not live feedback**. §6.10 already refuses to prescribe when a band
-   is not derivable, so the system will not invent one; it just means the
+   history, not live feedback**. §6.10 never derives a band that the user's own
+   history cannot support, so the system will not invent one; it just means the
    ordering is capture → backfill → band derivable → live loop.
 
    **Window the frames.** A 9 s clip at 120 fps is 1080 frames, but the swing
@@ -530,6 +495,11 @@ this needs a cheaper live path or a debounce.
   this is the opposite call from the EYE MINI image pull, which goes over
   loopback HTTP on purpose so the seam keeps one shape; the worker is never a
   stand-in for a device, so it has no reason to.
+- **The phone finds the strike by its sound, and the hub opens only a camera
+  port** (training design §12, 2026-12-18). Impact from the clip's own audio
+  is exact, so clips are cut 3 s before to 1 s after it at 1080p120 and filed
+  `fine`. Port 4272 serves only the pending list and the clip and pose
+  uploads; the UI and its command socket never leave the hub's machine.
 - **Pose runs on the iPhone, with Apple Vision** (Tim, 2026-12-18). Replaces
   the Python pose worker below. The hub is moving to a Raspberry Pi, so the
   phone does the heavy work and the hub only stores and shows results. The
@@ -554,7 +524,7 @@ this needs a cheaper live path or a debounce.
 - Hub handedness is a constant (`right`) in `apps/hub/src/main.ts` —
   settings surface pending.
 - **The UI cannot tell "still working" from "never coming".** A shot whose
-  capture the phone refused — request went stale, pre-roll too short — shows
+  capture the phone refused — no strike heard, pre-roll too short — shows
   an empty Clip cell forever, identical to one still encoding. Harmless today;
   a lie the moment anything shows an "analyzing" state, so the terminal states
   (`capturing` / `analyzing` / `no clip — too late to catch it`) have to land

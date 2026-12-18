@@ -1,4 +1,4 @@
-import { FlightResult, MeasuredShot, ShotRecord } from '@golf/types';
+import { DEFAULT_SHOT_TAGS, FlightResult, MeasuredShot, ShotRecord } from '@golf/types';
 
 /**
  * Test-fixture builders (spec support only — not part of the public API).
@@ -97,6 +97,7 @@ export const buildShot = (overrides: ShotOverrides = {}): ShotRecord => {
     shotGuid: measured.shotGuid,
     capturedAt: overrides.capturedAt ?? 1700000000000 + counter,
     discarded: overrides.discarded ?? false,
+    ...DEFAULT_SHOT_TAGS,
     intent: 'untagged',
     warmup: false,
     measured,

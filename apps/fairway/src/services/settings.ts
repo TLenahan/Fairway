@@ -36,10 +36,11 @@ export const SettingsSchema = z.object({
   drillWedgeIds: z.array(z.string()).default([]),
   // wrist anatomical calibration from the flat+raise flow; null = uncalibrated
   wristCalibration: WristCalibrationSchema.nullable().default(null),
-  // swing-camera mode: where the hub is (e.g. http://192.168.1.20:4271) and
-  // which view this phone films; defaults keep older saved settings parsing
+  // swing-camera mode: a typed hub address, used only when Bonjour can't
+  // find the hub, and which view this phone films (down the line, §12);
+  // defaults keep older saved settings parsing
   cameraHubUrl: z.string().nullable().default(null),
-  cameraView: ClipViewSchema.default('face_on'),
+  cameraView: ClipViewSchema.default('down_the_line'),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
@@ -55,7 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
   drillWedgeIds: [],
   wristCalibration: null,
   cameraHubUrl: null,
-  cameraView: 'face_on',
+  cameraView: 'down_the_line',
 };
 
 const STORAGE_KEY = 'fairway.settings.v1';
