@@ -132,6 +132,9 @@ export class FocusPick {
     return this.serial(async () => {
       this.focus =
         (await this.data.listFocuses()).find((f) => f.endedAt === null) ?? null;
+      // a focus at work: no ranking. One waiting for tomorrow keeps the
+      // ranking it was chosen from, so its reasons stay as they were
+      if (this.focus && this.waiting() && this.ranked) return;
       if (this.focus && !this.waiting()) {
         this.ranked = null;
         this.key = '';
@@ -168,8 +171,12 @@ export class FocusPick {
         .join('|');
       if (key === this.key) return;
       this.key = key;
+      // the old ranking is of other mornings: nothing to pick from meanwhile
+      this.ranked = null;
       this.computing = this.rank(clubs, key).catch((err: unknown) => {
         console.error('[focus] ranking failed', err);
+        // tried again on the next refresh
+        if (this.key === key) this.key = '';
       });
     });
   }
@@ -188,7 +195,10 @@ export class FocusPick {
 
   private async rank(clubs: ClubBalls[], key: string): Promise<void> {
     const now = new Map<ClubBalls, Finish[]>();
-    for (const c of clubs) now.set(c, await this.flyAll(c, launchesNow(c)));
+    for (const c of clubs) {
+      now.set(c, await this.flyAll(c, launchesNow(c)));
+      if (this.key !== key) return;
+    }
     const priced: RankedMiss[] = [];
     for (const v of missVariants(clubs)) {
       const whatIf = await this.flyAll(v.club, whatIfLaunches(v));

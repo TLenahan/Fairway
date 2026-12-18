@@ -4,7 +4,7 @@ import { LaunchConditions, Move, ShotRecord } from '@golf/types';
 import { MOVES } from './focus';
 import { expectedShareInNext, priorGrid, SkillKind } from './learning-model';
 import { Rng } from './random';
-import { Finish, finishOf, Fly, patternLoss, ShotRole } from './strokes';
+import { Finish, patternLoss, ShotRole } from './strokes';
 
 /**
  * What to work on (training design §3 and §12): each main club's misses,
@@ -442,28 +442,4 @@ export function orderMisses(
     out[1] = first;
   }
   return out;
-}
-
-/** The main clubs' misses ranked, every flight flown here. */
-export function rankMisses(
-  clubs: readonly ClubBalls[],
-  fly: Fly,
-  rng: Rng,
-  settings: RankingSettings = RANKING_DEFAULTS,
-): RankedMiss[] {
-  const flown = (club: ClubBalls, launches: LaunchConditions[]): Finish[] =>
-    launches.map((l) => finishOf(fly(l), club.role));
-  const now = new Map(clubs.map((c) => [c, flown(c, launchesNow(c))]));
-  const out: RankedMiss[] = [];
-  for (const v of missVariants(clubs)) {
-    const priced = priceMiss(
-      v,
-      now.get(v.club) ?? [],
-      flown(v.club, whatIfLaunches(v, settings)),
-      rng,
-      settings,
-    );
-    if (priced) out.push(priced);
-  }
-  return orderMisses(out, settings);
 }

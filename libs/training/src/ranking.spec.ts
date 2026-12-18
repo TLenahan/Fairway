@@ -1,8 +1,18 @@
 import { DEFAULT_SHOT_TAGS, LaunchConditions, ShotRecord } from '@golf/types';
 
-import { normal, seededRng } from './random';
-import { rankMisses } from './ranking';
-import { Fly } from './strokes';
+import { normal, Rng, seededRng } from './random';
+import {
+  ClubBalls,
+  launchesNow,
+  missVariants,
+  orderMisses,
+  priceMiss,
+  RankedMiss,
+  RANKING_DEFAULTS,
+  RankingSettings,
+  whatIfLaunches,
+} from './ranking';
+import { finishOf, Fly } from './strokes';
 
 /** A plain flight: carry from ball speed, offline from start line and curve. */
 const fly: Fly = (l: LaunchConditions) => {
@@ -12,6 +22,29 @@ const fly: Fly = (l: LaunchConditions) => {
     l.sidespinRpm * 0.012;
   return { carryM, totalM: carryM * 1.08, offlineM };
 };
+
+/** Every miss priced and ordered, as the hub does it a slice at a time. */
+function rankMisses(
+  clubs: readonly ClubBalls[],
+  flyIt: Fly,
+  rng: Rng,
+  settings: RankingSettings = RANKING_DEFAULTS,
+): RankedMiss[] {
+  const flown = (club: ClubBalls, launches: LaunchConditions[]) =>
+    launches.map((l) => finishOf(flyIt(l), club.role));
+  const out: RankedMiss[] = [];
+  for (const v of missVariants(clubs)) {
+    const m = priceMiss(
+      v,
+      flown(v.club, launchesNow(v.club)),
+      flown(v.club, whatIfLaunches(v, settings)),
+      rng,
+      settings,
+    );
+    if (m) out.push(m);
+  }
+  return orderMisses(out, settings);
+}
 
 let n = 0;
 /** One 7-iron check ball: start line `dir`°, club path following it. */
