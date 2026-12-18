@@ -410,8 +410,13 @@ this needs a cheaper live path or a debounce.
    see "Feedback during a session" below. Everything it shows is already
    computed; the work is surfacing it plus a cheaper live path for
    `/api/insights`.
-2. **Phase 3: the pose worker** — Python (`uv`, MediaPipe) + §5.4 metrics,
-   **no server** (see the decisions log). This is the front of the hardware
+2. **Phase 3: pose on the iPhone** (Tim, 2026-12-18) — Apple Vision on the
+   camera phone, not Python/MediaPipe on the hub. The phone sends joint
+   positions to the hub with its clip; the hub stores them and computes §5.4
+   metrics in TypeScript. The notes below were written for the old Python
+   worker: the WAL, Python-writer and `impactOffsetMs`-owner points no longer
+   apply as written, while the cold-start, windowing and metric-key points
+   still do. **Not designed in detail yet.** This is the front of the hardware
    queue once the phone camera produces clips, since nothing yet reads one. The
    impact-audio pass that earns a clip `sync: 'fine'` belongs here too — every
    phone clip is `coarse` by construction, and it is the only thing that can
@@ -517,6 +522,11 @@ this needs a cheaper live path or a debounce.
   this is the opposite call from the EYE MINI image pull, which goes over
   loopback HTTP on purpose so the seam keeps one shape; the worker is never a
   stand-in for a device, so it has no reason to.
+- **Pose runs on the iPhone, with Apple Vision** (Tim, 2026-12-18). Replaces
+  the Python pose worker below. The hub is moving to a Raspberry Pi, so the
+  phone does the heavy work and the hub only stores and shows results. Club
+  motion is not tracked from video: it comes from the EYE MINI and the planned
+  club sensor.
 - **Coach = Managed Agents** in `@golf/coach` + hub edge client; recaps
   reuse `AnalysisVerdict`/`analyses` so the phone renders them unchanged.
 - **MCP server is read-only and hand-framed** (see above). Tools live in
