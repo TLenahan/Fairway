@@ -60,18 +60,22 @@ export function App(): React.JSX.Element {
   // A planned visit shows its numbers once it is over.
   const visitIndex = snapshot?.activeVisit?.index ?? null;
   const previousVisit = useRef(visitIndex);
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
   useEffect(() => {
     const before = previousVisit.current;
     previousVisit.current = visitIndex;
-    if (before === null || visitIndex !== null) return;
-    const at = Date.now();
+    if (before === null || before === visitIndex) return;
+    // the hub's clock, as Show hidden balls uses: the screen's may differ
+    if (hiddenRef.current.length === 0) return;
+    const at = Math.max(...hiddenRef.current.map((shot) => shot.capturedAt));
     saveRevealedAt(at);
     setRevealedAt(at);
   }, [visitIndex]);
 
   // Guess it: the newest ball, hidden or not, until guessed or skipped.
   const [skippedGuess, setSkippedGuess] = useState<string | null>(null);
-  const newest = snapshot?.shots[0] ?? null;
+  const newest = snapshot?.shots.find((shot) => !shot.discarded) ?? null;
   const guessFor =
     newest &&
     newest.id !== skippedGuess &&

@@ -5,10 +5,10 @@ import { mean } from '@golf/insights';
  * check visits of the first 10 practice days: 10 balls each, hit cold.
  *
  * Within each visit, balls 6 to 10 are taken as warmed up. For each earlier
- * ball number the gap is how far that ball sits from its own visit's
- * balls 6 to 10, in your spreads for that club (the ball-to-ball spread of
- * balls 6 to 10 on that club's visits), so the 7-iron and driver checks pool,
- * oriented so a positive gap is worse. Comparing within a visit takes out
+ * ball number the gap compares that ball with its own visit's balls 6 to 10,
+ * in your spreads for that club (the ball-to-ball spread of balls 6 to 10 on
+ * that club's visits), so the 7-iron and driver checks pool; a positive gap
+ * is worse. See `kind` for levels and scatter. Comparing within a visit takes out
  * day-to-day wobble. The range is 90% either side.
  *
  * Single balls are too noisy on 20 visits, so the gaps are fitted together
@@ -19,8 +19,15 @@ import { mean } from '@golf/insights';
  * quarter-spread line is a setting.
  */
 export interface WarmUpOptions {
-  /** which way is better for this number: club speed and smash higher, strike distance lower */
-  better: 'higher' | 'lower';
+  /**
+   * A level (club speed, ball speed, smash): the gap is how far the ball
+   * sits from its visit's warmed-up average, in spreads, the worse way.
+   * Scatter (start line): the gap is how much wider the ball's miss is than
+   * your warmed-up scatter, as a fraction (0.25: a quarter wider). Measuring
+   * a miss from an average it helped set makes it look small, so scatter is
+   * scaled to what a warmed-up ball would give: no warm-up reads 0.
+   */
+  kind: { level: 'higher' | 'lower' } | 'scatter';
   /** first ball number taken as warmed up */
   settledFrom?: number;
   /** a gap under this many spreads counts as warmed up */
@@ -71,7 +78,7 @@ export function warmUpCurve(
 ): WarmUpResult {
   const settledFrom = options.settledFrom ?? 6;
   const closeEnough = options.closeEnough ?? 0.25;
-  const sign = options.better === 'higher' ? 1 : -1;
+  const kind = options.kind;
 
   // each visit's warmed-up balls: their mean, and their part of the spread
   const settled = visits.map((v) =>
@@ -98,22 +105,34 @@ export function warmUpCurve(
 
   const balls: WarmUpBall[] = [];
   for (let ball = 1; ball < settledFrom; ball += 1) {
-    const gaps: number[] = [];
+    const each: number[] = [];
     visits.forEach((v, i) => {
       const x = v.readings[ball - 1];
       const spread = spreads.get(v.clubId);
       if (!usable[i] || x === null || x === undefined || !spread) return;
-      gaps.push((sign * (mean(settled[i]) - x)) / spread);
+      const off = mean(settled[i]) - x;
+      if (kind === 'scatter') {
+        // a fresh ball's squared miss from n warmed-up balls' average
+        // averages spread² × (1 + 1/n) when nothing has changed
+        const n = settled[i].length;
+        each.push((off * off) / (spread * spread * (1 + 1 / n)));
+      } else {
+        each.push(((kind.level === 'higher' ? 1 : -1) * off) / spread);
+      }
     });
-    if (gaps.length < 2) continue;
-    const gap = mean(gaps);
-    const se = Math.sqrt(sampleVariance(gaps) / gaps.length);
+    if (each.length < 2) continue;
+    const m = mean(each);
+    const seM = Math.sqrt(sampleVariance(each) / each.length);
+    // scatter: the miss's typical size against normal, less one
+    const gap = kind === 'scatter' ? Math.sqrt(m) - 1 : m;
+    const se =
+      kind === 'scatter' ? seM / (2 * Math.sqrt(Math.max(m, 1e-9))) : seM;
     balls.push({
       ball,
       gap,
       low: gap - Z90 * se,
       high: gap + Z90 * se,
-      visits: gaps.length,
+      visits: each.length,
       fitted: gap,
     });
   }

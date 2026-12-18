@@ -20,6 +20,7 @@ import { z } from 'zod';
 
 import {
   clearCalibrationAfterEachVisit,
+  SWING_SETTLE_MS,
   HubWristCalibration,
   SessionSource,
   VisitState,
@@ -171,6 +172,8 @@ describe('HubWristCalibration (training design §10 row 13)', () => {
 });
 
 describe('clearCalibrationAfterEachVisit', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
   const session: Session = {
     id: 's-1',
     name: null,
@@ -222,6 +225,9 @@ describe('clearCalibrationAfterEachVisit', () => {
     store.set({ ...session }); // later shots, same visit
     expect(wrist.calibration).not.toBeNull();
     store.set(null); // visit ends
+    // the last ball's swing finishes after its shot: still calibrated
+    expect(wrist.calibration).not.toBeNull();
+    jest.advanceTimersByTime(SWING_SETTLE_MS);
     expect(wrist.calibration).toBeNull();
     expect(cal.state().calibratedAt).toBeNull();
     stop();
@@ -252,6 +258,8 @@ describe('clearCalibrationAfterEachVisit', () => {
     store.set(session, {
       sessionShots: [1, 2, 3, 4, 5].map(ball),
     });
+    expect(wrist.calibration).not.toBeNull(); // ball 5's swing still to come
+    jest.advanceTimersByTime(SWING_SETTLE_MS);
     expect(wrist.calibration).toBeNull();
     // recalibrated for the second half: ball 6 keeps it
     calibrate(wrist, cal);

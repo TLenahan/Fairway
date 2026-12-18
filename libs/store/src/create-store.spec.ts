@@ -1333,6 +1333,44 @@ describe('createFairwayStore — planned visits (training design §1)', () => {
     expect(store.getState().session).not.toBeNull();
   });
 
+  it("the last ball's swing, finishing after the visit ends itself, still joins and is logged to the visit", async () => {
+    const wrist = new FakeWrist();
+    const { monitor, data, store } = build({ wrist });
+    await withActiveIron(store);
+    await store.getState().startVisit(env, check, null);
+    const visitId = store.getState().session?.id;
+    for (const g of ['s-1', 's-2', 's-3']) {
+      monitor.emit('shot', measuredFixture(g));
+      await flush();
+    }
+    expect(store.getState().session).toBeNull();
+    wrist.emit('swing', swingAt(Date.now()));
+    await flush();
+    expect(store.getState().sessionShots[0].wrist).toBeDefined();
+    expect(data.wristSwings.map((w) => w.sessionId)).toEqual([visitId]);
+  });
+
+  it('a visit is active from the moment its session starts', async () => {
+    const { store } = build();
+    await withActiveIron(store);
+    const states: (number | null)[] = [];
+    const stop = store.subscribe((st) => {
+      if (st.session) states.push(st.activeVisit?.index ?? null);
+    });
+    await store.getState().startVisit(env, check, null);
+    stop();
+    expect(states.every((x) => x === 1)).toBe(true);
+  });
+
+  it('after a restart, a session left open is ended', async () => {
+    const first = build();
+    await withActiveIron(first.store);
+    await first.store.getState().startVisit(env, check, null);
+    const second = build({ data: first.data });
+    await second.store.getState().restoreDay();
+    expect(first.data.sessions.every((x) => x.endedAt !== null)).toBe(true);
+  });
+
   it('a session started by the first ball is no planned visit', async () => {
     const { monitor, store } = build();
     await withActiveIron(store);

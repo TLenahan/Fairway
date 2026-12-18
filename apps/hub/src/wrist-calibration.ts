@@ -121,23 +121,41 @@ const atRestrap = (state: VisitState): boolean => {
   );
 };
 
+/** How long after a visit's last ball the calibration is kept: that ball's
+    swing is worked out at its finish, after the monitor's shot arrives, and
+    joins the shot within the store's 1.5 s window. */
+export const SWING_SETTLE_MS = 3000;
+
 /**
  * Clear the calibration whenever a visit (a session) ends, so the next
  * visit starts uncalibrated (section 12: calibrate at every visit), and at a
  * planned visit's re-strap point (the baseline's 7-iron check, between its
- * two halves). Returns the unsubscribe.
+ * two halves). Both happen on a ball, so the clear waits SWING_SETTLE_MS
+ * for that ball's swing. Returns the unsubscribe.
  */
 export function clearCalibrationAfterEachVisit(
   store: SessionSource,
   calibration: Pick<HubWristCalibration, 'newVisit'>,
+  settleMs = SWING_SETTLE_MS,
 ): () => void {
   let open = store.getState().session !== null;
   let restrap = atRestrap(store.getState());
-  return store.subscribe((state) => {
+  let pending: ReturnType<typeof setTimeout> | null = null;
+  const unsubscribe = store.subscribe((state) => {
     const now = state.session !== null;
     const restrapNow = atRestrap(state);
-    if ((open && !now) || (restrapNow && !restrap)) calibration.newVisit();
+    if ((open && !now) || (restrapNow && !restrap)) {
+      if (pending) clearTimeout(pending);
+      pending = setTimeout(() => {
+        pending = null;
+        calibration.newVisit();
+      }, settleMs);
+    }
     open = now;
     restrap = restrapNow;
   });
+  return () => {
+    if (pending) clearTimeout(pending);
+    unsubscribe();
+  };
 }

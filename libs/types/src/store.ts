@@ -30,10 +30,25 @@ export interface LiveSlice {
   lastShot: MeasuredShot | null;
   sessionShots: ShotRecord[]; // shots in the active session, newest first
 }
+/** A planned visit being hit (training design §1). */
+export interface ActiveVisit {
+  kind: VisitKind;
+  /** its place in the day */
+  index: number;
+  /** the visit ends itself after this many balls; null = any number */
+  balls: number | null;
+  /** ball numbers that are test balls: stamped as a stock call */
+  testBalls: readonly number[];
+  /** when its balls' numbers show */
+  showAfter: ShowAfter;
+  /** after this ball the wrist sensor is re-strapped and recalibrated */
+  restrapAfterBall: number | null;
+}
+
 export interface StartSessionOptions {
   defaultIntent?: ShotIntent;
-  /** the day plan's visit this session is */
-  visit?: { kind: VisitKind; index: number };
+  /** the day plan's visit this session is; active from its first ball */
+  visit?: ActiveVisit;
   /**
    * Declares the session a focused block on this club, and activates it.
    * Omitted = a mixed session on whatever club is in hand.
@@ -52,21 +67,6 @@ export interface ActiveCall {
 export interface BallInUse {
   model: string | null;
   tempC: number | null;
-}
-
-/** A planned visit being hit (training design §1). */
-export interface ActiveVisit {
-  kind: VisitKind;
-  /** its place in the day */
-  index: number;
-  /** the visit ends itself after this many balls; null = any number */
-  balls: number | null;
-  /** ball numbers that are test balls: stamped as a stock call */
-  testBalls: readonly number[];
-  /** when its balls' numbers show */
-  showAfter: ShowAfter;
-  /** after this ball the wrist sensor is re-strapped and recalibrated */
-  restrapAfterBall: number | null;
 }
 
 /** The ball every shot is tagged with unless changed (decision 11). */

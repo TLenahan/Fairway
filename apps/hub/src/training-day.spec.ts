@@ -227,4 +227,114 @@ describe('the day plan in the hub (training design §1)', () => {
     ]);
     db.close();
   });
+
+  it('a check ended early is not done: it can be hit again, and only the full one counts', async () => {
+    const { data, idOf, day, at, db } = await setup();
+    await visit(data, at, START, 'check', 1, idOf('7 Iron'), [40, 40, 40]);
+    let plan = await day.refresh(null);
+    expect(plan.visits[0].status).toBe('next');
+    await visit(
+      data,
+      at,
+      START + HOUR,
+      'check',
+      1,
+      idOf('7 Iron'),
+      Array(10).fill(40),
+    );
+    plan = await day.refresh(null);
+    expect(plan.visits[0].status).toBe('done');
+    db.close();
+  });
+
+  it("doesn't call this morning's plan tomorrow because yesterday was ended", async () => {
+    const { data, idOf, day, at, db } = await setup();
+    await visit(
+      data,
+      at,
+      START,
+      'check',
+      1,
+      idOf('7 Iron'),
+      Array(10).fill(40),
+    );
+    at(START + DAY);
+    const plan = await day.refresh(START + HOUR);
+    expect(plan.tomorrow).toBeNull();
+    db.close();
+  });
+
+  it('keeps the latest refresh when two overlap', async () => {
+    const { data, idOf, day, at, db } = await setup();
+    const first = day.refresh(null);
+    await visit(
+      data,
+      at,
+      START,
+      'check',
+      1,
+      idOf('7 Iron'),
+      Array(10).fill(40),
+    );
+    const second = day.refresh(null);
+    await Promise.all([second, first]);
+    expect(day.wire()?.ballsToday).toBe(10);
+    db.close();
+  });
+
+  it('warm-up uses only the first 10 days, and a start line that never changes reads warmed up from ball 1', async () => {
+    const { data, idOf, day, at, db } = await setup();
+    // speeds as normal from ball 1; start lines scattered the same throughout
+    let seed = 7;
+    const noise = (): number => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed / 2147483647 - 0.5) * 4;
+    };
+    const hit = async (
+      t: number,
+      index: number,
+      club: string,
+      base: number,
+      slowFirst: boolean,
+    ): Promise<void> => {
+      at(t);
+      const s = await data.createSession({
+        name: null,
+        notes: null,
+        startedAt: t,
+        environment: ENV,
+        focusClubId: idOf(club),
+        visitKind: 'check',
+        visitIndex: index,
+      });
+      for (let b = 1; b <= 10; b += 1) {
+        at(t + b * 60_000);
+        const speed = base + noise() * 0.3 - (slowFirst && b <= 4 ? 5 : 0);
+        await data.insertShot(
+          s.id,
+          idOf(club),
+          measuredShot(`${s.id}-${b}`, {
+            clubSpeedMs: speed,
+            ballSpeedMs: speed * 1.38,
+            launchDirectionDeg: noise(),
+          }),
+          null,
+          { visitBall: b, testBall: true },
+        );
+      }
+      await data.endSession(s.id);
+    };
+    for (let d = 0; d < 12; d += 1) {
+      // days 11 and 12 are very slow to warm up: they must not count
+      await hit(START + d * DAY, 1, '7 Iron', 40, d >= 10);
+      await hit(START + d * DAY + HOUR, 2, 'Driver', 46, d >= 10);
+    }
+    at(START + 12 * DAY);
+    const plan = await day.refresh(null);
+    const by = (m: string): number | null | undefined =>
+      plan.warmUp?.find((w) => w.measure === m)?.warmedBy;
+    expect(by('clubSpeed')).toBe(1);
+    expect(by('startLine')).toBe(1);
+    db.close();
+  });
 });

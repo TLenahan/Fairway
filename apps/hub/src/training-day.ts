@@ -6,6 +6,7 @@ import {
   TRAINING_DEFAULTS,
   TrainingSettings,
   warmUpCurve,
+  WarmUpOptions,
   WarmUpVisit,
 } from '@golf/training';
 import {
@@ -47,45 +48,39 @@ export function resolvePlanClubs(
 const MEASURES: {
   measure: WarmUpMeasure;
   label: string;
-  better: 'higher' | 'lower';
+  kind: WarmUpOptions['kind'];
   read: (shot: ShotRecord) => number | null;
 }[] = [
   {
     measure: 'clubSpeed',
     label: 'Club speed',
-    better: 'higher',
+    kind: { level: 'higher' },
     read: (s) => s.measured.club.speedMs,
   },
   {
     measure: 'ballSpeed',
     label: 'Ball speed',
-    better: 'higher',
+    kind: { level: 'higher' },
     read: (s) => s.measured.ball.speedMs,
   },
   {
     measure: 'smash',
     label: 'Smash',
-    better: 'higher',
+    kind: { level: 'higher' },
     read: (s) => s.measured.smashFactor,
   },
   {
     measure: 'startLine',
     label: 'Start line',
-    better: 'lower',
+    kind: 'scatter',
     read: (s) => s.measured.ball.launchDirectionDeg,
   },
 ];
 
-/**
- * One check visit's readings of a number in ball order. For the start line
- * the reading is each ball's distance from the visit's own warmed-up
- * (balls 6 on) average start, so "worse" means further off its line.
- */
+/** One check visit's readings of a number in ball order (null where a ball had none). */
 function visitReadings(
   shots: readonly ShotRecord[],
   read: (shot: ShotRecord) => number | null,
-  asDistance: boolean,
-  settledFrom: number,
 ): (number | null)[] {
   const byBall = new Map(
     shots
@@ -93,18 +88,11 @@ function visitReadings(
       .map((s) => [s.visitBall ?? 0, read(s)]),
   );
   const balls = Math.max(0, ...byBall.keys());
-  const raw = Array.from(
-    { length: balls },
-    (_, i) => byBall.get(i + 1) ?? null,
-  );
-  if (!asDistance) return raw;
-  const settled = raw
-    .slice(settledFrom - 1)
-    .filter((x): x is number => x !== null);
-  if (settled.length === 0) return raw.map(() => null);
-  const centre = settled.reduce((a, b) => a + b, 0) / settled.length;
-  return raw.map((x) => (x === null ? null : Math.abs(x - centre)));
+  return Array.from({ length: balls }, (_, i) => byBall.get(i + 1) ?? null);
 }
+
+const ballsIn = (shots: readonly ShotRecord[]): number =>
+  shots.filter((s) => !s.discarded).length;
 
 /**
  * Today's plan, worked out from the history: which practice day this is,
@@ -114,6 +102,12 @@ function visitReadings(
  */
 export class TrainingDay {
   private current: TrainingDayWire | null = null;
+  // refreshes can overlap (a visit's last ball changes the count and ends
+  // it): only the latest started may land
+  private generation = 0;
+  // balls on past days and each session's balls once it has ended don't change
+  private readonly endedBalls = new Map<string, number>();
+  private warmUpCache: { key: string; value: WarmUpWire[] } | null = null;
 
   constructor(
     private readonly data: DataStore,
@@ -132,6 +126,8 @@ export class TrainingDay {
   }
 
   async refresh(dayEndedAt: number | null): Promise<TrainingDayWire> {
+    this.generation += 1;
+    const generation = this.generation;
     const now = this.now();
     const today = practiceDayOf(now);
     const sessions = await this.data.listSessions();
@@ -141,9 +137,17 @@ export class TrainingDay {
     const clubs = resolvePlanClubs(this.clubs, this.settings);
     const plan = planDay(day, clubs, this.settings);
 
+    const counts = await this.ballsBySession(sessions, now);
     const todays = planned.filter((s) => practiceDayOf(s.startedAt) === today);
+    // a visit is done once its balls are hit; one ended early can be hit again
+    const full = (s: Session): boolean => {
+      const v = plan.visits.find((x) => x.index === s.visitIndex);
+      return !v || v.balls === null || (counts.get(s.id) ?? 0) >= v.balls;
+    };
     const done = new Set(
-      todays.filter((s) => s.endedAt !== null).map((s) => s.visitIndex),
+      todays
+        .filter((s) => s.endedAt !== null && full(s))
+        .map((s) => s.visitIndex),
     );
     const open = todays.find((s) => s.endedAt === null)?.visitIndex ?? null;
     const nextIndex =
@@ -175,7 +179,14 @@ export class TrainingDay {
     const nextFrom =
       lastEnd > 0 ? lastEnd + this.settings.visitGapMin * 60_000 : null;
 
-    const { ballsToday, recent } = await this.ballCounts(sessions, today, now);
+    const perDay = new Map<string, number>();
+    for (const s of sessions) {
+      const d = practiceDayOf(s.startedAt);
+      perDay.set(d, (perDay.get(d) ?? 0) + (counts.get(s.id) ?? 0));
+    }
+    const ballsToday = perDay.get(today) ?? 0;
+    perDay.delete(today);
+    const recent = [...perDay.values()];
 
     const baselineDaysDone =
       [...new Set(plannedDays)].filter((d) => d < today).length +
@@ -185,8 +196,9 @@ export class TrainingDay {
         ? await this.warmUp(planned, clubs)
         : null;
 
+    // a day ended yesterday is no reason to show tomorrow this morning
     const tomorrow =
-      dayEndedAt !== null
+      dayEndedAt !== null && practiceDayOf(dayEndedAt) === today
         ? planDay(
             plannedDays.includes(today) ? day + 1 : day,
             clubs,
@@ -194,7 +206,7 @@ export class TrainingDay {
           )
         : null;
 
-    this.current = {
+    const next: TrainingDayWire = {
       day,
       phase: plan.phase,
       baselineDays: this.settings.baselineDays,
@@ -216,27 +228,28 @@ export class TrainingDay {
         : null,
       warmUp,
     };
-    return this.current;
+    if (generation === this.generation) this.current = next;
+    return next;
   }
 
-  /** Balls hit today, and on each earlier practice day of the last 4 weeks. */
-  private async ballCounts(
+  /** Balls hit in each session of the last 4 weeks (ended ones counted once). */
+  private async ballsBySession(
     sessions: readonly Session[],
-    today: string,
     now: number,
-  ): Promise<{ ballsToday: number; recent: number[] }> {
+  ): Promise<Map<string, number>> {
     const since = now - this.settings.ballCountLookbackDays * DAY_MS;
-    const perDay = new Map<string, number>();
+    const counts = new Map<string, number>();
     for (const s of sessions.filter((x) => x.startedAt >= since)) {
-      const balls = (await this.data.listShots(s.id)).filter(
-        (shot) => !shot.discarded,
-      ).length;
-      const day = practiceDayOf(s.startedAt);
-      perDay.set(day, (perDay.get(day) ?? 0) + balls);
+      const known = this.endedBalls.get(s.id);
+      if (known !== undefined) {
+        counts.set(s.id, known);
+        continue;
+      }
+      const balls = ballsIn(await this.data.listShots(s.id));
+      if (s.endedAt !== null) this.endedBalls.set(s.id, balls);
+      counts.set(s.id, balls);
     }
-    const ballsToday = perDay.get(today) ?? 0;
-    perDay.delete(today);
-    return { ballsToday, recent: [...perDay.values()] };
+    return counts;
   }
 
   /** The warm-up estimate from the main clubs' check visits. */
@@ -247,27 +260,35 @@ export class TrainingDay {
     const main = [clubs.iron, clubs.driver].filter(
       (id): id is string => id !== null,
     );
-    const checks = planned.filter(
+    // the cold checks of the baseline's days, each hit in full
+    const baselineDays = [
+      ...new Set(planned.map((s) => practiceDayOf(s.startedAt))),
+    ]
+      .sort()
+      .slice(0, this.settings.baselineDays);
+    const candidates = planned.filter(
       (s) =>
         s.visitKind === 'check' &&
+        s.endedAt !== null &&
         s.focusClubId !== null &&
-        main.includes(s.focusClubId),
+        main.includes(s.focusClubId) &&
+        baselineDays.includes(practiceDayOf(s.startedAt)),
     );
-    const shotsBySession = await Promise.all(
-      checks.map((s) => this.data.listShots(s.id)),
+    const key = candidates.map((s) => s.id).join();
+    if (this.warmUpCache?.key === key) return this.warmUpCache.value;
+    const loaded = await Promise.all(
+      candidates.map((s) => this.data.listShots(s.id)),
     );
+    const checks = candidates
+      .map((session, i) => ({ session, shots: loaded[i] }))
+      .filter((c) => ballsIn(c.shots) >= this.settings.checkBalls);
     const settledFrom = 6;
-    return MEASURES.map(({ measure, label, better, read }) => {
-      const visits: WarmUpVisit[] = checks.map((s, i) => ({
-        clubId: s.focusClubId ?? '',
-        readings: visitReadings(
-          shotsBySession[i],
-          read,
-          measure === 'startLine',
-          settledFrom,
-        ),
+    const value = MEASURES.map(({ measure, label, kind, read }) => {
+      const visits: WarmUpVisit[] = checks.map((c) => ({
+        clubId: c.session.focusClubId ?? '',
+        readings: visitReadings(c.shots, read),
       }));
-      const pooled = warmUpCurve(visits, { better, settledFrom });
+      const pooled = warmUpCurve(visits, { kind, settledFrom });
       return {
         measure,
         label,
@@ -277,7 +298,7 @@ export class TrainingDay {
         byClub: main.map((clubId) => {
           const own = warmUpCurve(
             visits.filter((v) => v.clubId === clubId),
-            { better, settledFrom },
+            { kind, settledFrom },
           );
           return {
             clubName: this.clubs.find((c) => c.id === clubId)?.name ?? '',
@@ -287,5 +308,7 @@ export class TrainingDay {
         }),
       };
     });
+    this.warmUpCache = { key, value };
+    return value;
   }
 }

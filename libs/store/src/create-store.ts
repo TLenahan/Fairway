@@ -136,7 +136,8 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         session,
         sessionShots: [],
         lastShot: null,
-        activeVisit: null,
+        // set with the session, so no ball can land between the two
+        activeVisit: opts.visit ?? null,
         activeIntent: defaultIntent,
         dayTag,
       });
@@ -149,14 +150,14 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       await get().startSession(env, {
         defaultIntent: 'stock',
         ...(clubId ? { focusClubId: clubId } : {}),
-        visit: { kind: visit.kind, index: visit.index },
+        visit,
       });
-      set({ activeVisit: visit });
     },
     async endSession() {
       const current = get().session;
       if (!current) return;
       await data.endSession(current.id);
+      justEnded = { id: current.id, at: Date.now() };
       // A planned visit's balls stay on screen until the next session
       // starts: their numbers may only show now that it has ended.
       if (current.visitKind !== null) {
@@ -236,6 +237,13 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       return day;
     },
     async restoreDay() {
+      // No session is live when the store starts: one left open by a crash
+      // or restart is over, so it can't stand as today's visit "now".
+      for (const open of (await data.listSessions()).filter(
+        (x) => x.endedAt === null,
+      )) {
+        await data.endSession(open.id);
+      }
       const today = await data.getPracticeDay(practiceDayOf(Date.now()));
       const sessions = [...(await data.listSessions())].sort(
         (a, b) => b.startedAt - a.startedAt,
@@ -416,6 +424,10 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
   // its one-to-one pairing. Flushed into wrist_swings by the shot handler
   // right after ensureSession; pruned on the same horizon as the join.
   const preSessionSwings: { swing: WristShot; at: number }[] = [];
+  // The session that just ended, and when: a visit ends on its last ball, and
+  // that ball's swing finishes after it, so a swing within the join horizon
+  // of the end still belongs to it.
+  let justEnded: { id: string; at: number } | null = null;
 
   // Drill-mode closure state. drillReps mirrors the persisted rows for the
   // drill's wedges (SQLite stays the source of truth); repBySwing lets the
@@ -638,8 +650,14 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     // trace). With no session yet, hold the swing for the shot handler to
     // flush once its ensureSession runs.
     const session = get().session;
+    const recent =
+      justEnded && swing.tImpactMs - justEnded.at <= PRUNE_MS
+        ? justEnded
+        : null;
     if (session) {
       await logWristSwing(session.id, swing);
+    } else if (recent) {
+      await logWristSwing(recent.id, swing);
     } else {
       while (
         preSessionSwings.length &&

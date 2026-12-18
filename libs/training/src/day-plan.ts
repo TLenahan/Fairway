@@ -10,7 +10,9 @@
  * Pure: the hub gives it the day number and the clubs, it gives the visits.
  */
 
-export type VisitKind = 'check' | 'wedge-game' | 'free';
+import type { VisitKind } from '@golf/types';
+
+export type { VisitKind };
 
 export interface PlannedVisit {
   /** 1-based order in the day; the free visit comes last */
