@@ -1,4 +1,6 @@
 import {
+  ActiveSessionSlice,
+  Session,
   WristCalibration,
   WristConnectionState,
   WristSample,
@@ -15,7 +17,11 @@ import {
 } from '@golf/wrist';
 import { z } from 'zod';
 
-import { HubWristCalibration } from './wrist-calibration';
+import {
+  clearCalibrationAfterEachVisit,
+  HubWristCalibration,
+  SessionSource,
+} from './wrist-calibration';
 
 type Handlers = { [K in keyof WristServiceEvents]: WristServiceEvents[K][] };
 
@@ -158,5 +164,57 @@ describe('HubWristCalibration (training design §10 row 13)', () => {
     wrist.connected();
     expect(wrist.calibration).toBeNull();
     expect(cal.state().calibratedAt).toBeNull();
+  });
+});
+
+describe('clearCalibrationAfterEachVisit', () => {
+  const session: Session = {
+    id: 's-1',
+    name: null,
+    notes: null,
+    startedAt: 1,
+    endedAt: null,
+    environment: { altitudeM: 1981, temperatureC: null, presetName: null },
+    defaultIntent: 'stock',
+    focusClubId: null,
+    createdAt: 1,
+  };
+  function fakeStore(): SessionSource & {
+    set(next: Session | null): void;
+  } {
+    let state: Pick<ActiveSessionSlice, 'session'> = { session: null };
+    const listeners: ((s: Pick<ActiveSessionSlice, 'session'>) => void)[] = [];
+    return {
+      getState: () => state,
+      subscribe(listener) {
+        listeners.push(listener);
+        return () => listeners.splice(listeners.indexOf(listener), 1);
+      },
+      set(next) {
+        state = { session: next };
+        for (const l of [...listeners]) l(state);
+      },
+    };
+  }
+
+  it('keeps a calibration made before the first ball opens the visit, and clears it when the visit ends', () => {
+    const wrist = new FakeWrist();
+    const cal = new HubWristCalibration(
+      wrist,
+      () => undefined,
+      () => 1,
+    );
+    const store = fakeStore();
+    const stop = clearCalibrationAfterEachVisit(store, cal);
+    calibrate(wrist, cal);
+    cal.closeCapture();
+    store.set(session); // the first ball opens a quick session
+    expect(wrist.calibration).not.toBeNull();
+    store.set({ ...session }); // later shots, same visit
+    expect(wrist.calibration).not.toBeNull();
+    store.set(null); // visit ends
+    expect(wrist.calibration).toBeNull();
+    expect(cal.state().calibratedAt).toBeNull();
+    stop();
   });
 });

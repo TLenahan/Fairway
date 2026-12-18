@@ -141,6 +141,9 @@ export function morningScore(
   ballsHit: number,
 ): MorningScore | null {
   if (values.length < minMorningReadings(ballsHit)) return null;
+  // all readings alike (a coarse number): no spread to read, so the morning
+  // is left out like one with too few readings
+  if (kind === 'spread' && values.every((x) => x === values[0])) return null;
   const value = kind === 'average' ? mean(values) : spreadReading(values);
   return { value, balls: values.length };
 }

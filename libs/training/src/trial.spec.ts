@@ -57,25 +57,29 @@ describe('big-change trial gates', () => {
     };
     expect(judgeTrial(recovered).status).toBe('kept');
   });
-  it('windows are practice days: a missing wrist morning does not shift the day-10 gate', () => {
-    // move there on days 6-10 except a sensor-less day 7; days 11+ would
-    // say "not there", and must not be looked at on day 10
-    const moveGains: (number | null)[] = [...noisy(6, 0), null, ...noisy(3, 2)];
-    const data: TrialData = {
+  it('a day with no reading delays a gate a day; it never judges on fewer mornings', () => {
+    // day 7 without the sensor: mornings 6 and 8-10 are only 4 readings
+    const short: TrialData = {
       ...base,
-      moveGains,
+      moveGains: [...noisy(6, 0), null, ...noisy(3, 0.1)],
       missReadings: noisy(10, 0),
     };
-    expect(judgeTrial(data)).toEqual({ status: 'running', day: 10 });
-    expect(
-      judgeTrial({
-        ...data,
-        moveGains: [...noisy(5, 0), null, null, null, null, null],
-      }),
-    ).toEqual({
-      status: 'running',
-      day: 10,
-    });
+    expect(judgeTrial(short)).toEqual({ status: 'running', day: 10 });
+    // day 11 brings the fifth: the gate is judged then
+    const next: TrialData = {
+      ...short,
+      moveGains: [...short.moveGains, 0.1],
+      missReadings: noisy(11, 0),
+    };
+    expect(judgeTrial(next)).toMatchObject({ status: 'stopped', day: 10 });
+  });
+  it('a trial with no readings on days 16 to 20 is never kept on them', () => {
+    const data: TrialData = {
+      ...base,
+      moveGains: [...noisy(15, 2), null, null, null, null, null],
+      missReadings: [...noisy(15, 0), null, null, null, null, null],
+    };
+    expect(judgeTrial(data)).toEqual({ status: 'running', day: 20 });
   });
   it('needs one slot per practice day for the move and the miss', () => {
     expect(() =>

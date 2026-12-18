@@ -16,7 +16,10 @@ import {
   SnapshotMessage,
 } from './shared/protocol';
 import { buildSnapshot } from './snapshot';
-import { HubWristCalibration } from './wrist-calibration';
+import {
+  clearCalibrationAfterEachVisit,
+  HubWristCalibration,
+} from './wrist-calibration';
 
 /**
  * Localhost HTTP + WebSocket surface for the hub: serves the session UI and
@@ -65,14 +68,10 @@ export async function startHubServer(
     ? new HubWristCalibration(services.wrist, () => pushSnapshots())
     : null;
 
-  // Every visit (a session) starts uncalibrated: the sensor is strapped on
-  // again for it (section 12).
-  let sessionId = services.store.getState().session?.id ?? null;
-  const unwatchVisits = services.store.subscribe((state) => {
-    const now = state.session?.id ?? null;
-    if (now !== null && now !== sessionId) wristCalibration?.newVisit();
-    sessionId = now;
-  });
+  // Every visit (a session) gets its own calibration (section 12).
+  const unwatchVisits = wristCalibration
+    ? clearCalibrationAfterEachVisit(services.store, wristCalibration)
+    : () => undefined;
 
   services.wrist?.on('device', (device) => {
     if (!wristCandidates.some((d) => d.id === device.id)) {

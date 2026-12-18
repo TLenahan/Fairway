@@ -91,6 +91,9 @@ describe('counting (section 12)', () => {
     );
   });
 
+  it('leaves out a spread morning whose readings are all alike', () => {
+    expect(morningScore('spread', Array(8).fill(3), 10)).toBeNull();
+  });
   it('refuses a spread from fewer than 2 balls, or from balls that all match', () => {
     expect(() => spreadReading([1])).toThrow();
     expect(() => spreadReading([2, 2, 2])).toThrow();

@@ -1,4 +1,4 @@
-import { WristSample, WristService } from '@golf/types';
+import { ActiveSessionSlice, WristSample, WristService } from '@golf/types';
 import { FlatRaiseCalibrator } from '@golf/wrist';
 
 import { WristCalibrationWire } from './shared/protocol';
@@ -9,9 +9,10 @@ const UI_THROTTLE_MS = 100; // samples arrive ~100 Hz; the UI needs ~10 Hz
  * The phone app's flat-then-raise calibration, run by the hub (training
  * design §10 row 13). Section 12: calibrate at the start of every visit that
  * uses the sensor. So the calibration is cleared at every new connection of
- * the sensor and at the start of every visit (`newVisit`, called when a
- * session starts): a swing is never filed with an earlier strap's axes — its
- * angles are stored empty instead. The calibration lives in memory only, for
+ * the sensor and when every visit ends (`newVisit`, called when a session
+ * closes): a swing is never filed with an earlier strap's axes — its angles
+ * are stored empty instead. Clearing at the end, not the start, keeps a
+ * calibration made before a visit's first ball for that visit. The calibration lives in memory only, for
  * the same reason.
  */
 export class HubWristCalibration {
@@ -95,4 +96,29 @@ export class HubWristCalibration {
       this.onChange();
     }
   };
+}
+
+/** The part of the store the visit watch needs. */
+export interface SessionSource {
+  getState(): Pick<ActiveSessionSlice, 'session'>;
+  subscribe(
+    listener: (state: Pick<ActiveSessionSlice, 'session'>) => void,
+  ): () => void;
+}
+
+/**
+ * Clear the calibration whenever a visit (a session) ends, so the next
+ * visit starts uncalibrated (section 12: calibrate at every visit).
+ * Returns the unsubscribe.
+ */
+export function clearCalibrationAfterEachVisit(
+  store: SessionSource,
+  calibration: Pick<HubWristCalibration, 'newVisit'>,
+): () => void {
+  let open = store.getState().session !== null;
+  return store.subscribe((state) => {
+    const now = state.session !== null;
+    if (open && !now) calibration.newVisit();
+    open = now;
+  });
 }

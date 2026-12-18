@@ -68,7 +68,13 @@ export async function createHubServices(
     onError,
   });
 
-  await store.getState().restoreDay();
+  // A failed read here only costs the restored tags: the defaults stand.
+  await store
+    .getState()
+    .restoreDay()
+    .catch((e: unknown) =>
+      onError(e instanceof Error ? e : new Error(String(e))),
+    );
 
   monitor.on('error', onError);
   wrist?.on('error', onError);
