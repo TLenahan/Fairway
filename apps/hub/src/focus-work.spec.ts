@@ -178,7 +178,9 @@ describe('the focus at work in the hub', () => {
     await s.work.refresh();
     let wire = s.work.wire();
     expect(wire?.pick.status).toBe('picked');
-    expect(wire?.workCue?.text).toBe('swing to right field');
+    // decided today: shown as tomorrow's, today's visits keep taking turns
+    expect(wire?.workCue).toBeNull();
+    expect(wire?.nextCue).toBe('swing to right field');
     // still the pick's day: the winner starts tomorrow
     s.at(START + 2 * DAY);
     await s.work.refresh();
@@ -244,6 +246,44 @@ describe('the focus at work in the hub', () => {
     const [ended] = await s.data.listFocuses();
     expect(ended.endedAt).not.toBeNull();
     expect(ended.endReason).toContain('parked');
+    s.db.close();
+  });
+
+  it('a ball changed after its visit ended (a discard, a late wrist swing) is read afresh', async () => {
+    const s = await setup();
+    const { a } = await startFocus(s.data, s.iron.id, '2027-01-04');
+    await workDay(s, 0, [a.id], () => 1);
+    await s.work.refresh();
+    const counted = (): number | undefined =>
+      s.work.wire()?.pick.counted.find((c) => c.cueId === a.id)?.balls;
+    expect(counted()).toBe(4);
+    const [work] = (await s.data.listSessions()).filter(
+      (x) => x.visitKind === 'work',
+    );
+    const [, ball2] = await s.data.listShots(work.id);
+    await s.data.setShotDiscarded(ball2.id, true);
+    await s.work.refresh();
+    expect(counted()).toBe(3);
+    s.db.close();
+  });
+
+  it('after a failed step 1, a cue written today waits: today’s visits keep the old cue', async () => {
+    const s = await setup();
+    const { a, b } = await startFocus(s.data, s.iron.id, '2027-01-04');
+    const cued = (c: string): number => (c === a.id ? 2.1 : 3);
+    await workDay(s, 0, [a.id, b.id, a.id], cued);
+    await workDay(s, 1, [b.id, a.id, b.id], cued);
+    await workDay(s, 2, [a.id, a.id, a.id], cued);
+    await workDay(s, 3, [a.id, a.id, a.id], cued);
+    await s.work.refresh();
+    expect(s.work.wire()?.need).toEqual({ kind: 'new-cue', more: true });
+    await s.work.writeCue('swing way out to right field');
+    await s.work.refresh();
+    expect(s.work.visitCue()?.cue?.id).toBe(a.id);
+    expect(s.work.wire()?.nextCue).toBe('swing way out to right field');
+    s.at(START + 4 * DAY);
+    await s.work.refresh();
+    expect(s.work.visitCue()?.cue?.text).toBe('swing way out to right field');
     s.db.close();
   });
 

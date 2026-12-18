@@ -12,6 +12,7 @@ import { normal, seededRng } from './random';
 import { curve, splitWobble, withinNoise } from './testing/simulate';
 import {
   FocusDay,
+  Morning,
   focusBaseline,
   focusDays,
   focusProgress,
@@ -83,6 +84,7 @@ const day = (
             (_, k) => morning + (k % 2 ? 0.4 : -0.4),
           ),
           ballsHit: 11,
+          complete: true,
         },
   work,
 });
@@ -250,6 +252,97 @@ describe('a focus at work (training design §2, §5, §12)', () => {
     expect(early.step3.looks).toEqual([]);
   });
 
+  it('a cue decided today waits for tomorrow; today keeps the cue it had', () => {
+    const fail = (i: number, cueId: string): FocusDay =>
+      day(i, [
+        visit(1, cueId, 2.9),
+        visit(2, cueId, 2.9),
+        visit(3, cueId, 2.9),
+      ]);
+    const days = [...pickDays(), fail(3, 'hum-a'), fail(4, 'hum-a')];
+    const next = cue('new', 'work', dayName(4));
+    const p = focusProgress(focus, [...PICKS, next], days, dayName(4));
+    expect(p.workCue?.cueId).toBe('new');
+    expect(p.cueToday?.cueId).toBe('hum-a');
+    expect(
+      focusProgress(focus, [...PICKS, next], days, dayName(5)).cueToday?.cueId,
+    ).toBe('new');
+  });
+
+  it('once step 3 has confirmed the change, failed cues ask for a new one but never park the move', () => {
+    const days = [...pickDays()];
+    for (let i = 3; i <= 10; i += 1) days.push(day(i, [], 1.2));
+    const fail = (i: number, cueId: string): FocusDay =>
+      day(
+        i,
+        [visit(1, cueId, 2.9), visit(2, cueId, 2.9), visit(3, cueId, 2.9)],
+        1.2,
+      );
+    const next = cue('next', 'work', dayName(12));
+    const p = focusProgress(
+      focus,
+      [...PICKS, next],
+      [
+        ...days,
+        fail(11, 'hum-a'),
+        fail(12, 'hum-a'),
+        fail(13, 'next'),
+        fail(14, 'next'),
+      ],
+    );
+    expect(p.step3.passedOn).toBe(dayName(10));
+    expect(p.step1.blocks.map((b) => b.verdict.status)).toEqual([
+      'failed',
+      'failed',
+    ]);
+    expect(p.parked).toBeNull();
+    expect(p.need).toEqual({ kind: 'new-cue', more: true });
+  });
+
+  it('after step 1 has passed, a new cue’s block that falls short asks for another cue', () => {
+    const work = (i: number, cueId: string, at: number): FocusDay =>
+      day(i, [visit(1, cueId, at), visit(2, cueId, at), visit(3, cueId, at)]);
+    const toned = cue('toned', 'work', dayName(4));
+    const p = focusProgress(
+      focus,
+      [...PICKS, toned],
+      [
+        ...pickDays(),
+        work(3, 'hum-a', -0.5),
+        work(4, 'hum-a', -0.5),
+        work(5, 'toned', 2.9),
+        work(6, 'toned', 2.9),
+      ],
+    );
+    expect(p.step1.passedOn).toBe(dayName(4));
+    expect(p.step1.blocks[1].verdict.status).toBe('failed');
+    expect(p.need).toEqual({ kind: 'new-cue', more: true });
+    expect(p.parked).toBeNull();
+  });
+
+  it('a weekly look today waits until the morning is whole (ball 1 of the first work visit)', () => {
+    const days = [...pickDays()];
+    for (let i = 3; i <= 10; i += 1) days.push(day(i, [], 1.2));
+    const last = days[9];
+    days[9] = {
+      ...last,
+      morning: last.morning && { ...last.morning, complete: false },
+    };
+    expect(
+      focusProgress(focus, PICKS, days, dayName(10)).step3.passedOn,
+    ).toBeNull();
+    expect(focusProgress(focus, PICKS, days, dayName(11)).step3.passedOn).toBe(
+      dayName(10),
+    );
+  });
+
+  it('the learning estimate counts a day as worked once it has a work visit', () => {
+    const today = day(3, []);
+    const a = focusProgress(focus, PICKS, [...pickDays(), today]);
+    const b = focusProgress(focus, PICKS, pickDays());
+    expect(a.learning.dose).toBe(b.learning.dose);
+  });
+
   it('the learning estimate starts from the usual speed: about two thirds in the first 10 days', () => {
     const p = focusProgress(focus, PICKS, []);
     expect(p.learning.shareNext10).toBeCloseTo(0.67, 2);
@@ -258,7 +351,7 @@ describe('a focus at work (training design §2, §5, §12)', () => {
 
   it('the learning estimate moves with your mornings', () => {
     const days = Array.from({ length: 10 }, (_, k) =>
-      day(k + 1, [], 3 - 2 * (1 - 0.5 ** ((k + 1) / 2))),
+      day(k + 1, [visit(1, 'hum-a', 1)], 3 - 2 * (1 - 0.5 ** ((k + 1) / 2))),
     );
     const p = focusProgress(focus, PICKS, days);
     expect(p.learning.halfway[1]).toBeLessThan(18);
@@ -267,15 +360,16 @@ describe('a focus at work (training design §2, §5, §12)', () => {
 });
 
 describe('the focus baseline (§12)', () => {
-  const morning = (centre: number): { values: number[]; ballsHit: number } => ({
+  const morning = (centre: number): Morning => ({
     values: Array.from({ length: 10 }, (_, k) => centre + (k % 2 ? 1 : -1)),
     ballsHit: 10,
+    complete: false,
   });
 
   it('is the club’s last 10 mornings with enough readings, and their pooled spread', () => {
     const mornings = [
       morning(9),
-      { values: [1, 2, 3], ballsHit: 10 }, // too few readings: left out
+      { values: [1, 2, 3], ballsHit: 10, complete: false }, // too few: left out
       ...Array.from({ length: 10 }, (_, k) => morning(k)),
     ];
     const b = focusBaseline(mornings);
@@ -409,8 +503,10 @@ describe('a focus’s days, from the stored visits', () => {
       ['w2', [shot('w2', 1, 2.5), shot('w2', 2, 1.2), shot('w2', 3, 1.3)]],
     ]);
     const [d] = focusDays(focus, sessions, shots);
-    // 9 check balls hit (one discarded), 8 read; plus ball 1 of visit 2
-    expect(d.morning?.ballsHit).toBe(10);
+    // 9 check balls hit (one discarded), 8 read; plus ball 1 of visit 2:
+    // scored against the planned 11
+    expect(d.morning?.ballsHit).toBe(11);
+    expect(d.morning?.complete).toBe(true);
     expect(d.morning?.values).toHaveLength(9);
     expect(d.morning?.values.at(-1)).toBe(1.5);
     expect(d.work).toEqual([
@@ -431,6 +527,24 @@ describe('a focus’s days, from the stored visits', () => {
         cued: [1.2, 1.3],
       },
     ]);
+  });
+});
+
+describe('a short morning (§12: at least 7 readings of 10 or 11)', () => {
+  it('3 check balls and ball 1 of the first work visit make no morning score', () => {
+    const t = new Date(2027, 0, 1, 9).getTime();
+    const sessions = [
+      session('check', t, 'check', 1),
+      session('w1', t + 3_600_000, 'work', 2, 'hum-a'),
+    ];
+    const shots = new Map<string, ShotRecord[]>([
+      ['check', [1, 2, 3].map((b) => shot('check', b, 2))],
+      ['w1', [shot('w1', 1, 2), shot('w1', 2, 1)]],
+    ]);
+    const days = focusDays(focus, sessions, shots);
+    expect(days[0].morning).toMatchObject({ ballsHit: 11, complete: true });
+    const p = focusProgress(focus, PICKS, days);
+    expect(p.step3.mornings).toBe(0);
   });
 });
 
@@ -493,11 +607,7 @@ describe('a focus day’s plan (§1)', () => {
 describe('the wiring reproduces A.2 step 3 (11 morning balls, wobble 0.6)', () => {
   const RUNS = 800;
   /** Raw ball readings for a morning: path° = 3 − gain, spread 1. */
-  const raw = (
-    rng: () => number,
-    gain: number,
-    balls: number,
-  ): { values: number[]; ballsHit: number } => {
+  const raw = (rng: () => number, gain: number, balls: number): Morning => {
     const w = splitWobble(0.6);
     const d = w.day * normal(rng);
     const v1 = w.visit * normal(rng);
@@ -506,7 +616,7 @@ describe('the wiring reproduces A.2 step 3 (11 morning balls, wobble 0.6)', () =
       { length: balls },
       (_, k) => 3 - gain + d + (k < 10 ? v1 : v2) + normal(rng),
     );
-    return { values, ballsHit: balls };
+    return { values, ballsHit: balls, complete: balls === 11 };
   };
   /** % of golfers whose step 3 has passed by focus day 10 / 15 / 20. */
   const passedBy = (total: number, seed: number): number[] => {

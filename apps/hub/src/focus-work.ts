@@ -44,8 +44,6 @@ interface Loaded {
 export class FocusWork {
   private loaded: Loaded | null = null;
   private queue: Promise<unknown> = Promise.resolve();
-  // ended sessions' balls don't change
-  private readonly endedShots = new Map<string, ShotRecord[]>();
 
   constructor(
     private readonly data: DataStore,
@@ -84,19 +82,15 @@ export class FocusWork {
         s.visitKind !== null && practiceDayOf(s.startedAt) >= focus.startedDay,
     );
     const shots = new Map<string, ShotRecord[]>();
-    for (const s of sessions) {
-      const known = this.endedShots.get(s.id);
-      const list = known ?? (await this.data.listShots(s.id));
-      if (!known && s.endedAt !== null) this.endedShots.set(s.id, list);
-      shots.set(s.id, list);
-    }
+    // read afresh each time: a late wrist swing or a discard changes a ball
+    for (const s of sessions) shots.set(s.id, await this.data.listShots(s.id));
     const days = focusDays(focus, sessions, shots);
     return {
       focus,
       cues,
       sessions,
       days,
-      progress: focusProgress(focus, cues, days),
+      progress: focusProgress(focus, cues, days, practiceDayOf(this.now())),
     };
   }
 
@@ -136,9 +130,8 @@ export class FocusWork {
     // the move's number after each cued ball until step 1 passes (§1)
     const cuedShowAfter: ShowAfter =
       progress.step1.passedOn === null ? 'ball' : 'visit';
-    const today = practiceDayOf(this.now());
-    const work = progress.workCue;
-    if (work && work.decidedOn < today) {
+    const work = progress.cueToday;
+    if (work) {
       const cue = cues.find((c) => c.id === work.cueId);
       if (cue) return { cue: { id: cue.id, text: cue.text }, cuedShowAfter };
     }
@@ -256,18 +249,22 @@ export class FocusWork {
             : progress.pick.verdict.chance,
         decidedOn: progress.pick.decidedOn,
       },
-      workCue: progress.workCue
+      workCue: progress.cueToday
         ? {
-            id: progress.workCue.cueId,
-            text: textOf(progress.workCue.cueId),
-            decidedOn: progress.workCue.decidedOn,
+            id: progress.cueToday.cueId,
+            text: textOf(progress.cueToday.cueId),
+            decidedOn: progress.cueToday.decidedOn,
           }
         : null,
+      nextCue:
+        progress.workCue && progress.workCue.cueId !== progress.cueToday?.cueId
+          ? textOf(progress.workCue.cueId)
+          : null,
       step1: {
         status:
           progress.step1.passedOn !== null
             ? 'passed'
-            : progress.workCue
+            : progress.cueToday
               ? 'running'
               : 'waiting',
         counted: progress.step1.counted,

@@ -101,7 +101,11 @@ export interface WorkVisit {
 /** One morning: the readings of its uncued balls, and how many were hit. */
 export interface Morning {
   values: number[];
+  /** the balls the morning is scored against: at least the check's 10,
+      11 once the first work visit's ball 1 is in (§12: 7 readings needed) */
   ballsHit: number;
+  /** ball 1 of the first work visit is in: the morning is whole */
+  complete: boolean;
 }
 
 export interface FocusDay {
@@ -134,6 +138,7 @@ export function morningsOf(
   move: Move,
   sessions: readonly Session[],
   shots: ReadonlyMap<string, readonly ShotRecord[]>,
+  checkBalls = 10,
 ): { day: string; morning: Morning }[] {
   const read = MOVES[move].read;
   const byDay = new Map<string, Session[]>();
@@ -156,9 +161,14 @@ export function morningsOf(
       (s) => s.visitBall === 1 && s.clubId === clubId,
     );
     const all = [...balls, ...ballOne];
+    const complete = ballOne.length > 0;
     out.push({
       day,
-      morning: { values: readingsOf(all, read), ballsHit: all.length },
+      morning: {
+        values: readingsOf(all, read),
+        ballsHit: Math.max(all.length, checkBalls + (complete ? 1 : 0)),
+        complete,
+      },
     });
   }
   return out;
@@ -299,6 +309,8 @@ export interface FocusProgress {
   };
   /** the cue the work visits use from the practice day after `decidedOn` */
   workCue: { cueId: string; decidedOn: string } | null;
+  /** the cue today's work visits hum: one decided today waits for tomorrow */
+  cueToday: { cueId: string; decidedOn: string } | null;
   step1: {
     blocks: Step1Block[];
     /** cued balls in the block under way, with the work cue */
@@ -348,6 +360,9 @@ export function focusProgress(
   focus: Focus,
   cues: readonly FocusCue[],
   days: readonly FocusDay[],
+  /** today's practice day: its morning is judged once whole, and a cue
+      decided today starts tomorrow */
+  today = '9999-12-31',
 ): FocusProgress {
   const scale: MoveScale = {
     baseline: mean(focus.baselineMornings),
@@ -491,9 +506,12 @@ export function focusProgress(
               step1PassedOn ??= d.day;
               if (verdict.tooFar)
                 need = { need: { kind: 'tone-down' }, on: d.day };
-            } else if (step1PassedOn === null) {
-              // after a pass, a later block only checks for too far
-              failedCues += 1;
+            } else {
+              // a failed block asks for a new cue; two failures park the
+              // move only while nothing has passed (a step-3 pass confirms
+              // the change whatever steps 1 and 2 say, §12)
+              if (step1PassedOn === null && step3PassedOn === null)
+                failedCues += 1;
               if (failedCues >= 2) {
                 parked = 'Two cues failed step 1: the move is parked.';
               } else {
@@ -502,8 +520,6 @@ export function focusProgress(
                   on: d.day,
                 };
               }
-            } else if (verdict.tooFar) {
-              need = { need: { kind: 'tone-down' }, on: d.day };
             }
           }
         }
@@ -528,16 +544,19 @@ export function focusProgress(
       }
     }
     // step 3, at the weekly looks, from every morning since the focus began
-    if (step3PassedOn === null && isWeeklyLook(d.index)) {
+    const morningWhole = d.day < today || (d.morning?.complete ?? false);
+    if (step3PassedOn === null && isWeeklyLook(d.index) && morningWhole) {
       const verdict = judgeStep3(morningGains, baselineGains, agreed);
       looks.push({ day: d.day, index: d.index, verdict });
       if (verdict.status === 'passed') step3PassedOn = d.day;
     }
   }
 
-  const dose = days.length;
+  // days worked so far: today counts once its first work visit is in
+  const dose = days.filter((d) => d.work.length > 0).length;
   const grid = posteriorGrid('average', readings);
   const workCue = workCueOn('9999-12-31');
+  const cueToday = workCueOn(today);
   return {
     scale,
     agreed,
@@ -547,6 +566,7 @@ export function focusProgress(
       decidedOn: pickDecidedOn,
     },
     workCue,
+    cueToday,
     step1: {
       blocks: step1Blocks,
       counted: step1Gains.length,

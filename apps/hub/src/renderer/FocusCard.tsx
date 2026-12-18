@@ -148,6 +148,9 @@ export function FocusCard({
       {focus.workCue ? (
         <p>
           <strong>Cue:</strong> {focus.workCue.text}
+          {focus.nextCue && (
+            <span className="dim"> · from tomorrow: {focus.nextCue}</span>
+          )}
         </p>
       ) : (
         <p>
@@ -157,6 +160,7 @@ export function FocusCard({
             .join(' · ')}
           {focus.pick.status === 'your-choice' &&
             ` · too close to call (${pct(Math.max(focus.pick.chance ?? 0, 1 - (focus.pick.chance ?? 0)))}%)`}
+          {focus.nextCue && ` · “${focus.nextCue}” from tomorrow`}
         </p>
       )}
       {need}

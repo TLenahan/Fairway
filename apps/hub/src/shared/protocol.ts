@@ -260,8 +260,10 @@ export interface FocusWire {
     chance: number | null;
     decidedOn: string | null;
   };
-  /** the cue the work visits use, and the practice day it took over after */
+  /** the cue today's work visits use, and the practice day it was decided */
   workCue: { id: string; text: string; decidedOn: string } | null;
+  /** a cue decided today: the work visits use it from tomorrow */
+  nextCue: string | null;
   step1: {
     status: 'waiting' | 'running' | 'passed';
     counted: number;
