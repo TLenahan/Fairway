@@ -121,8 +121,12 @@ export const minMorningReadings = (ballsHit: number): number =>
  */
 export function spreadReading(values: readonly number[]): number {
   const n = values.length;
+  if (n < 2) throw new Error('a spread reading needs at least 2 balls');
   const centre = mean(values);
   const distance = values.reduce((acc, x) => acc + Math.abs(x - centre), 0) / n;
+  // identical readings: no measurable spread, and no log of it
+  if (distance === 0)
+    throw new Error('a spread reading needs balls that differ');
   return Math.log(distance * Math.sqrt(n / (n - 1)));
 }
 
@@ -143,6 +147,7 @@ export function morningScore(
 
 /** Sample variance; the day-to-day variance of morning scores. */
 function variance(xs: readonly number[]): number {
+  if (xs.length < 2) throw new Error('a reference needs at least 2 mornings');
   const m = mean(xs);
   return xs.reduce((acc, x) => acc + (x - m) ** 2, 0) / (xs.length - 1);
 }
@@ -216,15 +221,21 @@ export const SLIP_SPREAD_LOG = Math.log(1.1);
  * One slip look (section 4). For an average: the last 5 morning gains against
  * the 10 at parking; 90% sure it moved back more than 0.3 spreads. For a
  * spread: the last 10 morning log-spreads against the 10 at parking; 90% sure
- * at least 10% wider.
+ * at least 10% wider. A club that is no longer the morning club is judged on
+ * its last 4 checks against its own check reference (section 12): pass
+ * `averageWindow` 4 and those checks.
  */
 export function slipLookHits(
   kind: 'average' | 'spread',
   recent: readonly number[],
   atParking: readonly number[],
+  averageWindow = 5,
 ): boolean {
   if (kind === 'average') {
-    const { difference, se } = windowDifference(recent.slice(-5), atParking);
+    const { difference, se } = windowDifference(
+      recent.slice(-averageWindow),
+      atParking,
+    );
     return normalCdf((-difference - SLIP_AVERAGE_SPREADS) / se) >= 0.9;
   }
   const { difference, se } = windowDifference(recent.slice(-10), atParking);
@@ -295,7 +306,10 @@ export type CueVisits = readonly (readonly number[])[];
 /**
  * The quick cue pick (section 5): work visits alternate two cues until each
  * has 12 cued balls. The cue whose balls average closer to the new number
- * wins when 80% sure; otherwise the golfer chooses. `visitWobble` is the
+ * wins when 80% sure; otherwise the golfer chooses. Closeness is the
+ * distance of each cue's average from the target, so a cue that overshoots
+ * by as much as the other falls short ties with it; the standard error is
+ * that of the difference of the two averages (a builder's choice, section 12). `visitWobble` is the
  * per-visit wobble in spreads (half the day-to-day variance, A.3).
  */
 export function judgeCuePick(

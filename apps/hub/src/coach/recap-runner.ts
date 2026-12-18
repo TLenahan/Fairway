@@ -78,7 +78,7 @@ export async function runPracticeDayRecap(
     client,
     resources,
     JSON.stringify(payload),
-    `Recap ${new Date(session.startedAt).toISOString().slice(0, 10)}`,
+    `Recap ${day}`,
   );
 
   const recap = parseCoachRecap(text);

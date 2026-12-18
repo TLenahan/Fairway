@@ -65,6 +65,15 @@ export async function startHubServer(
     ? new HubWristCalibration(services.wrist, () => pushSnapshots())
     : null;
 
+  // Every visit (a session) starts uncalibrated: the sensor is strapped on
+  // again for it (section 12).
+  let sessionId = services.store.getState().session?.id ?? null;
+  const unwatchVisits = services.store.subscribe((state) => {
+    const now = state.session?.id ?? null;
+    if (now !== null && now !== sessionId) wristCalibration?.newVisit();
+    sessionId = now;
+  });
+
   services.wrist?.on('device', (device) => {
     if (!wristCandidates.some((d) => d.id === device.id)) {
       wristCandidates.push(device);
@@ -205,7 +214,7 @@ export async function startHubServer(
         return store.endSession();
       case 'endPracticeDay': {
         const day = await store.endPracticeDay();
-        config.onPracticeDayEnd?.(day);
+        if (day !== null) config.onPracticeDayEnd?.(day);
         return;
       }
       case 'selectClub':
@@ -267,6 +276,7 @@ export async function startHubServer(
     server: httpServer,
     async close(): Promise<void> {
       unsubscribe();
+      unwatchVisits();
       if (pushTimer) clearTimeout(pushTimer);
       wss.close();
       await new Promise<void>((resolve, reject) =>

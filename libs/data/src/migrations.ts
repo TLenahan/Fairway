@@ -398,16 +398,33 @@ export const MIGRATIONS: Migration[] = [
       // shot a stock call with no target that showed straight away.
       // A practice day's normal/off tag, and when the golfer ended it (the
       // coach recap and Insights wait for that, §10 row 11), live in their
-      // own table keyed on the local date. Plain ALTERs — same crash-window
-      // trade-off as v12.
+      // own table keyed on the local date.
+      //
+      // Each column is added only if missing, so a crash part way through
+      // (the runner bumps user_version separately) leaves a migration that
+      // simply runs again.
+      const columns = new Set(
+        (
+          await db.getAllAsync<{ name: string }>(
+            "SELECT name FROM pragma_table_info('shots')",
+          )
+        ).map((c) => c.name),
+      );
+      const add: [string, string][] = [
+        ['call_height', "TEXT NOT NULL DEFAULT 'stock'"],
+        ['call_target_m', 'REAL'],
+        ['guess_side', 'TEXT'],
+        ['guess_depth', 'TEXT'],
+        ['show_after', "TEXT NOT NULL DEFAULT 'ball'"],
+        ['ball_model', 'TEXT'],
+        ['ball_temp_c', 'REAL'],
+      ];
+      for (const [name, type] of add) {
+        if (!columns.has(name)) {
+          await db.execAsync(`ALTER TABLE shots ADD COLUMN ${name} ${type};`);
+        }
+      }
       await db.execAsync(`
-        ALTER TABLE shots ADD COLUMN call_height TEXT NOT NULL DEFAULT 'stock';
-        ALTER TABLE shots ADD COLUMN call_target_m REAL;
-        ALTER TABLE shots ADD COLUMN guess_side TEXT;
-        ALTER TABLE shots ADD COLUMN guess_depth TEXT;
-        ALTER TABLE shots ADD COLUMN show_after TEXT NOT NULL DEFAULT 'ball';
-        ALTER TABLE shots ADD COLUMN ball_model TEXT;
-        ALTER TABLE shots ADD COLUMN ball_temp_c REAL;
         CREATE TABLE IF NOT EXISTS practice_days (
           day TEXT PRIMARY KEY,
           day_tag TEXT,

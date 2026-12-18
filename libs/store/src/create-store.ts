@@ -183,14 +183,42 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       set({ dayTag: tag });
     },
     async endPracticeDay() {
+      // The day a visit started on, so a visit that runs past midnight ends
+      // its own day, not the next one.
+      const endedAt = Date.now();
+      const day = practiceDayOf(get().session?.startedAt ?? endedAt);
+      const known = await data.getPracticeDay(day);
+      if (known?.endedAt != null) {
+        set({ dayEndedAt: known.endedAt });
+        return null;
+      }
       // Marked before the session ends, so whatever reacts to the session
       // ending already sees the day as over.
-      const endedAt = Date.now();
-      const day = practiceDayOf(endedAt);
       await data.setPracticeDayEnded(day, endedAt);
       set({ dayEndedAt: endedAt });
       await get().endSession();
       return day;
+    },
+    async restoreDay() {
+      const today = await data.getPracticeDay(practiceDayOf(Date.now()));
+      const sessions = [...(await data.listSessions())].sort(
+        (a, b) => b.startedAt - a.startedAt,
+      );
+      let ballModel: string | null = DEFAULT_BALL_MODEL;
+      for (const session of sessions) {
+        const shots = await data.listShots(session.id);
+        if (shots.length === 0) continue;
+        const last = shots.reduce((a, b) =>
+          b.capturedAt > a.capturedAt ? b : a,
+        );
+        ballModel = last.ballModel ?? DEFAULT_BALL_MODEL;
+        break;
+      }
+      set({
+        dayTag: today?.dayTag ?? null,
+        dayEndedAt: today?.endedAt ?? null,
+        ball: { model: ballModel, tempC: null },
+      });
     },
     async setShotIntent(shotId: string, intent: ShotIntent) {
       await data.setShotIntent(shotId, intent);

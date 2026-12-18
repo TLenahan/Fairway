@@ -34,6 +34,9 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const apply = args.includes('--apply');
+  // the hub moved to the garage altitude on 17 December 2026: sessions
+  // started before the next local midnight
+  const before = new Date(2026, 11, 18).getTime();
 
   const db = openNodeDatabase(path);
   const version =
@@ -52,6 +55,7 @@ async function main(): Promise<void> {
     createDataStore(db),
     flightModel,
     GARAGE,
+    before,
     apply,
   );
   db.close();

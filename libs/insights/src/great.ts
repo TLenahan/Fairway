@@ -108,7 +108,10 @@ function ownLimits(
   const smashFloor = smashes.length >= min ? median(smashes) : null;
   const provisional = provisionalLimits(intent, shots, config);
   return {
-    provisional: false,
+    // any limit still lent by the fixed set (too few readings of it) keeps
+    // the whole judgement provisional
+    provisional:
+      smashFloor === null || strikes.length < min || carries.length < min,
     smashAtLeast:
       smashFloor === null ? provisional.smashAtLeast : () => smashFloor,
     strikeWithinMm:

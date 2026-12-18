@@ -13,6 +13,9 @@ const GARAGE: Environment = {
   presetName: null,
 };
 
+/** both seeded sessions start before it; a third, later one does not */
+const CUTOFF = 10;
+
 const measured = (guid: string, i: number): MeasuredShot => ({
   shotGuid: guid,
   handedness: 'right',
@@ -84,7 +87,36 @@ async function seeded() {
       );
     }
   }
-  return { db, data, old, recent };
+  // a wedge-drill rep joined to the first sea-level shot
+  const [first] = await data.listShots(old.id);
+  const rep = await data.insertDrillRep({
+    clubId: club.id,
+    rung: 'full',
+    shotId: first.id,
+    tMs: 1,
+    topAngleDeg: 61,
+    topExtensionDeg: null,
+    backswingMs: 740,
+    downswingMs: 250,
+    targetAngleDeg: null,
+    outcome: 'calibrating',
+    carryM: first.flight?.carryM ?? null,
+  });
+  // a range trip after the cut-off, truly at sea level
+  const trip = await data.createSession({
+    name: null,
+    notes: null,
+    startedAt: CUTOFF + 1,
+    environment: SEA,
+  });
+  const tm = measured(`${trip.id}-0`, 0);
+  await data.insertShot(
+    trip.id,
+    club.id,
+    tm,
+    flightModel.simulate(launchConditionsFrom(tm), SEA),
+  );
+  return { db, data, old, recent, trip, club, rep, first };
 }
 
 describe('re-flying sea-level shots at the garage altitude (§10 row 1)', () => {
@@ -95,6 +127,7 @@ describe('re-flying sea-level shots at the garage altitude (§10 row 1)', () => 
       data,
       flightModel,
       GARAGE,
+      CUTOFF,
       false,
     );
     expect(report.applied).toBe(false);
@@ -109,9 +142,9 @@ describe('re-flying sea-level shots at the garage altitude (§10 row 1)', () => 
   });
 
   it('applied, it re-flies those shots, re-files the session, and has nothing left to do', async () => {
-    const { db, data, old, recent } = await seeded();
+    const { db, data, old, recent, trip, club, rep, first } = await seeded();
     const recentBefore = await data.listShots(recent.id);
-    await reflySeaLevelSessions(data, flightModel, GARAGE, true);
+    await reflySeaLevelSessions(data, flightModel, GARAGE, CUTOFF, true);
 
     const shots = await data.listShots(old.id);
     for (const shot of shots) {
@@ -123,8 +156,20 @@ describe('re-flying sea-level shots at the garage altitude (§10 row 1)', () => 
     }
     expect((await data.getSession(old.id))?.environment).toEqual(GARAGE);
     expect(await data.listShots(recent.id)).toEqual(recentBefore);
+    expect((await data.getSession(trip.id))?.environment).toEqual(SEA);
+    const [repAfter] = await data.listDrillReps([club.id]);
+    const firstAfter = shots.find((s) => s.id === first.id);
+    expect(repAfter.id).toBe(rep.id);
+    expect(repAfter.carryM).toBeCloseTo(firstAfter?.flight?.carryM ?? 0, 6);
+    expect(repAfter.carryM).not.toBeCloseTo(rep.carryM ?? 0, 1);
 
-    const again = await reflySeaLevelSessions(data, flightModel, GARAGE, true);
+    const again = await reflySeaLevelSessions(
+      data,
+      flightModel,
+      GARAGE,
+      CUTOFF,
+      true,
+    );
     expect(again.sessions).toEqual([]);
     db.close();
   });

@@ -7,10 +7,12 @@ const UI_THROTTLE_MS = 100; // samples arrive ~100 Hz; the UI needs ~10 Hz
 
 /**
  * The phone app's flat-then-raise calibration, run by the hub (training
- * design §10 row 13). Every new connection of the sensor is a strap-on, so
- * it clears the calibration: the golfer calibrates at every strap-on, and a
- * swing is never filed with the last strap's axes. The calibration lives in
- * memory only, for the same reason.
+ * design §10 row 13). Section 12: calibrate at the start of every visit that
+ * uses the sensor. So the calibration is cleared at every new connection of
+ * the sensor and at the start of every visit (`newVisit`, called when a
+ * session starts): a swing is never filed with an earlier strap's axes — its
+ * angles are stored empty instead. The calibration lives in memory only, for
+ * the same reason.
  */
 export class HubWristCalibration {
   private readonly calibrator = new FlatRaiseCalibrator();
@@ -24,11 +26,19 @@ export class HubWristCalibration {
     private readonly now: () => number = Date.now,
   ) {
     wrist.on('connection', (state) => {
-      if (state !== 'connected') return;
-      wrist.setCalibration(null);
-      this.calibratedAt = null;
-      onChange();
+      if (state === 'connected') this.newVisit();
     });
+  }
+
+  /**
+   * A new strap-on: clear the calibration, and start an open capture over,
+   * so poses from before and after never mix.
+   */
+  newVisit(): void {
+    this.wrist.setCalibration(null);
+    this.calibratedAt = null;
+    if (this.open) this.calibrator.reset();
+    this.onChange();
   }
 
   state(): WristCalibrationWire {

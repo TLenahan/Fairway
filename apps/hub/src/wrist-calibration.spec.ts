@@ -115,6 +115,35 @@ describe('HubWristCalibration (training design §10 row 13)', () => {
     expect(cal.state()).toEqual({ calibratedAt: 1234, capture: null });
   });
 
+  it('clears the calibration at the start of every visit', () => {
+    const wrist = new FakeWrist();
+    const cal = new HubWristCalibration(
+      wrist,
+      () => undefined,
+      () => 1,
+    );
+    calibrate(wrist, cal);
+    cal.closeCapture();
+    cal.newVisit();
+    expect(wrist.calibration).toBeNull();
+    expect(cal.state().calibratedAt).toBeNull();
+  });
+
+  it('a reconnect during a capture starts the capture over', () => {
+    const wrist = new FakeWrist();
+    const cal = new HubWristCalibration(
+      wrist,
+      () => undefined,
+      () => 1,
+    );
+    cal.openCapture();
+    cal.inPosition();
+    for (let i = 0; i < FLAT_SAMPLES; i += 1) wrist.sample(qA0, qB0);
+    expect(cal.state().capture?.stage).toBe('raise');
+    wrist.connected();
+    expect(cal.state().capture?.stage).toBe('position');
+  });
+
   it('clears the calibration at every strap-on (a new connection)', () => {
     const wrist = new FakeWrist();
     const cal = new HubWristCalibration(

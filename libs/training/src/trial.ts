@@ -6,8 +6,10 @@ import { mean, normalCdf } from '@golf/insights';
  * gates agreed before it starts. While it runs only its gates can end the
  * focus.
  *
- * Inputs are the uncued morning numbers since the trial began, one per
- * practice day (index 0 = day 1):
+ * Inputs are the uncued morning numbers since the trial began, one slot per
+ * practice day (index 0 = day 1), null on a day with no reading (a morning
+ * left out, or a day without the wrist sensor). Windows are practice days,
+ * so a missing morning never shifts a gate:
  * - `moveGains`: the move's number as gain in spreads toward the target;
  * - `missReadings`: the focus miss's morning reading, oriented so higher is
  *   worse (log spread for a spread miss, distance from the call in spreads
@@ -16,9 +18,9 @@ import { mean, normalCdf } from '@golf/insights';
  */
 export interface TrialData {
   agreed: number;
-  moveGains: readonly number[];
+  moveGains: readonly (number | null)[];
   baselineMoveGains: readonly number[];
-  missReadings: readonly number[];
+  missReadings: readonly (number | null)[];
   baselineMissReadings: readonly number[];
 }
 
@@ -33,13 +35,25 @@ export type TrialVerdict =
 const MOVE_SHARE = 0.4;
 
 function variance(xs: readonly number[]): number {
+  if (xs.length < 2) throw new Error('a baseline needs at least 2 mornings');
   const m = mean(xs);
   return xs.reduce((acc, x) => acc + (x - m) ** 2, 0) / (xs.length - 1);
 }
 
-/** Chance that less than 40% of the move is there over mornings [from, to). */
+/** The readings of practice days [from, to), missing days dropped. */
+const readingsIn = (
+  days: readonly (number | null)[],
+  from: number,
+  to: number,
+): number[] => days.slice(from, to).filter((x): x is number => x !== null);
+
+/**
+ * Chance that less than 40% of the move is there over mornings [from, to).
+ * With no reading in the window there is nothing to judge: 0.
+ */
 function chanceUnder(data: TrialData, from: number, to: number): number {
-  const window = data.moveGains.slice(from, to);
+  const window = readingsIn(data.moveGains, from, to);
+  if (window.length === 0) return 0;
   const v = variance(data.baselineMoveGains);
   const se = Math.sqrt(v / window.length + v / data.baselineMoveGains.length);
   const x = mean(window) - mean(data.baselineMoveGains);
@@ -48,7 +62,8 @@ function chanceUnder(data: TrialData, from: number, to: number): number {
 
 /** Chance that the typical miss is worse than baseline over mornings [from, to). */
 function chanceWorse(data: TrialData, from: number, to: number): number {
-  const window = data.missReadings.slice(from, to);
+  const window = readingsIn(data.missReadings, from, to);
+  if (window.length === 0) return 0;
   const v = variance(data.baselineMissReadings);
   const se = Math.sqrt(
     v / window.length + v / data.baselineMissReadings.length,
@@ -61,6 +76,9 @@ function chanceWorse(data: TrialData, from: number, to: number): number {
  * 20 and 30 only; nothing is judged on results before day 20.
  */
 export function judgeTrial(data: TrialData): TrialVerdict {
+  if (data.moveGains.length !== data.missReadings.length) {
+    throw new Error('one slot per practice day for both the move and the miss');
+  }
   const day = data.moveGains.length;
   if (day < 10) return { status: 'running', day };
   if (chanceUnder(data, 5, 10) >= 0.8) {

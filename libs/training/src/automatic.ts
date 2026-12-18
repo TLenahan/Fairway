@@ -38,6 +38,9 @@ function weekVariance(
 ): number {
   const half = wobble ** 2 / 2;
   const plainBalls = plain.reduce((n, v) => n + v.length, 0);
+  if (task.length === 0 || plainBalls === 0) {
+    throw new Error('a test week needs test balls and plain balls');
+  }
   return (
     1 / task.length + 2 * half + 1 / plainBalls + (2 * half) / plain.length
   );

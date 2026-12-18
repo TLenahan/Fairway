@@ -57,6 +57,35 @@ describe('big-change trial gates', () => {
     };
     expect(judgeTrial(recovered).status).toBe('kept');
   });
+  it('windows are practice days: a missing wrist morning does not shift the day-10 gate', () => {
+    // move there on days 6-10 except a sensor-less day 7; days 11+ would
+    // say "not there", and must not be looked at on day 10
+    const moveGains: (number | null)[] = [...noisy(6, 0), null, ...noisy(3, 2)];
+    const data: TrialData = {
+      ...base,
+      moveGains,
+      missReadings: noisy(10, 0),
+    };
+    expect(judgeTrial(data)).toEqual({ status: 'running', day: 10 });
+    expect(
+      judgeTrial({
+        ...data,
+        moveGains: [...noisy(5, 0), null, null, null, null, null],
+      }),
+    ).toEqual({
+      status: 'running',
+      day: 10,
+    });
+  });
+  it('needs one slot per practice day for the move and the miss', () => {
+    expect(() =>
+      judgeTrial({
+        ...base,
+        moveGains: noisy(10, 2),
+        missReadings: noisy(9, 0),
+      }),
+    ).toThrow();
+  });
   it('keeps the change at day 20 when the shots are not clearly worse', () => {
     const data: TrialData = {
       ...base,

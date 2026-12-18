@@ -6,6 +6,7 @@ import {
   Club,
   DataStore,
   DayTag,
+  DEFAULT_BALL_MODEL,
   DEFAULT_SHOT_TAGS,
   DrillRep,
   Environment,
@@ -17,6 +18,7 @@ import {
   MonitorService,
   MonitorServiceEvents,
   PracticeDay,
+  practiceDayOf,
   Session,
   ShotCaptureTags,
   ShotIntent,
@@ -435,9 +437,9 @@ const fakeFlightModel: FlightModel = {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function build(opts: { wrist?: FakeWrist } = {}) {
+function build(opts: { wrist?: FakeWrist; data?: FakeData } = {}) {
   const monitor = new FakeMonitor();
-  const data = new FakeData();
+  const data = opts.data ?? new FakeData();
   const errors: Error[] = [];
   const store = createFairwayStore({
     monitor,
@@ -864,12 +866,61 @@ describe('createFairwayStore — intent & warmup', () => {
     expect(store.getState().session).not.toBeNull();
 
     const day = await store.getState().endPracticeDay();
+    if (day === null) throw new Error('the day was not ended');
     expect(store.getState().session).toBeNull();
     expect(data.days.get(day)?.endedAt).not.toBeNull();
 
     monitor.emit('shot', measuredFixture('g-2'));
     await flush();
     expect(data.days.get(day)?.endedAt).toBeNull();
+  });
+
+  it('ending a day already ended does nothing, so no second recap', async () => {
+    const { store } = build();
+    expect(await store.getState().endPracticeDay()).not.toBeNull();
+    expect(await store.getState().endPracticeDay()).toBeNull();
+  });
+
+  it('a visit that runs past midnight ends the day it started on', async () => {
+    const { data, store } = build();
+    await withActiveIron(store);
+    await store
+      .getState()
+      .startSession({ altitudeM: 0, temperatureC: null, presetName: null });
+    const session = store.getState().session;
+    if (!session) throw new Error('no session');
+    const yesterday = session.startedAt - 86_400_000;
+    store.setState({ session: { ...session, startedAt: yesterday } });
+    const day = await store.getState().endPracticeDay();
+    expect(day).toBe(practiceDayOf(yesterday));
+    expect(data.days.get(practiceDayOf(yesterday))?.endedAt).not.toBeNull();
+  });
+
+  it("after a restart, restores today's tag, that it ended, and the last ball", async () => {
+    const first = build();
+    await withActiveIron(first.store);
+    first.store.getState().setBall({ model: 'Chrome Soft', tempC: 9 });
+    first.monitor.emit('shot', measuredFixture('g-1'));
+    await flush();
+    await first.store.getState().setDayTag('off');
+    await first.store.getState().endPracticeDay();
+
+    const second = build({ data: first.data });
+    await second.store.getState().restoreDay();
+    const state = second.store.getState();
+    expect(state.dayTag).toBe('off');
+    expect(state.dayEndedAt).not.toBeNull();
+    expect(state.ball).toEqual({ model: 'Chrome Soft', tempC: null });
+  });
+
+  it('with no shots yet, restores the default ball', async () => {
+    const { store } = build();
+    store.getState().setBall({ model: null, tempC: null });
+    await store.getState().restoreDay();
+    expect(store.getState().ball).toEqual({
+      model: DEFAULT_BALL_MODEL,
+      tempC: null,
+    });
   });
 });
 

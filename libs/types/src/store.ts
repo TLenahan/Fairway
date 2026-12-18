@@ -96,10 +96,16 @@ export interface ActiveSessionSlice {
   /**
    * End today's practice (training design §10 row 11): ends the session and
    * marks the day ended, which is what releases the coach recap and the
-   * Insights panel. Returns the day ended (YYYY-MM-DD). A session started
-   * later that day opens it again.
+   * Insights panel. Returns the day ended (YYYY-MM-DD): the open visit's
+   * day, else today. Null when that day was already ended, so nothing runs
+   * twice. A session started later that day opens it again.
    */
-  endPracticeDay(): Promise<string>;
+  endPracticeDay(): Promise<string | null>;
+  /**
+   * After a restart: today's tag and whether it was ended, from the store,
+   * and the ball of the last shot hit (its temperature is today's to set).
+   */
+  restoreDay(): Promise<void>;
   /** when today was ended in this run of the store; null while it's open */
   dayEndedAt: number | null;
 }

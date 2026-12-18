@@ -189,6 +189,15 @@ describe('migration harness', () => {
     db.close();
   });
 
+  it('v16 runs again cleanly after a crash part way through', async () => {
+    const db = openTestDatabase();
+    await runMigrations(db);
+    // as if v16 had added its columns and then died before the version bump
+    await db.execAsync('PRAGMA user_version = 15');
+    await expect(runMigrations(db)).resolves.toBe(16);
+    db.close();
+  });
+
   it('v15 drops the v14 strike column it replaced', async () => {
     const db = openTestDatabase();
     await runMigrations(db);

@@ -68,6 +68,8 @@ export async function createHubServices(
     onError,
   });
 
+  await store.getState().restoreDay();
+
   monitor.on('error', onError);
   wrist?.on('error', onError);
 

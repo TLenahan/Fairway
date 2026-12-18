@@ -355,6 +355,14 @@ describe('classifyGreatShots — limits from your own shots (training design §1
     );
   });
 
+  it('stays provisional while any limit still comes from the fixed set', () => {
+    // ten shots, but only 9 with a smash reading
+    const shots = ladder((i) => (i === 0 ? { smash: null } : {}));
+    expect(classifyGreatShots(bucketOf(shots), config)[0].provisional).toBe(
+      true,
+    );
+  });
+
   it('smash: at least the bucket median, whatever the fixed ceiling says', () => {
     // smashes 1.00..1.09: all below the fixed 1.2 floor; median 1.045
     const shots = ladder((i) => ({ smash: 1 + i / 100 }));

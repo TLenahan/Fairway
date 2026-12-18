@@ -91,6 +91,11 @@ describe('counting (section 12)', () => {
     );
   });
 
+  it('refuses a spread from fewer than 2 balls, or from balls that all match', () => {
+    expect(() => spreadReading([1])).toThrow();
+    expect(() => spreadReading([2, 2, 2])).toThrow();
+  });
+
   it('its noise is 0.571/(n − 1.6), as r_small.py measured: .130 at 6 balls, .068 at 10, .060 at 11', () => {
     const rng = seededRng(505);
     for (const [n, expected] of [
@@ -420,6 +425,16 @@ describe('step 3: is it there the next morning?', () => {
 });
 
 describe('the slip rule', () => {
+  it('judges a club off the morning on its last 4 checks when asked', () => {
+    const atParking = [0, 0.1, -0.1, 0, 0.2, -0.2, 0, 0.1, -0.1, 0];
+    // the last 4 checks slipped back 1.5 spreads, the 5th one before did not
+    const recent = [0, -1.5, -1.5, -1.5, -1.5];
+    expect(slipLookHits('average', recent, atParking, 4)).toBe(true);
+    expect(slipLookHits('average', [0, 0, 0, 0, 0], atParking, 4)).toBe(false);
+  });
+  it('needs at least 2 reference mornings', () => {
+    expect(() => slipLookHits('average', [0, 0, 0, 0, 0], [0])).toThrow();
+  });
   it('needs a second hit at least a week (5 practice days) later, with no miss between', () => {
     let w: SlipWatch = NEW_SLIP_WATCH;
     w = advanceSlipWatch(w, 5, true);
