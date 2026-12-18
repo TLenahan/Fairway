@@ -311,7 +311,10 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
             audioTrack = composition.addMutableTrack(
               withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
           }
-          let at = CMTimeAdd(place, CMTimeSubtract(covered.start, range.start))
+          var at = CMTimeAdd(place, CMTimeSubtract(covered.start, range.start))
+          // never inside sound already placed: an insert there would push
+          // the rest later (a sub-sample rounding at a join)
+          if let track = audioTrack { at = CMTimeMaximum(at, track.timeRange.end) }
           if let track = audioTrack, at > track.timeRange.end {
             track.insertEmptyTimeRange(CMTimeRange(start: track.timeRange.end, end: at))
           }

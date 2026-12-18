@@ -97,6 +97,13 @@ describe('finding the strike by its sound (§12)', () => {
     expect(findImpact(env, 0, 1_000)).not.toBeNull();
   });
 
+  it('a club soled at address a second before is not the strike', () => {
+    const s = (t: number, ms: number) =>
+      strike(500, 0.08)(t, ms) + strike(1_500, 0.3)(t, ms);
+    const at = findImpact(envelope(clip(s)), 0, 3_000);
+    expect(Math.abs((at ?? 0) - 1_500)).toBeLessThanOrEqual(2);
+  });
+
   it('the strike, not the louder ball-on-screen crack after it, nor a faint tick before', () => {
     const s = (t: number, ms: number) =>
       strike(900, 0.02)(t, ms) +

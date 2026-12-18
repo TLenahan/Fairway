@@ -9,8 +9,8 @@
  *     under 0.1% of a 1.3 kHz tone's, so a crack shows through a cue
  *     sounding over it,
  *   - short: gone again within a few tens of milliseconds.
- * Of those, the strike is the first strong one: the ball hitting the screen
- * or net comes after it and can be louder.
+ * Of those, the strike is the first strong one just before the strongest:
+ * the ball hitting the screen or net comes after it and can be louder.
  */
 
 /** A clip's sound, in short frames. */
@@ -36,6 +36,10 @@ export interface ImpactSettings {
   minDecay: number;
   /** an earlier click counts as the strike if its rise is this share of the strongest's */
   firstShare: number;
+  /** ...and it comes at most this long before it, ms: the ball reaches the
+      screen 60–100 ms after the strike, while a club soled at address is
+      seconds earlier */
+  firstWithinMs: number;
 }
 
 export const IMPACT_DEFAULTS: ImpactSettings = {
@@ -45,6 +49,7 @@ export const IMPACT_DEFAULTS: ImpactSettings = {
   decayMs: 40,
   minDecay: 4,
   firstShare: 0.05,
+  firstWithinMs: 150,
 };
 
 /** The floor under a silent background, so the rise stays finite. */
@@ -98,7 +103,12 @@ export function findImpact(
     i = peak;
   }
   if (found.length === 0) return null;
-  const strongest = Math.max(...found.map((f) => f.rise));
-  const strike = found.find((f) => f.rise >= strongest * settings.firstShare);
+  const strongest = found.reduce((a, b) => (b.rise > a.rise ? b : a));
+  const reach = frames(settings.firstWithinMs);
+  const strike = found.find(
+    (f) =>
+      f.onset >= strongest.onset - reach &&
+      f.rise >= strongest.rise * settings.firstShare,
+  );
   return strike ? strike.onset * frameMs : null;
 }
