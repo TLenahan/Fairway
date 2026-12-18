@@ -274,12 +274,20 @@ export class TrainingDay {
         main.includes(s.focusClubId) &&
         baselineDays.includes(practiceDayOf(s.startedAt)),
     );
-    const key = candidates.map((s) => s.id).join();
+    // only the first go at each check is cold: a redo follows balls already
+    // hit, so a check ended short drops out rather than being replaced
+    const firstGo = new Map<string, Session>();
+    for (const s of [...candidates].sort((x, y) => x.startedAt - y.startedAt)) {
+      const k = `${practiceDayOf(s.startedAt)}|${s.visitIndex}`;
+      if (!firstGo.has(k)) firstGo.set(k, s);
+    }
+    const firsts = [...firstGo.values()];
+    const key = firsts.map((s) => s.id).join();
     if (this.warmUpCache?.key === key) return this.warmUpCache.value;
     const loaded = await Promise.all(
-      candidates.map((s) => this.data.listShots(s.id)),
+      firsts.map((s) => this.data.listShots(s.id)),
     );
-    const checks = candidates
+    const checks = firsts
       .map((session, i) => ({ session, shots: loaded[i] }))
       .filter((c) => ballsIn(c.shots) >= this.settings.checkBalls);
     const settledFrom = 6;

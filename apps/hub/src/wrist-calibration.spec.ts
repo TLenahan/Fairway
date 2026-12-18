@@ -284,4 +284,19 @@ describe('clearCalibrationAfterEachVisit', () => {
       flight: null,
     };
   }
+
+  it('keeps a calibration made in the seconds after the visit ends', () => {
+    const wrist = new FakeWrist();
+    const cal = new HubWristCalibration(wrist, () => undefined, Date.now);
+    const store = fakeStore();
+    const stop = clearCalibrationAfterEachVisit(store, cal);
+    store.set(session);
+    store.set(null); // visit ends
+    jest.advanceTimersByTime(1000);
+    calibrate(wrist, cal); // strapped on again for the next visit
+    cal.closeCapture();
+    jest.advanceTimersByTime(SWING_SETTLE_MS);
+    expect(wrist.calibration).not.toBeNull();
+    stop();
+  });
 });

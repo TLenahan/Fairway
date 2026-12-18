@@ -65,7 +65,8 @@ export interface DataStore {
       visitIndex?: number | null;
     },
   ): Promise<Session>;
-  endSession(id: string): Promise<Session>;
+  /** `at` defaults to now */
+  endSession(id: string, at?: number): Promise<Session>;
   /** The golfer changed clubs mid-session: the session is mixed from now on. */
   clearSessionFocus(id: string): Promise<Session>;
   /** Re-file a session's environment (re-flying its shots at the real altitude). */

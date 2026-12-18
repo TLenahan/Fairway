@@ -14,9 +14,10 @@ import { mean } from '@golf/insights';
  * Single balls are too noisy on 20 visits, so the gaps are fitted together
  * on the one thing known about warming up: a ball is never worse than the
  * ball before it (least squares, weighted by visits). "Warmed up by ball N"
- * is the first ball whose fitted gap is under a quarter of a spread. It is a report only: every check ball
+ * is the first ball whose fitted gap is under 0.25: a quarter of a spread
+ * for a level, a quarter wider than normal for scatter. It is a report only: every check ball
  * still counts (section 10, rows 2 and 3). Not simulated in the design; the
- * quarter-spread line is a setting.
+ * 0.25 line is a setting.
  */
 export interface WarmUpOptions {
   /**
@@ -30,13 +31,13 @@ export interface WarmUpOptions {
   kind: { level: 'higher' | 'lower' } | 'scatter';
   /** first ball number taken as warmed up */
   settledFrom?: number;
-  /** a gap under this many spreads counts as warmed up */
+  /** a gap under this counts as warmed up */
   closeEnough?: number;
 }
 
 export interface WarmUpBall {
   ball: number;
-  /** spreads worse than warmed up (negative: better) */
+  /** how much worse than warmed up (see `kind`; negative: better) */
   gap: number;
   low: number;
   high: number;
@@ -50,7 +51,7 @@ export interface WarmUpResult {
   balls: WarmUpBall[];
   /**
    * First ball from which you are warmed up; null when the fitted gap is
-   * still a quarter spread or more at the last ball before `settledFrom`, or
+   * still 0.25 or more at the last ball before `settledFrom`, or
    * there are too few visits to say.
    */
   warmedBy: number | null;
@@ -123,15 +124,16 @@ export function warmUpCurve(
     if (each.length < 2) continue;
     const m = mean(each);
     const seM = Math.sqrt(sampleVariance(each) / each.length);
-    // scatter: the miss's typical size against normal, less one
-    const gap = kind === 'scatter' ? Math.sqrt(m) - 1 : m;
-    const se =
-      kind === 'scatter' ? seM / (2 * Math.sqrt(Math.max(m, 1e-9))) : seM;
+    // scatter: the miss's typical size against normal, less one; the
+    // range is worked out on the squared misses, then carried across
+    const scale = (x: number): number =>
+      kind === 'scatter' ? Math.sqrt(Math.max(0, x)) - 1 : x;
+    const gap = scale(m);
     balls.push({
       ball,
       gap,
-      low: gap - Z90 * se,
-      high: gap + Z90 * se,
+      low: scale(m - Z90 * seM),
+      high: scale(m + Z90 * seM),
       visits: each.length,
       fitted: gap,
     });

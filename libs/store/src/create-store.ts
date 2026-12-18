@@ -157,7 +157,9 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       const current = get().session;
       if (!current) return;
       await data.endSession(current.id);
-      justEnded = { id: current.id, at: Date.now() };
+      // only a planned visit ends on a ball whose swing is still to come
+      justEnded =
+        current.visitKind !== null ? { id: current.id, at: Date.now() } : null;
       // A planned visit's balls stay on screen until the next session
       // starts: their numbers may only show now that it has ended.
       if (current.visitKind !== null) {
@@ -242,7 +244,12 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       for (const open of (await data.listSessions()).filter(
         (x) => x.endedAt === null,
       )) {
-        await data.endSession(open.id);
+        // over at its last ball, not now
+        const last = Math.max(
+          open.startedAt,
+          ...(await data.listShots(open.id)).map((shot) => shot.capturedAt),
+        );
+        await data.endSession(open.id, last);
       }
       const today = await data.getPracticeDay(practiceDayOf(Date.now()));
       const sessions = [...(await data.listSessions())].sort(

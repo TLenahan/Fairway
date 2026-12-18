@@ -170,10 +170,10 @@ class FakeData implements DataStore {
     this.sessions.push(created);
     return created;
   }
-  async endSession(id: string): Promise<Session> {
+  async endSession(id: string, at?: number): Promise<Session> {
     const session = this.sessions.find((s) => s.id === id);
     if (!session) throw new Error('missing');
-    session.endedAt = 2;
+    session.endedAt = at ?? 2;
     return session;
   }
   async clearSessionFocus(id: string): Promise<Session> {
@@ -1368,7 +1368,9 @@ describe('createFairwayStore — planned visits (training design §1)', () => {
     await first.store.getState().startVisit(env, check, null);
     const second = build({ data: first.data });
     await second.store.getState().restoreDay();
-    expect(first.data.sessions.every((x) => x.endedAt !== null)).toBe(true);
+    expect(first.data.sessions.map((x) => x.endedAt)).toEqual([
+      first.data.sessions[0].startedAt, // no balls: over when it began
+    ]);
   });
 
   it('a session started by the first ball is no planned visit', async () => {

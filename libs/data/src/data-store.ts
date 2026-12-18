@@ -171,9 +171,9 @@ export function createDataStore(
       return session;
     },
 
-    async endSession(id) {
+    async endSession(id, at) {
       await db.runAsync('UPDATE sessions SET ended_at = ? WHERE id = ?', [
-        now(),
+        at ?? now(),
         id,
       ]);
       const row = await db.getFirstAsync<SessionRow>(

@@ -135,7 +135,7 @@ export const SWING_SETTLE_MS = 3000;
  */
 export function clearCalibrationAfterEachVisit(
   store: SessionSource,
-  calibration: Pick<HubWristCalibration, 'newVisit'>,
+  calibration: Pick<HubWristCalibration, 'newVisit' | 'state'>,
   settleMs = SWING_SETTLE_MS,
 ): () => void {
   let open = store.getState().session !== null;
@@ -146,9 +146,15 @@ export function clearCalibrationAfterEachVisit(
     const restrapNow = atRestrap(state);
     if ((open && !now) || (restrapNow && !restrap)) {
       if (pending) clearTimeout(pending);
+      const before = calibration.state();
       pending = setTimeout(() => {
         pending = null;
-        calibration.newVisit();
+        // a calibration made, or begun, in the meantime is for what comes next
+        const after = calibration.state();
+        const fresh =
+          after.calibratedAt !== before.calibratedAt ||
+          (after.capture !== null && before.capture === null);
+        if (!fresh) calibration.newVisit();
       }, settleMs);
     }
     open = now;
