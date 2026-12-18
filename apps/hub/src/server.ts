@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, IncomingMessage, Server } from 'node:http';
-import { networkInterfaces } from 'node:os';
+import { hostname, networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 
 import { Environment, WristDevice } from '@golf/types';
@@ -18,9 +18,15 @@ import { buildSnapshot } from './snapshot';
  * full-state snapshots on every store change, and takes the phone camera's
  * clips.
  */
-/** Names this machine answers to: loopback and its own network addresses. */
+/**
+ * Names this machine answers to: loopback, its own network addresses, and its
+ * host name with and without `.local` (how a tablet finds a Mac or a Pi).
+ */
 export function localHostnames(): Set<string> {
   const names = new Set(['localhost', '127.0.0.1', '[::1]']);
+  const base = hostname().toLowerCase().replace(/\.(local|localdomain)$/, '');
+  names.add(base);
+  names.add(`${base}.local`);
   for (const list of Object.values(networkInterfaces())) {
     for (const address of list ?? []) {
       names.add(address.family === 'IPv6' ? `[${address.address}]` : address.address);
@@ -194,7 +200,6 @@ export async function startHubServer(
   // The hub opens to the local network for a phone camera, and this socket
   // carries commands (start/end a session, connect the Mini): see
   // socketAllowed for who may open it.
-  const localNames = localHostnames();
   const wss = new WebSocketServer({
     server: httpServer,
     path: '/ws',
@@ -203,7 +208,8 @@ export async function startHubServer(
         info.origin,
         info.req.headers.host,
         info.req.socket.remoteAddress,
-        localNames,
+        // Read per connection: a Pi's address can change after the hub starts.
+        localHostnames(),
       ),
   });
 

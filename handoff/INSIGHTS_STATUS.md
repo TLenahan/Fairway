@@ -14,7 +14,7 @@ Companion docs: [INSIGHTS_AUDIT.md](INSIGHTS_AUDIT.md)
 | 0 — Audit + core extraction | **Done.** The `@golf/*` lib layer already was the extraction; audit + reuse matrix in INSIGHTS_AUDIT.md |
 | 1 — Mac hub MVP | **Code-complete.** Awaiting the first live-hardware run |
 | 2 — Capture clients + clips | **Phone camera built** (iPhone, compile-checked, not yet run on the phone) — seam, phone client, UI playback. GoPro dropped (Tim, 2026-12-18). **No batch mode (Tim).** |
-| 3 — Pose pipeline | **Not started — nothing pose-related exists in the repo.** No Python anywhere (no `pyproject.toml`, no `uv.lock`, no `.py`), no MediaPipe, no landmark extraction. Next once the phone camera makes clips: nothing reads one yet |
+| 3 — Pose pipeline | **Body tracking built** (2026-12-18): the iPhone tracks the body in each clip with Apple Vision and the hub draws it over the video. Checked on the Mac against real clips; first phone run pending. No metrics yet, no club detector yet |
 | 4 — Analytics engine | **Done.** `@golf/insights`, 122 tests incl. planted-effect acceptance + negative control |
 | 5 — Insights UI / drills / LLM / MCP | **Done.** Coach narrative layer, findings feed, drill library + prescription loop, and the MCP server are all built and running |
 | 6 — Address station | Not started. Vibrate bench parked (harness recipe in memory; hardware unverified) |
@@ -416,7 +416,15 @@ this needs a cheaper live path or a debounce.
    metrics in TypeScript. The notes below were written for the old Python
    worker: the WAL, Python-writer and `impactOffsetMs`-owner points no longer
    apply as written, while the cold-start, windowing and metric-key points
-   still do. **Not designed in detail yet.** This is the front of the hardware
+   still do.
+
+   **Built so far:** `BodyTracker.swift` runs Vision body pose over 3 s
+   before to 0.5 s after the trigger at up to 120 fps, in a queue behind the
+   capture loop (`pose-queue.ts`). The phone posts it to
+   `POST /api/clips/<id>/pose` (`apps/hub/src/capture/pose.ts`), stored as
+   `<clip>.pose.json` beside the video, and Impact review draws the skeleton
+   (`renderer/pose-overlay.ts`). Next: the club detector (shaft, head, grip),
+   then swing metrics from the joints. This is the front of the hardware
    queue once the phone camera produces clips, since nothing yet reads one. The
    impact-audio pass that earns a clip `sync: 'fine'` belongs here too — every
    phone clip is `coarse` by construction, and it is the only thing that can
