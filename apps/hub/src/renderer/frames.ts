@@ -56,6 +56,18 @@ export function frameLayout(names: string[]): FrameLayout {
   };
 }
 
+/**
+ * The frame where the club meets the ball: the one before the EYE MINI's
+ * first ball crop (it crops the ball once it is moving), else the middle.
+ */
+export function contactFrame(layout: FrameLayout): number {
+  const first = Math.min(
+    ...layout.ballCrops.map((name) => Number(BALL_CROP.exec(name)?.[2] ?? NaN)),
+  );
+  if (!Number.isFinite(first)) return Math.floor(layout.length / 2);
+  return Math.max(0, Math.min(Math.max(0, layout.length - 1), first - 1));
+}
+
 /** The frame a camera shows at a scrubber position, clamped to its own run. */
 export const frameAt = (sequence: CameraSequence, index: number): string =>
   sequence.frames[Math.max(0, Math.min(index, sequence.frames.length - 1))];

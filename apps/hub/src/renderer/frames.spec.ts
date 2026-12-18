@@ -1,4 +1,4 @@
-import { frameAt, frameLayout } from './frames';
+import { contactFrame, frameAt, frameLayout } from './frames';
 
 describe('frameLayout', () => {
   const names = [
@@ -41,5 +41,15 @@ describe('frameLayout', () => {
     const [short] = frameLayout(names).cameras;
     expect(frameAt(short, 2)).toBe('image0_0010.jpg');
     expect(frameAt(short, -1)).toBe('image0_0002.jpg');
+  });
+
+  it('finds the contact frame just before the first ball crop', () => {
+    const names = [
+      ...Array.from({ length: 24 }, (_, i) => `image0_${String(i).padStart(4, '0')}.jpg`),
+      'ball0_0009.jpg',
+      'ball0_0010.jpg',
+    ];
+    expect(contactFrame(frameLayout(names))).toBe(8);
+    expect(contactFrame(frameLayout(names.slice(0, 24)))).toBe(12);
   });
 });

@@ -47,24 +47,28 @@ export function FrameViewer({
   set,
   keys,
   autoPlay = false,
-  onUserMove,
+  frameIndex,
   compact = false,
 }: {
   set: ImpactFrames;
   keys: boolean;
   /** start playing on open, looping, as the Wall does for each new shot */
   autoPlay?: boolean;
-  /** the user stepped or scrubbed the frames (the Wall parks the videos on impact) */
-  onUserMove?: () => void;
-  /** frames and scrubber only, no thumbnails or stills, to fit a panel (the Wall) */
+  /**
+   * The frame to show, set from outside: the Wall drives the frames from the
+   * swing videos' shared controls, so this viewer shows only the frames.
+   */
+  frameIndex?: number;
+  /** the frames only, no thumbnails or stills, to fit a panel (the Wall) */
   compact?: boolean;
 }): React.JSX.Element {
+  const driven = frameIndex !== undefined;
   const layout = frameLayout(set.frames);
   const last = Math.max(0, layout.length - 1);
   const [index, setIndex] = useState(Math.floor(layout.length / 2));
   const [playing, setPlaying] = useState(autoPlay);
   const [fps, setFps] = useState(PLAYBACK_FPS[1]);
-  const shown = Math.min(index, last);
+  const shown = Math.max(0, Math.min(frameIndex ?? index, last));
 
   useEffect(() => {
     const images = set.frames.map((name) => {
@@ -78,16 +82,15 @@ export function FrameViewer({
   }, [set]);
 
   useEffect(() => {
-    if (!playing || layout.length < 2) return;
+    if (driven || !playing || layout.length < 2) return;
     const timer = window.setInterval(
       () => setIndex((i) => (Math.min(i, last) >= last ? 0 : i + 1)),
       1000 / fps,
     );
     return () => window.clearInterval(timer);
-  }, [playing, fps, last, layout.length]);
+  }, [driven, playing, fps, last, layout.length]);
 
   const step = (delta: number): void => {
-    onUserMove?.();
     setPlaying(false);
     setIndex((i) => Math.max(0, Math.min(last, Math.min(i, last) + delta)));
   };
@@ -115,7 +118,7 @@ export function FrameViewer({
       default:
         return false;
     }
-  }, keys);
+  }, keys && !driven);
 
   return (
     <div className="frame-viewer">
@@ -145,7 +148,7 @@ export function FrameViewer({
         </div>
       )}
 
-      {layout.length > 1 && (
+      {!driven && layout.length > 1 && (
         <div className="scrubber">
           <button
             className="icon-button"
@@ -167,7 +170,6 @@ export function FrameViewer({
             max={last}
             value={shown}
             onChange={(e) => {
-              onUserMove?.();
               setPlaying(false);
               setIndex(Number(e.target.value));
             }}
@@ -205,7 +207,6 @@ export function FrameViewer({
               key={name}
               className={`film-frame${i === shown ? ' current' : ''}`}
               onClick={() => {
-                onUserMove?.();
                 setPlaying(false);
                 setIndex(i);
               }}

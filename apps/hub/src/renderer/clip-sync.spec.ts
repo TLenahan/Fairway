@@ -1,4 +1,10 @@
-import { SwingSync, alignedTime, allowedDrift } from './clip-sync';
+import {
+  SwingSync,
+  alignedTime,
+  allowedDrift,
+  burstFrame,
+  stepBurst,
+} from './clip-sync';
 
 /** A video element that only keeps the state the sync reads and writes. */
 class FakeVideo {
@@ -141,5 +147,22 @@ describe('SwingSync', () => {
     expect(isRunning()).toBe(true);
     remove();
     expect(isRunning()).toBe(false);
+  });
+});
+
+describe('the EYE MINI burst on the shared timeline', () => {
+  const frameS = 1 / 240;
+
+  it('shows the club coming before impact, the ball gone after, the stepped frame on it', () => {
+    expect(burstFrame(-0.1, frameS, 8, 23)).toBe(0);
+    expect(burstFrame(0.1, frameS, 8, 23)).toBe(23);
+    expect(burstFrame(0.001, frameS, 8, 23)).toBe(8);
+  });
+
+  it('walks the burst on the impact frame before moving the videos', () => {
+    expect(stepBurst(true, 8, 23, 1)).toEqual({ held: 9, moveVideos: false });
+    expect(stepBurst(true, 23, 23, 1)).toEqual({ held: 23, moveVideos: true });
+    expect(stepBurst(true, 0, 23, -1)).toEqual({ held: 0, moveVideos: true });
+    expect(stepBurst(false, 8, 23, 1)).toEqual({ held: 8, moveVideos: true });
   });
 });
