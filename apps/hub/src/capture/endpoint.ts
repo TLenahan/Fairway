@@ -251,9 +251,7 @@ async function handleFile(
   // scrubbing to impact is the entire point of looking at a swing clip.
   const range = parseRange(req.headers.range, size);
   if (range === 'unsatisfiable') {
-    res
-      .writeHead(416, { 'content-range': `bytes */${size}` })
-      .end();
+    res.writeHead(416, { 'content-range': `bytes */${size}` }).end();
     return;
   }
   const headers: Record<string, string> = {
@@ -312,6 +310,8 @@ export async function handleCaptureRequest(
     await handleList(deps, res, url.searchParams);
     return true;
   }
-  json(res, 405, { error: `${req.method ?? 'unknown'} not allowed on /api/clips` });
+  json(res, 405, {
+    error: `${req.method ?? 'unknown'} not allowed on /api/clips`,
+  });
   return true;
 }

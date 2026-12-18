@@ -1,10 +1,6 @@
 import { Readable, Writable } from 'node:stream';
 
-import {
-  JSONRPC_PARSE_ERROR,
-  McpServer,
-  errorResponse,
-} from './protocol';
+import { JSONRPC_PARSE_ERROR, McpServer, errorResponse } from './protocol';
 
 /**
  * The stdio half of the MCP server: newline-delimited JSON in, the same out.
@@ -25,7 +21,8 @@ export interface StdioOptions {
 export function serveStdio(options: StdioOptions): { stop(): void } {
   const { server, input, output } = options;
   // console.error, not console.log — see the note above about stdout.
-  const log = options.log ?? ((message: string): void => console.error(message));
+  const log =
+    options.log ?? ((message: string): void => console.error(message));
 
   // Frames arrive split across chunk boundaries — a 120-shot query_shots
   // response is far larger than one pipe read — so lines are reassembled here

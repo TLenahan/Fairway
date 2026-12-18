@@ -396,8 +396,10 @@ export const MIGRATIONS: Migration[] = [
       // (intent stays its shape), the golfer's guess, when the ball's numbers
       // show, and the ball model and temperature. Defaults make every older
       // shot a stock call with no target that showed straight away.
-      // A practice day's normal/off tag lives in its own table, keyed on the
-      // local date. Plain ALTERs — same crash-window trade-off as v12.
+      // A practice day's normal/off tag, and when the golfer ended it (the
+      // coach recap and Insights wait for that, §10 row 11), live in their
+      // own table keyed on the local date. Plain ALTERs — same crash-window
+      // trade-off as v12.
       await db.execAsync(`
         ALTER TABLE shots ADD COLUMN call_height TEXT NOT NULL DEFAULT 'stock';
         ALTER TABLE shots ADD COLUMN call_target_m REAL;
@@ -409,6 +411,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE TABLE IF NOT EXISTS practice_days (
           day TEXT PRIMARY KEY,
           day_tag TEXT,
+          ended_at INTEGER,
           updated_at INTEGER NOT NULL
         );
       `);

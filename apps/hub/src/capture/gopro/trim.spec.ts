@@ -23,16 +23,15 @@ describe('trimArgs', () => {
   });
 
   it('is exact to the millisecond', () => {
-    expect(trimArgs('/in.mp4', '/out.mp4', 8_437).join(' ')).toContain('-8.437');
+    expect(trimArgs('/in.mp4', '/out.mp4', 8_437).join(' ')).toContain(
+      '-8.437',
+    );
     expect(trimArgs('/in.mp4', '/out.mp4', 500).join(' ')).toContain('-0.500');
   });
 });
 
 describe('parseProbe', () => {
-  const probe = (
-    duration: string,
-    rate = '120/1',
-  ): string =>
+  const probe = (duration: string, rate = '120/1'): string =>
     JSON.stringify({
       streams: [{ width: 1920, height: 1080, r_frame_rate: rate }],
       format: { duration },
@@ -63,9 +62,9 @@ describe('parseProbe', () => {
         '{"streams":[{"r_frame_rate":"120/1"}],"format":{"duration":"9"}}',
       ),
     ).toThrow('width');
-    expect(() => parseProbe('{"streams":[],"format":{"duration":"9"}}')).toThrow(
-      'no video stream',
-    );
+    expect(() =>
+      parseProbe('{"streams":[],"format":{"duration":"9"}}'),
+    ).toThrow('no video stream');
     expect(() => parseProbe('not json at all')).toThrow('no JSON');
   });
 });

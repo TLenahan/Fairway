@@ -2,7 +2,11 @@ import { estimateFace } from '@golf/analytics';
 import { FairwayState } from '@golf/store';
 import { Club, Environment, WristDevice } from '@golf/types';
 
-import { HubSnapshot, ShotRowDto } from './shared/protocol';
+import {
+  HubSnapshot,
+  ShotRowDto,
+  WristCalibrationWire,
+} from './shared/protocol';
 
 /**
  * Enough for a whole training session (warmup + check + drill + transfer runs
@@ -15,6 +19,8 @@ export interface SnapshotExtras {
   clubs: Club[];
   wristCandidates: WristDevice[];
   environment: Environment;
+  /** null when the hub runs without a wrist sensor */
+  wristCalibration: WristCalibrationWire | null;
 }
 
 export function buildSnapshot(
@@ -83,6 +89,7 @@ export function buildSnapshot(
     showAfter: state.showAfter,
     ball: state.ball,
     dayTag: state.dayTag,
+    dayEndedAt: state.dayEndedAt,
     clubs: extras.clubs,
     shots,
     wristConnection: state.wristConnection,
@@ -91,5 +98,6 @@ export function buildSnapshot(
     wristAlert: state.wristAlert,
     wristCandidates: extras.wristCandidates,
     environment: extras.environment,
+    wristCalibration: extras.wristCalibration,
   };
 }

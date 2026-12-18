@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { ShotIntent } from '@golf/types';
 
+import { CalibrateOverlay } from './CalibrateOverlay';
 import { ClubBar, INTENTS } from './ClubBar';
 import { ClubPicker } from './ClubPicker';
 import { DayBar } from './DayBar';
@@ -70,7 +71,8 @@ export function App(): React.JSX.Element {
     return () => window.clearTimeout(timer);
   }, [activeClubId]);
 
-  const overlay = picking || help;
+  const calibrating = snapshot?.wristCalibration?.capture != null;
+  const overlay = picking || help || calibrating;
   const live = isLive(snapshot);
 
   const startSession = (): void => {
@@ -184,6 +186,7 @@ export function App(): React.JSX.Element {
         view={view}
         onView={setView}
         onHelp={() => setHelp(true)}
+        onCalibrate={() => send({ cmd: 'openWristCalibration' })}
       />
 
       {snapshot.wristAlert && (
@@ -194,6 +197,21 @@ export function App(): React.JSX.Element {
           </button>
         </div>
       )}
+      {snapshot.wristConnection === 'connected' &&
+        snapshot.wristCalibration?.calibratedAt === null && (
+          <div className="banner">
+            <span>
+              Wrist sensor on: calibrate it before hitting, or its angles are
+              stored empty.
+            </span>
+            <button
+              className="primary"
+              onClick={() => send({ cmd: 'openWristCalibration' })}
+            >
+              Calibrate
+            </button>
+          </div>
+        )}
       {snapshot.wristConnection === 'disconnected' &&
         snapshot.wristCandidates.length > 0 && (
           <div className="banner">
@@ -229,6 +247,7 @@ export function App(): React.JSX.Element {
         onBall={(ball) => send({ cmd: 'setBall', ball })}
         onDayTag={(tag) => send({ cmd: 'setDayTag', tag })}
         onReveal={reveal}
+        onEndDay={() => send({ cmd: 'endPracticeDay' })}
       />
 
       <main className="main">
@@ -278,6 +297,14 @@ export function App(): React.JSX.Element {
         />
       )}
       {help && <HelpOverlay onClose={() => setHelp(false)} />}
+      {snapshot.wristCalibration && (
+        <CalibrateOverlay
+          calibration={snapshot.wristCalibration}
+          onInPosition={() => send({ cmd: 'wristInPosition' })}
+          onRestart={() => send({ cmd: 'restartWristCalibration' })}
+          onClose={() => send({ cmd: 'closeWristCalibration' })}
+        />
+      )}
       {flashClub && (
         <div className="club-flash" key={flashClub.id}>
           <span className="club-flash-label">Now hitting</span>

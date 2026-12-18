@@ -129,7 +129,8 @@ export function parseProbe(stdout: string): ClipProbe {
   }
   if (!Number.isFinite(fps) || fps <= 0) throw bad('fps', stream.r_frame_rate);
   if (!Number.isFinite(width) || width <= 0) throw bad('width', stream.width);
-  if (!Number.isFinite(height) || height <= 0) throw bad('height', stream.height);
+  if (!Number.isFinite(height) || height <= 0)
+    throw bad('height', stream.height);
 
   return {
     durationMs: durationS * 1000,

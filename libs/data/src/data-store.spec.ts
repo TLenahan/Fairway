@@ -477,16 +477,31 @@ describe('createDataStore', () => {
     });
   });
 
-  it('tags a practice day normal or off, and clears it', async () => {
+  it('tags a practice day normal or off and ends it, each without touching the other', async () => {
     const { store } = await build();
-    expect(await store.getPracticeDayTag('2026-12-17')).toBeNull();
+    expect(await store.getPracticeDay('2026-12-17')).toBeNull();
     await store.setPracticeDayTag('2026-12-17', 'off');
-    expect(await store.getPracticeDayTag('2026-12-17')).toBe('off');
+    expect(await store.getPracticeDay('2026-12-17')).toEqual({
+      day: '2026-12-17',
+      dayTag: 'off',
+      endedAt: null,
+    });
+    await store.setPracticeDayEnded('2026-12-17', 5000);
     await store.setPracticeDayTag('2026-12-17', 'normal');
-    expect(await store.getPracticeDayTag('2026-12-17')).toBe('normal');
+    expect(await store.getPracticeDay('2026-12-17')).toEqual({
+      day: '2026-12-17',
+      dayTag: 'normal',
+      endedAt: 5000,
+    });
     await store.setPracticeDayTag('2026-12-17', null);
-    expect(await store.getPracticeDayTag('2026-12-17')).toBeNull();
-    expect(await store.getPracticeDayTag('2026-12-18')).toBeNull();
+    await store.setPracticeDayEnded('2026-12-17', null);
+    expect(await store.getPracticeDay('2026-12-17')).toEqual({
+      day: '2026-12-17',
+      dayTag: null,
+      endedAt: null,
+    });
+    await store.setPracticeDayEnded('2026-12-18', 7000);
+    expect((await store.getPracticeDay('2026-12-18'))?.endedAt).toBe(7000);
   });
 
   it('soft-deletes via the discarded flag', async () => {

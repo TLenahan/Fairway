@@ -1,18 +1,9 @@
 import {
-  anatomicalAnglesDeg,
-  calibrateFlatRaise,
-  CalibrationPose,
-  flatRaiseIssues,
-  markleyAverage,
-  qCanonical,
-  qConj,
-  qMul,
-  Quat,
-  RAD_TO_DEG,
-  relativeQuat,
-  rotationAngle,
+  CalibrationProgress,
+  FlatRaiseCalibrator,
+  RAISE_TARGET_DEG,
 } from '@golf/wrist';
-import { WristCalibration, WristSample } from '@golf/types';
+import { WristSample } from '@golf/types';
 import { Button, Card, SectionTitle, tw } from '@golf/ui';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -24,15 +15,12 @@ import { useFairwayStore, useServices, useSettings } from '@/services/context';
  * Anatomical calibration, mirroring the vendor's own flow: (1) hold the lead
  * arm straight out in front, forearm parallel to the ground, wrist flat —
  * confirm with a button; (2) slowly raise the forearm 30–45° with the elbow
- * still. The raise auto-captures. See @golf/wrist calibrateFlatRaise for the
- * math; the result persists in settings and applies to the live stream.
+ * still. The raise auto-captures. The flow is @golf/wrist's
+ * FlatRaiseCalibrator, shared with the hub; the result persists in settings
+ * and applies to the live stream.
  */
 
-const FLAT_SAMPLES = 100; // ~1 s of stillness for the zero reference
-const RAISE_TARGET_DEG = 34; // auto-complete once the forearm lifted this far
 const UI_THROTTLE_MS = 100; // sample events arrive ~100 Hz; render at ~10 Hz
-
-type Stage = 'position' | 'flat' | 'raise' | 'done' | 'failed';
 
 const pctOf = (fraction: number): `${number}%` =>
   `${Math.max(0, Math.min(100, fraction * 100))}%`;
@@ -43,86 +31,28 @@ export default function CalibrateScreen() {
   const wristConnection = useFairwayStore((s) => s.wristConnection);
   const updateSettings = useSettings((s) => s.update);
 
-  const [stage, setStage] = useState<Stage>('position');
-  const [liftDeg, setLiftDeg] = useState(0);
-  const [flatProgress, setFlatProgress] = useState(0);
-  const [issues, setIssues] = useState<string[]>([]);
-  const [liveAngles, setLiveAngles] = useState<[number, number, number] | null>(
-    null,
+  // per-sample work happens in the calibrator — 100 Hz must not re-render 100×/s
+  const calibratorRef = useRef(new FlatRaiseCalibrator());
+  const [progress, setProgress] = useState<CalibrationProgress>(
+    calibratorRef.current.progress(),
   );
-
-  // per-sample work happens in refs — 100 Hz must not re-render 100×/s
-  const stageRef = useRef<Stage>('position');
-  const neutralRef = useRef<CalibrationPose[]>([]);
-  const raiseRef = useRef<CalibrationPose[]>([]);
-  const qBFlatRef = useRef<Quat | null>(null);
-  const calibrationRef = useRef<WristCalibration | null>(null);
   const lastUiRef = useRef(0);
-
-  const enter = (next: Stage): void => {
-    stageRef.current = next;
-    setStage(next);
-  };
+  const { stage, flatProgress, liftDeg, issues, liveAngles } = progress;
 
   useEffect(() => {
+    const calibrator = calibratorRef.current;
     const onSample = (s: WristSample): void => {
+      const before = calibrator.progress().stage;
+      const calibration = calibrator.push({ qA: s.qA, qB: s.qB });
+      if (calibration !== null) {
+        wrist.setCalibration(calibration);
+        updateSettings({ wristCalibration: calibration });
+      }
       const now = Date.now();
-      const uiDue = now - lastUiRef.current >= UI_THROTTLE_MS;
-      const at = stageRef.current;
-
-      if (at === 'flat') {
-        neutralRef.current.push({ qA: s.qA, qB: s.qB });
-        if (uiDue) {
-          lastUiRef.current = now;
-          setFlatProgress(neutralRef.current.length / FLAT_SAMPLES);
-        }
-        if (neutralRef.current.length >= FLAT_SAMPLES) {
-          qBFlatRef.current = markleyAverage(
-            neutralRef.current.map((p) => p.qB),
-          );
-          raiseRef.current = [];
-          enter('raise');
-        }
-        return;
-      }
-
-      if (at === 'raise') {
-        const flat = qBFlatRef.current;
-        if (flat === null) return;
-        raiseRef.current.push({ qA: s.qA, qB: s.qB });
-        const lift = rotationAngle(qMul(qConj(flat), s.qB)) * RAD_TO_DEG;
-        if (uiDue) {
-          lastUiRef.current = now;
-          setLiftDeg(lift);
-        }
-        if (lift >= RAISE_TARGET_DEG) {
-          const { calibration, quality } = calibrateFlatRaise(
-            neutralRef.current,
-            raiseRef.current,
-          );
-          const problems = flatRaiseIssues(quality);
-          if (problems.length > 0) {
-            setIssues(problems);
-            enter('failed');
-            return;
-          }
-          calibrationRef.current = calibration;
-          wrist.setCalibration(calibration);
-          updateSettings({ wristCalibration: calibration });
-          enter('done');
-        }
-        return;
-      }
-
-      if (at === 'done' && uiDue) {
-        // live verification: cup the wrist → extension climbs positive
-        const calibration = calibrationRef.current;
-        if (calibration === null) return;
+      const changed = calibrator.progress().stage !== before;
+      if (changed || now - lastUiRef.current >= UI_THROTTLE_MS) {
         lastUiRef.current = now;
-        const qAnat = qCanonical(
-          qMul(qConj(calibration.qRef), relativeQuat(s.qA, s.qB)),
-        );
-        setLiveAngles(anatomicalAnglesDeg(calibration.frame, qAnat));
+        setProgress(calibrator.progress());
       }
     };
 
@@ -135,19 +65,13 @@ export default function CalibrateScreen() {
   }, [wrist, updateSettings]);
 
   const restart = (): void => {
-    neutralRef.current = [];
-    raiseRef.current = [];
-    qBFlatRef.current = null;
-    setFlatProgress(0);
-    setLiftDeg(0);
-    setIssues([]);
-    enter('position');
+    calibratorRef.current.reset();
+    setProgress(calibratorRef.current.progress());
   };
 
   const beginFlat = (): void => {
-    neutralRef.current = [];
-    setFlatProgress(0);
-    enter('flat');
+    calibratorRef.current.beginFlat();
+    setProgress(calibratorRef.current.progress());
   };
 
   return (

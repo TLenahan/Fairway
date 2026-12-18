@@ -11,9 +11,16 @@ import {
   ShowAfter,
 } from './enums';
 import { FlightResult } from './flight';
-import { Session } from './session';
+import { Environment, Session } from './session';
 import { MeasuredShot, ShotRecord } from './shot';
 import { WristShot, WristSwingRecord } from './wrist';
+
+/** A practice day (local date) the golfer tagged or ended. */
+export interface PracticeDay {
+  day: string;
+  dayTag: DayTag | null;
+  endedAt: number | null;
+}
 
 /** What is stamped on a shot at capture, beyond the measurement. Every field
     is optional; an absent one takes its stored default. */
@@ -50,6 +57,8 @@ export interface DataStore {
   endSession(id: string): Promise<Session>;
   /** The golfer changed clubs mid-session: the session is mixed from now on. */
   clearSessionFocus(id: string): Promise<Session>;
+  /** Re-file a session's environment (re-flying its shots at the real altitude). */
+  setSessionEnvironment(id: string, environment: Environment): Promise<void>;
   getSession(id: string): Promise<Session | null>;
   listSessions(): Promise<Session[]>;
   // shots — opts optional so pre-Insights callers keep compiling
@@ -75,7 +84,10 @@ export interface DataStore {
   ): Promise<void>;
   /** Tag a practice day (YYYY-MM-DD) normal or off; null clears the tag. */
   setPracticeDayTag(day: string, tag: DayTag | null): Promise<void>;
-  getPracticeDayTag(day: string): Promise<DayTag | null>;
+  /** Mark a practice day ended at `endedAt`; null reopens it. */
+  setPracticeDayEnded(day: string, endedAt: number | null): Promise<void>;
+  /** A practice day's record; null when nothing was ever set for it. */
+  getPracticeDay(day: string): Promise<PracticeDay | null>;
   listShots(sessionId: string): Promise<ShotRecord[]>;
   listShotsByClub(
     clubId: string,

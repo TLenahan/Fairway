@@ -76,6 +76,7 @@ describe('buildSnapshot', () => {
     const [row] = buildSnapshot(state, {
       clubs,
       wristCandidates: [],
+      wristCalibration: null,
       environment: ENVIRONMENT,
     }).shots;
 
@@ -106,6 +107,7 @@ describe('buildSnapshot', () => {
     const snapshot = buildSnapshot(hub.services.store.getState(), {
       clubs: await hub.services.data.listClubs(),
       wristCandidates: [],
+      wristCalibration: null,
       environment: ENVIRONMENT,
     });
     expect(count).toBeLessThan(MAX_SHOT_ROWS);

@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 
 import Anthropic from '@anthropic-ai/sdk';
 import { buildDailySessionExport, parseCoachRecap } from '@golf/coach';
-import { AnalysisVerdict, DataStore, Handedness } from '@golf/types';
+import {
+  AnalysisVerdict,
+  DataStore,
+  Handedness,
+  practiceDayOf,
+} from '@golf/types';
 import { z } from 'zod';
 
 import { buildInsightsPayload } from '../insights-payload';
@@ -18,24 +23,41 @@ export interface CoachRunnerConfig {
 }
 
 /**
- * The Phase 1 reform-program handoff: after a session ends, assemble the
- * daily export from the hub DB, run the Reform Coach managed agent, and
- * persist the recap to the analyses table (the same shape the phone app
- * already renders).
+ * The coach recap, once a practice day is ended (training design §10 row 11:
+ * never after each of the day's visits). Assembles the day's export from
+ * the hub DB — every session that started that day, as one — runs the
+ * Reform Coach managed agent, and persists the recap to the analyses table
+ * against the day's last session (the same shape the phone app renders).
  */
-export async function runDailyCoachRecap(
+export async function runPracticeDayRecap(
   config: CoachRunnerConfig,
-  sessionId: string,
+  day: string,
 ): Promise<void> {
   const { client, data } = config;
-  const session = await data.getSession(sessionId);
-  if (!session) throw new Error(`session ${sessionId} not found`);
+  const sessions = (await data.listSessions())
+    .filter((s) => practiceDayOf(s.startedAt) === day)
+    .sort((a, b) => a.startedAt - b.startedAt);
+  if (sessions.length === 0) return; // nothing hit that day
+  const first = sessions[0];
+  const last = sessions[sessions.length - 1];
+  // The day as one session: its first start, its last end; the focus only
+  // when every visit shared it.
+  const session = {
+    ...last,
+    startedAt: first.startedAt,
+    focusClubId: sessions.every((s) => s.focusClubId === last.focusClubId)
+      ? last.focusClubId
+      : null,
+  };
+  const sessionId = last.id;
 
-  const [shots, swings, clubs] = await Promise.all([
-    data.listShots(sessionId),
-    data.listWristSwings(sessionId),
+  const [shotLists, swingLists, clubs] = await Promise.all([
+    Promise.all(sessions.map((s) => data.listShots(s.id))),
+    Promise.all(sessions.map((s) => data.listWristSwings(s.id))),
     data.listClubs({ includeArchived: true }),
   ]);
+  const shots = shotLists.flat();
+  const swings = swingLists.flat();
   if (shots.length === 0) return; // nothing to coach
 
   // The engine over the whole history, this session's shots included.

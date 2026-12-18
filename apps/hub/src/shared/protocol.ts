@@ -5,6 +5,7 @@
 // so this file stays a pure contract.
 import type { StrikeGuess } from '@golf/analytics';
 import type { InsightsWire } from '@golf/insights';
+import type { CalibrationProgress } from '@golf/wrist';
 import {
   ActiveCall,
   AnalysisVerdict,
@@ -28,8 +29,13 @@ import {
  * at session scale that diffing isn't worth the complexity.
  */
 
-/** What `GET /api/insights` returns: the engine wire over the whole history. */
-export type HubInsightsPayload = InsightsWire;
+/**
+ * What `GET /api/insights` returns: the engine wire over the whole history,
+ * or `held` while today has visits and hasn't been ended — Insights wait for
+ * the day's last visit (training design §10 row 11).
+ */
+export type HubInsightsPayload =
+  { held: true } | { held: false; insights: InsightsWire };
 
 /** One stored coach recap, flattened for the UI. */
 export interface RecapWire {
@@ -124,6 +130,7 @@ export interface HubSnapshot {
   showAfter: ShowAfter;
   ball: BallInUse;
   dayTag: DayTag | null;
+  dayEndedAt: number | null;
   clubs: Club[];
   shots: ShotRowDto[];
   wristConnection: string;
@@ -132,6 +139,16 @@ export interface HubSnapshot {
   wristAlert: string | null;
   wristCandidates: WristDevice[];
   environment: Environment;
+  /** null when the hub runs without a wrist sensor */
+  wristCalibration: WristCalibrationWire | null;
+}
+
+/** The wrist calibration as the UI shows it. */
+export interface WristCalibrationWire {
+  /** when the current strap-on was calibrated; null = not yet */
+  calibratedAt: number | null;
+  /** the capture on screen, or null when none is open */
+  capture: CalibrationProgress | null;
 }
 
 export type HubCommand =
@@ -140,6 +157,7 @@ export type HubCommand =
   | { cmd: 'disconnectMini' }
   | { cmd: 'startSession'; intent?: ShotIntent; focusClubId?: string }
   | { cmd: 'endSession' }
+  | { cmd: 'endPracticeDay' }
   | { cmd: 'selectClub'; clubId: string }
   | { cmd: 'setActiveIntent'; intent: ShotIntent }
   | { cmd: 'setActiveCall'; call: ActiveCall }
@@ -156,7 +174,11 @@ export type HubCommand =
   | { cmd: 'stopWristScan' }
   | { cmd: 'connectWrist'; deviceId: string }
   | { cmd: 'disconnectWrist' }
-  | { cmd: 'dismissWristAlert' };
+  | { cmd: 'dismissWristAlert' }
+  | { cmd: 'openWristCalibration' }
+  | { cmd: 'wristInPosition' }
+  | { cmd: 'restartWristCalibration' }
+  | { cmd: 'closeWristCalibration' };
 
 export interface SnapshotMessage {
   type: 'snapshot';

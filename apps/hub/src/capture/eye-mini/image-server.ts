@@ -79,7 +79,10 @@ export function createMiniImageServer(
       if (!res.ok) throw new Error(`HEAD ${name} → ${res.status}`);
       const receivedAt = now();
       const etag = res.headers.get('etag');
-      const modifiedAt = parseModifiedAt(etag, res.headers.get('last-modified'));
+      const modifiedAt = parseModifiedAt(
+        etag,
+        res.headers.get('last-modified'),
+      );
       if (modifiedAt === null || !etag) {
         throw new Error(`HEAD ${name}: no usable ETag / Last-Modified`);
       }

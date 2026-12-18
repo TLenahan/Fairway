@@ -193,6 +193,18 @@ export function createDataStore(
       return mapSessionRow(row);
     },
 
+    async setSessionEnvironment(id, environment) {
+      await db.runAsync(
+        'UPDATE sessions SET altitude_m = ?, temperature_c = ?, env_preset = ? WHERE id = ?',
+        [
+          environment.altitudeM,
+          environment.temperatureC,
+          environment.presetName,
+          id,
+        ],
+      );
+    },
+
     async getSession(id) {
       const row = await db.getFirstAsync<SessionRow>(
         'SELECT * FROM sessions WHERE id = ?',
@@ -388,12 +400,29 @@ export function createDataStore(
       );
     },
 
-    async getPracticeDayTag(day) {
-      const row = await db.getFirstAsync<{ day_tag: string | null }>(
-        'SELECT day_tag FROM practice_days WHERE day = ?',
-        [day],
+    async setPracticeDayEnded(day, endedAt) {
+      await db.runAsync(
+        `INSERT INTO practice_days (day, ended_at, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(day) DO UPDATE SET ended_at = excluded.ended_at,
+           updated_at = excluded.updated_at`,
+        [day, endedAt, now()],
       );
-      return row?.day_tag ? DayTagSchema.parse(row.day_tag) : null;
+    },
+
+    async getPracticeDay(day) {
+      const row = await db.getFirstAsync<{
+        day: string;
+        day_tag: string | null;
+        ended_at: number | null;
+      }>('SELECT day, day_tag, ended_at FROM practice_days WHERE day = ?', [
+        day,
+      ]);
+      if (!row) return null;
+      return {
+        day: row.day,
+        dayTag: row.day_tag ? DayTagSchema.parse(row.day_tag) : null,
+        endedAt: row.ended_at,
+      };
     },
 
     async listShots(sessionId) {

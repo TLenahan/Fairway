@@ -220,7 +220,12 @@ describe('stdio framing', () => {
     const output = new PassThrough();
     const lines: string[] = [];
     output.on('data', (chunk: Buffer) => {
-      lines.push(...chunk.toString().split('\n').filter((l) => l.length > 0));
+      lines.push(
+        ...chunk
+          .toString()
+          .split('\n')
+          .filter((l) => l.length > 0),
+      );
     });
 
     const stdio = serveStdio({ server, input, output });

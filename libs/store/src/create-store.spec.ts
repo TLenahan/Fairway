@@ -8,6 +8,7 @@ import {
   DayTag,
   DEFAULT_SHOT_TAGS,
   DrillRep,
+  Environment,
   FlightModel,
   FlightResult,
   GuessDepth,
@@ -15,6 +16,7 @@ import {
   MeasuredShot,
   MonitorService,
   MonitorServiceEvents,
+  PracticeDay,
   Session,
   ShotCaptureTags,
   ShotIntent,
@@ -182,6 +184,13 @@ class FakeData implements DataStore {
     session.focusClubId = null;
     return session;
   }
+  async setSessionEnvironment(
+    id: string,
+    environment: Environment,
+  ): Promise<void> {
+    const session = this.sessions.find((s) => s.id === id);
+    if (session) session.environment = environment;
+  }
   async getSession(): Promise<Session | null> {
     return null;
   }
@@ -238,13 +247,23 @@ class FakeData implements DataStore {
     shot.guessSide = side;
     shot.guessDepth = depth;
   }
-  dayTags = new Map<string, DayTag>();
-  async setPracticeDayTag(day: string, tag: DayTag | null): Promise<void> {
-    if (tag) this.dayTags.set(day, tag);
-    else this.dayTags.delete(day);
+  days = new Map<string, PracticeDay>();
+  private day(day: string): PracticeDay {
+    const known = this.days.get(day) ?? { day, dayTag: null, endedAt: null };
+    this.days.set(day, known);
+    return known;
   }
-  async getPracticeDayTag(day: string): Promise<DayTag | null> {
-    return this.dayTags.get(day) ?? null;
+  async setPracticeDayTag(day: string, tag: DayTag | null): Promise<void> {
+    this.day(day).dayTag = tag;
+  }
+  async setPracticeDayEnded(
+    day: string,
+    endedAt: number | null,
+  ): Promise<void> {
+    this.day(day).endedAt = endedAt;
+  }
+  async getPracticeDay(day: string): Promise<PracticeDay | null> {
+    return this.days.get(day) ?? null;
   }
   async listShots(): Promise<ShotRecord[]> {
     return this.shots;
@@ -827,7 +846,7 @@ describe('createFairwayStore — intent & warmup', () => {
     const { data, store } = build();
     await store.getState().setDayTag('off');
     expect(store.getState().dayTag).toBe('off');
-    expect([...data.dayTags.values()]).toEqual(['off']);
+    expect([...data.days.values()].map((d) => d.dayTag)).toEqual(['off']);
 
     store.setState({ dayTag: null });
     await withActiveIron(store);
@@ -835,6 +854,22 @@ describe('createFairwayStore — intent & warmup', () => {
       .getState()
       .startSession({ altitudeM: 0, temperatureC: null, presetName: null });
     expect(store.getState().dayTag).toBe('off');
+  });
+
+  it('ending the practice day ends the session and marks the day; a new session reopens it', async () => {
+    const { monitor, data, store } = build();
+    await withActiveIron(store);
+    monitor.emit('shot', measuredFixture('g-1'));
+    await flush();
+    expect(store.getState().session).not.toBeNull();
+
+    const day = await store.getState().endPracticeDay();
+    expect(store.getState().session).toBeNull();
+    expect(data.days.get(day)?.endedAt).not.toBeNull();
+
+    monitor.emit('shot', measuredFixture('g-2'));
+    await flush();
+    expect(data.days.get(day)?.endedAt).toBeNull();
   });
 });
 

@@ -11,6 +11,8 @@ const SHOW_AFTER: { value: ShowAfter; label: string }[] = [
 
 const DAY_TAGS: DayTag[] = ['normal', 'off'];
 
+const END_ARM_MS = 4000;
+
 /**
  * The quieter settings, one thin strip: when numbers show, the ball in use
  * and its temperature, and whether today is a normal or an off day. The ball
@@ -24,6 +26,7 @@ export function DayBar({
   onBall,
   onDayTag,
   onReveal,
+  onEndDay,
 }: {
   snapshot: HubSnapshot;
   hiddenCount: number;
@@ -31,8 +34,15 @@ export function DayBar({
   onBall(ball: BallInUse): void;
   onDayTag(tag: DayTag | null): void;
   onReveal(): void;
+  onEndDay(): void;
 }): React.JSX.Element {
   const ball = snapshot.ball;
+  const [endArmed, setEndArmed] = useState(false);
+  useEffect(() => {
+    if (!endArmed) return;
+    const timer = window.setTimeout(() => setEndArmed(false), END_ARM_MS);
+    return () => window.clearTimeout(timer);
+  }, [endArmed]);
   return (
     <div className="day-bar">
       <span className="bar-label">Numbers after</span>
@@ -87,6 +97,29 @@ export function DayBar({
           </button>
         ))}
       </div>
+
+      <span className="day-end">
+        {snapshot.dayEndedAt !== null ? (
+          <span className="dim">
+            Today ended · recap and Insights are ready
+          </span>
+        ) : (
+          <button
+            className={endArmed ? 'danger' : ''}
+            title="After your last visit: ends the session and releases the coach recap and Insights"
+            onClick={() => {
+              if (endArmed) {
+                setEndArmed(false);
+                onEndDay();
+              } else {
+                setEndArmed(true);
+              }
+            }}
+          >
+            {endArmed ? 'Click again to end today' : 'End practice day'}
+          </button>
+        )}
+      </span>
     </div>
   );
 }

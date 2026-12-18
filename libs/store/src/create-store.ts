@@ -57,7 +57,8 @@ export interface FairwayStoreDeps {
 
 export type FairwayStore = ReturnType<typeof createFairwayStore>;
 
-const launchConditionsFrom = (m: MeasuredShot): LaunchConditions => ({
+/** What the flight model needs from a measured shot. */
+export const launchConditionsFrom = (m: MeasuredShot): LaunchConditions => ({
   ballSpeedMs: m.ball.speedMs,
   launchAngleDeg: m.ball.launchAngleDeg,
   launchDirectionDeg: m.ball.launchDirectionDeg,
@@ -107,6 +108,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     showAfter: 'ball',
     ball: { model: DEFAULT_BALL_MODEL, tempC: null },
     dayTag: null,
+    dayEndedAt: null,
     async startSession(env: Environment, opts: StartSessionOptions = {}) {
       const defaultIntent = opts.defaultIntent ?? 'stock';
       // A declared focus is ACTIVATED here, so the session's subject and the
@@ -123,9 +125,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         defaultIntent,
         focusClubId: opts.focusClubId ? club.id : null,
       });
-      const dayTag = await data.getPracticeDayTag(
-        practiceDayOf(session.startedAt),
-      );
+      const dayTag = await openPracticeDay(session.startedAt);
       set({ session, sessionShots: [], activeIntent: defaultIntent, dayTag });
     },
     async endSession() {
@@ -181,6 +181,16 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     async setDayTag(tag: DayTag | null) {
       await data.setPracticeDayTag(practiceDayOf(Date.now()), tag);
       set({ dayTag: tag });
+    },
+    async endPracticeDay() {
+      // Marked before the session ends, so whatever reacts to the session
+      // ending already sees the day as over.
+      const endedAt = Date.now();
+      const day = practiceDayOf(endedAt);
+      await data.setPracticeDayEnded(day, endedAt);
+      set({ dayEndedAt: endedAt });
+      await get().endSession();
+      return day;
     },
     async setShotIntent(shotId: string, intent: ShotIntent) {
       await data.setShotIntent(shotId, intent);
@@ -292,11 +302,21 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       environment: getDefaultEnvironment(),
       focusClubId: null,
     });
-    const dayTag = await data.getPracticeDayTag(
-      practiceDayOf(session.startedAt),
-    );
+    const dayTag = await openPracticeDay(session.startedAt);
     set({ session, sessionShots: [], dayTag });
     return session;
+  }
+
+  /**
+   * A session starting on a day re-opens that day if it was ended: the day's
+   * last visit is the last one hit, not the last one ended. Returns the
+   * day's tag.
+   */
+  async function openPracticeDay(at: number): Promise<DayTag | null> {
+    const day = await data.getPracticeDay(practiceDayOf(at));
+    if (day?.endedAt != null) await data.setPracticeDayEnded(day.day, null);
+    set({ dayEndedAt: null });
+    return day?.dayTag ?? null;
   }
 
   async function ensureClub(): Promise<Club> {

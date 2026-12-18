@@ -49,7 +49,10 @@ async function bench(): Promise<Bench> {
         JSON.stringify({
           id: '1',
           media: [
-            { d: '100GOPRO', fs: [{ n: 'GX010001.MP4' }, { n: 'GX010002.MP4' }] },
+            {
+              d: '100GOPRO',
+              fs: [{ n: 'GX010001.MP4' }, { n: 'GX010002.MP4' }],
+            },
             { d: '101GOPRO', fs: [{ n: 'GX010003.MP4' }] },
           ],
         }),
@@ -57,7 +60,9 @@ async function bench(): Promise<Bench> {
       return;
     }
     if (path.startsWith('/videos/DCIM/')) {
-      res.writeHead(200, { 'content-type': 'video/mp4' }).end('....mp4 bytes....');
+      res
+        .writeHead(200, { 'content-type': 'video/mp4' })
+        .end('....mp4 bytes....');
       return;
     }
     res.writeHead(200, { 'content-type': 'application/json' }).end('{}');
@@ -147,7 +152,7 @@ describe('createHttpCamera', () => {
     expect(bytes).toBe('....mp4 bytes....'.length);
   });
 
-  it('enables wired control and sets the clock in the camera\'s format', async () => {
+  it("enables wired control and sets the clock in the camera's format", async () => {
     await b.camera.enableWiredControl();
     await b.camera.setClock(new Date(2026, 6, 30, 9, 5, 3));
     expect(b.paths).toEqual([

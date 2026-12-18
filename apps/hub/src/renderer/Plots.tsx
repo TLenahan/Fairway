@@ -229,7 +229,7 @@ export function FlightPlan({
   const downMax = roundUp(maxDown * 1.05, downStep);
   // half-width in yards at which a lateral yard is MAX_LATERAL_STRETCH times
   // as many pixels as a downrange yard
-  const minSide = (w / 2) * (downMax / h) / MAX_LATERAL_STRETCH;
+  const minSide = ((w / 2) * (downMax / h)) / MAX_LATERAL_STRETCH;
   const sideSpan = Math.max(maxSide * 1.2, minSide);
   const sideStep = gridStep(sideSpan, 2);
   const sideMax = roundUp(sideSpan, sideStep);

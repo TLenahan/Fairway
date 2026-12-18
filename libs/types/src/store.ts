@@ -93,6 +93,15 @@ export interface ActiveSessionSlice {
   setDayTag(tag: DayTag | null): Promise<void>;
   /** today's tag, as last read or set */
   dayTag: DayTag | null;
+  /**
+   * End today's practice (training design §10 row 11): ends the session and
+   * marks the day ended, which is what releases the coach recap and the
+   * Insights panel. Returns the day ended (YYYY-MM-DD). A session started
+   * later that day opens it again.
+   */
+  endPracticeDay(): Promise<string>;
+  /** when today was ended in this run of the store; null while it's open */
+  dayEndedAt: number | null;
 }
 
 /** Wrist sensor connection, mirrored into the store like ConnectionSlice.

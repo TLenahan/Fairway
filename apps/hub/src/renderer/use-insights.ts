@@ -21,6 +21,8 @@ export function useInsights(
   const [insights, setInsights] = useState<HubInsightsPayload | null>(null);
   const fetched = useRef(false);
   const live = isLive(snapshot);
+  // ending the day releases them: fetch again when it happens
+  const dayEndedAt = snapshot?.dayEndedAt ?? null;
 
   useEffect(() => {
     if (live && fetched.current) return;
@@ -35,7 +37,7 @@ export function useInsights(
     return () => {
       disposed = true;
     };
-  }, [live]);
+  }, [live, dayEndedAt]);
 
   return insights;
 }

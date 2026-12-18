@@ -73,7 +73,9 @@ class FakeCamera implements GoProCamera {
     this.check('state');
     // A pending save becomes visible on the card once the encode window passes.
     if (this.appearsAt !== null && this.clock() >= this.appearsAt) {
-      this.files.push(`100GOPRO/GX0100${String(this.nextFile++).padStart(2, '0')}.MP4`);
+      this.files.push(
+        `100GOPRO/GX0100${String(this.nextFile++).padStart(2, '0')}.MP4`,
+      );
       this.appearsAt = null;
       this.hindsightActive = this.rearmsAfterSave;
     }
@@ -100,7 +102,9 @@ class FakeCamera implements GoProCamera {
   async mediaList(): Promise<string[]> {
     this.check('media');
     if (this.appearsAt !== null && this.clock() >= this.appearsAt) {
-      this.files.push(`100GOPRO/GX0100${String(this.nextFile++).padStart(2, '0')}.MP4`);
+      this.files.push(
+        `100GOPRO/GX0100${String(this.nextFile++).padStart(2, '0')}.MP4`,
+      );
       this.appearsAt = null;
       this.hindsightActive = this.rearmsAfterSave;
     }
@@ -229,7 +233,13 @@ describe('GoPro driver', () => {
     await rig.driver.start();
 
     expect(rig.driver.status().armed).toBe(true);
-    expect(rig.camera.calls).toEqual(['wired', 'clock', 'hindsight:15', 'state', 'state']);
+    expect(rig.camera.calls).toEqual([
+      'wired',
+      'clock',
+      'hindsight:15',
+      'state',
+      'state',
+    ]);
     expect(rig.logs.join('\n')).toContain('armed on 172.24.106.51');
   });
 
@@ -318,8 +328,12 @@ describe('GoPro driver', () => {
     await rig.driver.poll();
 
     expect(rig.camera.calls).not.toContain('shutter:start');
-    expect(await rig.harness.data.listClipsByShot(rig.harness.shot.id)).toEqual([]);
-    expect(rig.logs.join('\n')).toContain('past the 8.5s the pre-roll reaches back');
+    expect(await rig.harness.data.listClipsByShot(rig.harness.shot.id)).toEqual(
+      [],
+    );
+    expect(rig.logs.join('\n')).toContain(
+      'past the 8.5s the pre-roll reaches back',
+    );
 
     // and it does not keep re-deciding that every 500 ms for the next two
     // minutes the request stays pending
@@ -340,7 +354,9 @@ describe('GoPro driver', () => {
 
     await rig.driver.poll();
 
-    expect(await rig.harness.data.listClipsByShot(rig.harness.shot.id)).toEqual([]);
+    expect(await rig.harness.data.listClipsByShot(rig.harness.shot.id)).toEqual(
+      [],
+    );
     expect(rig.logs.join('\n')).toContain('the backswing is not in it');
   });
 
@@ -422,7 +438,9 @@ describe('GoPro driver', () => {
 
     await rig.driver.poll();
 
-    expect(await rig.harness.data.listClipsByShot(rig.harness.shot.id)).toEqual([]);
+    expect(await rig.harness.data.listClipsByShot(rig.harness.shot.id)).toEqual(
+      [],
+    );
     expect(rig.logs.join('\n')).toContain('no save appeared within 5s');
   });
 
@@ -446,7 +464,9 @@ describe('GoPro driver', () => {
 
     // Fatal on purpose: every capture would pull 200 MB over USB and then have
     // nothing to do with it.
-    await expect(rig.driver.start()).rejects.toThrow('ffmpeg/ffprobe not usable');
+    await expect(rig.driver.start()).rejects.toThrow(
+      'ffmpeg/ffprobe not usable',
+    );
     expect(rig.camera.calls).toEqual([]);
   });
 

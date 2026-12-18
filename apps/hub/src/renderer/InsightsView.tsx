@@ -22,8 +22,13 @@ export function InsightsView({
         )}
       </div>
       <div className="column">
-        {insights ? (
-          <InsightsPanel wire={insights} />
+        {insights?.held ? (
+          <section className="card dim">
+            Insights wait for the end of today&rsquo;s practice. End the day
+            after your last visit to see them.
+          </section>
+        ) : insights ? (
+          <InsightsPanel wire={insights.insights} />
         ) : (
           <section className="card dim">Loading insights…</section>
         )}

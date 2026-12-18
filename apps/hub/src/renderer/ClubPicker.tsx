@@ -92,51 +92,51 @@ export function ClubPicker({
     <div className="overlay" onClick={onClose}>
       <div className="picker" onClick={(e) => e.stopPropagation()}>
         <>
-            <header className="picker-head">
-              <h1>Choose the club in your hand</h1>
-              <span className="dim">
-                ← ↑ → ↓ to move · Enter to choose · Esc to cancel
-              </span>
-            </header>
-            {CATEGORY_ORDER.map((category) => {
-              const group = bag.filter((club) => club.category === category);
-              if (group.length === 0) return null;
-              return (
-                <div key={category} className="picker-group">
-                  <h3>{CATEGORY_LABEL[category]}</h3>
-                  <div className="picker-grid">
-                    {group.map((club) => {
-                      const index = bag.indexOf(club);
-                      const count = shotsByClub.get(club.id) ?? 0;
-                      return (
-                        <button
-                          key={club.id}
-                          className={`club-card${club.id === activeClubId ? ' current' : ''}${index === cursor ? ' cursor' : ''}`}
-                          onClick={() => choose(club)}
-                          onMouseEnter={() => setCursor(index)}
-                        >
-                          <span
-                            className="club-card-color"
-                            style={{ background: clubColor(clubs, club.id) }}
-                          />
-                          <span className="club-card-name">{club.name}</span>
-                          <span className="club-card-meta">
-                            {club.loftDeg !== null && `${club.loftDeg}°`}
-                            {club.swingTag !== null &&
-                              club.swingTag !== 'full' &&
-                              ` · ${club.swingTag.replace('_', ' ')}`}
-                            {count > 0 && ` · ${count} today`}
-                          </span>
-                          {club.id === activeClubId && (
-                            <span className="club-card-badge">in hand</span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
+          <header className="picker-head">
+            <h1>Choose the club in your hand</h1>
+            <span className="dim">
+              ← ↑ → ↓ to move · Enter to choose · Esc to cancel
+            </span>
+          </header>
+          {CATEGORY_ORDER.map((category) => {
+            const group = bag.filter((club) => club.category === category);
+            if (group.length === 0) return null;
+            return (
+              <div key={category} className="picker-group">
+                <h3>{CATEGORY_LABEL[category]}</h3>
+                <div className="picker-grid">
+                  {group.map((club) => {
+                    const index = bag.indexOf(club);
+                    const count = shotsByClub.get(club.id) ?? 0;
+                    return (
+                      <button
+                        key={club.id}
+                        className={`club-card${club.id === activeClubId ? ' current' : ''}${index === cursor ? ' cursor' : ''}`}
+                        onClick={() => choose(club)}
+                        onMouseEnter={() => setCursor(index)}
+                      >
+                        <span
+                          className="club-card-color"
+                          style={{ background: clubColor(clubs, club.id) }}
+                        />
+                        <span className="club-card-name">{club.name}</span>
+                        <span className="club-card-meta">
+                          {club.loftDeg !== null && `${club.loftDeg}°`}
+                          {club.swingTag !== null &&
+                            club.swingTag !== 'full' &&
+                            ` · ${club.swingTag.replace('_', ' ')}`}
+                          {count > 0 && ` · ${count} today`}
+                        </span>
+                        {club.id === activeClubId && (
+                          <span className="club-card-badge">in hand</span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
-              );
-            })}
+              </div>
+            );
+          })}
         </>
       </div>
     </div>

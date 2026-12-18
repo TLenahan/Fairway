@@ -24,7 +24,7 @@ import {
 import { GoProDriver, createGoProDriver } from './capture/gopro/driver';
 import { createFfmpegTrimmer } from './capture/gopro/trim';
 import { createCaptureRegistry } from './capture/requests';
-import { runDailyCoachRecap } from './coach/recap-runner';
+import { runPracticeDayRecap } from './coach/recap-runner';
 import { createRecapTracker } from './recap-endpoint';
 import { startHubServer } from './server';
 import { createHubServices } from './services';
@@ -115,7 +115,9 @@ async function main(): Promise<void> {
   let miniImageServer: MiniImageServer | null = null;
 
   monitor.on('device', (device) => {
-    console.log(`[mini] discovered ${device.model} ${device.serial} at ${device.ip}`);
+    console.log(
+      `[mini] discovered ${device.model} ${device.serial} at ${device.ip}`,
+    );
     if (miniImagesOn && miniImageServer?.address !== device.ip) {
       miniImageServer = createMiniImageServer(device.ip);
     }
@@ -201,7 +203,7 @@ async function main(): Promise<void> {
   // it here rather than from a response: the tracker is what /api/recaps reads
   // to say "one is being written" or "the last one failed".
   const recapTracker = createRecapTracker();
-  let onSessionEnd: ((sessionId: string) => void) | undefined;
+  let onPracticeDayEnd: ((day: string) => void) | undefined;
   if (apiKey) {
     const coach = {
       client: new Anthropic({ apiKey }),
@@ -209,10 +211,10 @@ async function main(): Promise<void> {
       dataDir,
       handedness: 'right' as const,
     };
-    onSessionEnd = (sessionId) => {
-      console.log('[coach] building daily recap…');
-      recapTracker.begin(sessionId);
-      runDailyCoachRecap(coach, sessionId)
+    onPracticeDayEnd = (day) => {
+      console.log(`[coach] building the recap of ${day}…`);
+      recapTracker.begin();
+      runPracticeDayRecap(coach, day)
         .then(() => {
           recapTracker.succeed();
           console.log('[coach] recap saved');
@@ -240,7 +242,7 @@ async function main(): Promise<void> {
       clips: clipStore,
       registry: captureRegistry,
     },
-    ...(onSessionEnd ? { onSessionEnd } : {}),
+    ...(onPracticeDayEnd ? { onPracticeDayEnd } : {}),
   });
 
   // The GoPro cannot be reached by the hub, so the hub runs its client: it
@@ -265,7 +267,9 @@ async function main(): Promise<void> {
     } catch (err) {
       // Only the missing-ffmpeg case gets here; an unreachable camera is
       // something the driver keeps working on by itself.
-      console.error(`[gopro:${camera.view}] disabled — ${(err as Error).message}`);
+      console.error(
+        `[gopro:${camera.view}] disabled — ${(err as Error).message}`,
+      );
     }
   }
 

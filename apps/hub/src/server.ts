@@ -6,11 +6,17 @@ import { Environment, WristDevice } from '@golf/types';
 import { WebSocket, WebSocketServer } from 'ws';
 
 import { CaptureEndpointDeps, handleCaptureRequest } from './capture/endpoint';
-import { buildInsightsPayload } from './insights-payload';
+import { buildInsightsPayload, insightsHeld } from './insights-payload';
 import { RecapTracker, loadRecaps } from './recap-endpoint';
 import { HubServices } from './services';
-import { HubCommand, RecapsPayload, SnapshotMessage } from './shared/protocol';
+import {
+  HubCommand,
+  HubInsightsPayload,
+  RecapsPayload,
+  SnapshotMessage,
+} from './shared/protocol';
 import { buildSnapshot } from './snapshot';
+import { HubWristCalibration } from './wrist-calibration';
 
 /**
  * Localhost HTTP + WebSocket surface for the hub: serves the session UI and
@@ -22,11 +28,11 @@ export interface HubServerConfig {
   environment: Environment;
   uiDir: string;
   port: number;
-  /** fires after a session ends — the daily coach-recap hook */
-  onSessionEnd?(sessionId: string): void;
+  /** fires once the golfer ends a practice day — the coach-recap hook */
+  onPracticeDayEnd?(day: string): void;
   /**
    * State of the in-flight coach recap, owned by whoever drives
-   * `onSessionEnd`. Optional so tests can stand the server up without a coach;
+   * `onPracticeDayEnd`. Optional so tests can stand the server up without a coach;
    * absent reports 'idle'.
    */
   recapTracker?: RecapTracker;
@@ -54,6 +60,10 @@ export async function startHubServer(
   const { services } = config;
   const clubs = await services.data.listClubs();
   const wristCandidates: WristDevice[] = [];
+
+  const wristCalibration = services.wrist
+    ? new HubWristCalibration(services.wrist, () => pushSnapshots())
+    : null;
 
   services.wrist?.on('device', (device) => {
     if (!wristCandidates.some((d) => d.id === device.id)) {
@@ -89,7 +99,14 @@ export async function startHubServer(
       // The GET is read-only: it writes nothing.
       if (path === INSIGHTS_PATH) {
         try {
-          const payload = await buildInsightsPayload(services.data);
+          const payload: HubInsightsPayload = (await insightsHeld(
+            services.data,
+          ))
+            ? { held: true }
+            : {
+                held: false,
+                insights: await buildInsightsPayload(services.data),
+              };
           res
             .writeHead(200, { 'content-type': 'application/json' })
             .end(JSON.stringify(payload));
@@ -149,6 +166,7 @@ export async function startHubServer(
         clubs,
         wristCandidates,
         environment: config.environment,
+        wristCalibration: wristCalibration?.state() ?? null,
       }),
     };
     return JSON.stringify(message);
@@ -183,10 +201,11 @@ export async function startHubServer(
           ...(command.intent ? { defaultIntent: command.intent } : {}),
           ...(command.focusClubId ? { focusClubId: command.focusClubId } : {}),
         });
-      case 'endSession': {
-        const endedSessionId = store.session?.id;
-        await store.endSession();
-        if (endedSessionId) config.onSessionEnd?.(endedSessionId);
+      case 'endSession':
+        return store.endSession();
+      case 'endPracticeDay': {
+        const day = await store.endPracticeDay();
+        config.onPracticeDayEnd?.(day);
         return;
       }
       case 'selectClub':
@@ -214,6 +233,14 @@ export async function startHubServer(
         return store.disconnectWrist();
       case 'dismissWristAlert':
         return store.dismissWristAlert();
+      case 'openWristCalibration':
+        return wristCalibration?.openCapture();
+      case 'wristInPosition':
+        return wristCalibration?.inPosition();
+      case 'restartWristCalibration':
+        return wristCalibration?.restart();
+      case 'closeWristCalibration':
+        return wristCalibration?.closeCapture();
     }
   };
 
