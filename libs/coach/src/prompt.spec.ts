@@ -27,11 +27,9 @@ describe('COACH_SYSTEM_PROMPT', () => {
     expect(COACH_SYSTEM_PROMPT).toContain('never invent a drill');
   });
 
-  it('states that an active block is reinforced, not re-prescribed', () => {
-    expect(COACH_SYSTEM_PROMPT.toLowerCase()).toContain('active training block');
-  });
-
-  it('restates that a bias entry never earns a drill', () => {
-    expect(COACH_SYSTEM_PROMPT).toContain('a `bias` entry never earns a drill');
+  it('states that a bias entry never earns a drill', () => {
+    expect(COACH_SYSTEM_PROMPT).toContain(
+      'NEVER prescribe a drill for one. `variance_drivers` are the inconsistency, and are the only thing that earns a drill.',
+    );
   });
 });

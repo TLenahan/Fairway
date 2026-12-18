@@ -5,7 +5,7 @@ import { buildDailySessionExport, parseCoachRecap } from '@golf/coach';
 import { AnalysisVerdict, DataStore, Handedness } from '@golf/types';
 import { z } from 'zod';
 
-import { runProgramLoop } from '../program-runner';
+import { buildInsightsPayload } from '../insights-payload';
 import { ensureCoachResources, runCoachSession } from './coach-agent';
 
 const COACH_MODEL = 'claude-opus-5';
@@ -38,13 +38,8 @@ export async function runDailyCoachRecap(
   ]);
   if (shots.length === 0) return; // nothing to coach
 
-  // End of session is when this session's shots first reach the engine, so
-  // it is also when a new finding earns its block and a filled re-measure
-  // window gets judged — hence the loop runs here rather than only serving.
-  // Its payload carries the engine wire AND the blocks in flight, so the
-  // coach can see that a finding is already being worked instead of
-  // re-prescribing it in prose.
-  const { payload: insights } = await runProgramLoop(data, Date.now());
+  // The engine over the whole history, this session's shots included.
+  const insights = await buildInsightsPayload(data);
 
   // The coach consumes these numbers and never recomputes them (§6.12 rule 2).
   const payload = buildDailySessionExport(

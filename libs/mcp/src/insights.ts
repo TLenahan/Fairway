@@ -32,8 +32,7 @@ export const getFindings = defineTool({
     'from that golfer\'s own great ones. These are already guardrailed — a ' +
     'pattern that appeared in one session, or that is not statistically ' +
     'separated, is not reported at all — so treat what comes back as real ' +
-    'and do not hedge it into nothing. Findings are the input to drills; ' +
-    'check get_training_blocks before suggesting work for one.',
+    'and do not hedge it into nothing.',
   inputSchema: bucketFilter,
   async run({ data }, args) {
     const view = await loadInsightsView(data);

@@ -14,8 +14,6 @@ import {
   Session,
   ShotIntent,
   ShotRecord,
-  TrainingBlock,
-  TrainingBlockStatus,
   WristService,
   WristServiceEvents,
   WristShot,
@@ -116,7 +114,6 @@ class FakeData implements DataStore {
   shots: ShotRecord[] = [];
   drillReps: DrillRep[] = [];
   wristSwings: WristSwingRecord[] = [];
-  trainingBlocks: TrainingBlock[] = [];
   private nextId = 1;
   private nextCreatedAt = 1;
 
@@ -277,42 +274,9 @@ class FakeData implements DataStore {
       .sort((a, b) => a.createdAt - b.createdAt);
   }
 
-  // Training blocks are issued by the hub, never by the store pipeline; the
-  // fake implements them only to satisfy the DataStore contract.
-  async insertTrainingBlock(
-    input: Omit<TrainingBlock, 'id' | 'createdAt'>,
-  ): Promise<TrainingBlock> {
-    const created: TrainingBlock = {
-      ...input,
-      id: `block-${this.nextId++}`,
-      createdAt: this.nextCreatedAt++,
-    };
-    this.trainingBlocks.push(created);
-    return created;
-  }
-  async updateTrainingBlockStatus(
-    id: string,
-    status: TrainingBlockStatus,
-    resolvedAt: number | null,
-    note: string | null,
-  ): Promise<void> {
-    const block = this.trainingBlocks.find((b) => b.id === id);
-    if (!block) throw new Error('missing');
-    block.status = status;
-    block.resolvedAt = resolvedAt;
-    block.resolutionNote = note;
-  }
-  async listTrainingBlocks(opts?: {
-    status?: TrainingBlockStatus;
-  }): Promise<TrainingBlock[]> {
-    return opts?.status === undefined
-      ? [...this.trainingBlocks]
-      : this.trainingBlocks.filter((b) => b.status === opts.status);
-  }
-
   // Clips are written by the hub's capture endpoint against a request it
-  // minted, never by the store pipeline — the store never sees a camera. Same
-  // as training blocks: implemented to satisfy the contract.
+  // minted, never by the store pipeline — the store never sees a camera;
+  // implemented only to satisfy the contract.
   clips: Clip[] = [];
   async insertClip(input: Omit<Clip, 'id' | 'createdAt'>): Promise<Clip> {
     const created: Clip = {

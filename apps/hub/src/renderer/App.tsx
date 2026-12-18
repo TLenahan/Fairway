@@ -12,7 +12,6 @@ import { LiveView } from './LiveView';
 import { SessionView } from './SessionView';
 import { CaptureProps } from './ShotTable';
 import { Mark, TopBar, View, VIEWS } from './TopBar';
-import { activeBlocks } from './TrainingPanel';
 import { useClips, useImpactFrames } from './use-captures';
 import { isLive, useHub, useNow } from './use-hub';
 import { useInsights, useRecaps } from './use-insights';
@@ -141,10 +140,6 @@ export function App(): React.JSX.Element {
   const activeClub = clubs.find((club) => club.id === activeClubId) ?? null;
   const numbers = shotNumbers(shots);
   const focus = shots.find((s) => s.id === selectedId) ?? shots[0] ?? null;
-  const block =
-    activeBlocks(insights?.blocks ?? []).find(
-      (b) => b.club_id === activeClubId && b.intent === snapshot.activeIntent,
-    ) ?? null;
   const shotsByClub = new Map<string, number>();
   for (const shot of shots) {
     shotsByClub.set(shot.clubId, (shotsByClub.get(shot.clubId) ?? 0) + 1);
@@ -224,7 +219,6 @@ export function App(): React.JSX.Element {
             following={selectedId === null}
             ballReady={snapshot.ballReady}
             activeClub={activeClub}
-            block={block}
             onSelect={setSelectedId}
           />
         )}
@@ -248,7 +242,7 @@ export function App(): React.JSX.Element {
           />
         )}
         {view === 'insights' && (
-          <InsightsView insights={insights} recaps={recaps} clubs={clubs} />
+          <InsightsView insights={insights} recaps={recaps} />
         )}
       </main>
 

@@ -5,7 +5,6 @@
 // so this file stays a pure contract.
 import type { StrikeGuess } from '@golf/analytics';
 import type { InsightsWire } from '@golf/insights';
-import type { TrainingBlockWire } from '@golf/program';
 import {
   AnalysisVerdict,
   Club,
@@ -22,19 +21,8 @@ import {
  * at session scale that diffing isn't worth the complexity.
  */
 
-/**
- * What `GET /api/insights` returns: the engine wire plus the training blocks
- * the §6.10 prescription loop has issued against it.
- *
- * One payload rather than two endpoints because findings and blocks are two
- * halves of the same answer — a finding the loop has already prescribed
- * against reads very differently from one it hasn't, and a UI that fetched
- * them separately could render a finding as unaddressed while its block was
- * still in flight.
- */
-export interface HubInsightsPayload extends InsightsWire {
-  blocks: TrainingBlockWire[];
-}
+/** What `GET /api/insights` returns: the engine wire over the whole history. */
+export type HubInsightsPayload = InsightsWire;
 
 /** One stored coach recap, flattened for the UI. */
 export interface RecapWire {

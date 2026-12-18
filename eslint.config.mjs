@@ -52,6 +52,10 @@ export default [
             { sourceTag: 'lib:analytics', onlyDependOnLibsWithTags: ['lib:types'] },
             { sourceTag: 'lib:insights', onlyDependOnLibsWithTags: ['lib:types'] },
             {
+              sourceTag: 'lib:training',
+              onlyDependOnLibsWithTags: ['lib:types', 'lib:insights'],
+            },
+            {
               sourceTag: 'lib:program',
               onlyDependOnLibsWithTags: ['lib:types', 'lib:insights'],
             },

@@ -62,6 +62,8 @@ const SPEC: SyntheticBucketSpec = {
   },
 };
 
+const DAY_MS = 86_400_000;
+
 /** Metres of offline the plant additionally costs — the mechanism §6.6 mines. */
 const PLANT_OFFLINE_PUSH_M = 18;
 /** Planted shots land far below this; unplanted smash is 1.35 ± 0.02. */
@@ -187,12 +189,17 @@ export async function seedFixture(): Promise<Fixture> {
   });
 
   const shots = plantedShots();
+  // The engine reads a practice day off each shot's timestamp, and its
+  // persistence gate counts practice days, so each session sits on its own
+  // day — the generator's own timeline packs all four into one.
+  const shotTs = (i: number): number =>
+    shots[i].ts + Math.floor(i / SHOTS_PER_SESSION) * DAY_MS;
   const sessionIds: string[] = [];
   for (let s = 0; s < SESSIONS; s += 1) {
     const session = await data.createSession({
       name: `session-${s}`,
       notes: null,
-      startedAt: shots[s * SHOTS_PER_SESSION].ts,
+      startedAt: shotTs(s * SHOTS_PER_SESSION),
       environment: ENVIRONMENT,
       defaultIntent: 'stock',
       focusClubId: iron.id,
@@ -220,10 +227,10 @@ export async function seedFixture(): Promise<Fixture> {
       toFlight(shots[i]),
       { intent: 'stock', warmup: false },
     );
-    await restamp(record.id, shots[i].ts);
+    await restamp(record.id, shotTs(i));
   }
 
-  const wedgeTs = shots[shots.length - 1].ts + 60_000;
+  const wedgeTs = shotTs(shots.length - 1) + 60_000;
   const wedgeSession = await data.createSession({
     name: 'wedge-session',
     notes: null,

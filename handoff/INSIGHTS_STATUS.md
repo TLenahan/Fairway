@@ -17,7 +17,7 @@ feasibility + bench plan), BUILD_SPEC / CONTRACTS (pre-Insights docs).
 | 2 — Capture clients + clips | **GoPro path complete end to end** — seam, driver, UI playback; awaiting a body. RN capture app not started (ring-buffer spike is its gate). **No batch mode (Tim).** |
 | 3 — Pose pipeline | **Not started — nothing pose-related exists in the repo.** No Python anywhere (no `pyproject.toml`, no `uv.lock`, no `.py`), no MediaPipe, no landmark extraction. Now the front of the queue: the GoPro makes clips and nothing reads one |
 | 4 — Analytics engine | **Done.** `@golf/insights`, 122 tests incl. planted-effect acceptance + negative control |
-| 5 — Insights UI / drills / LLM / MCP | **Done.** Coach narrative layer, findings feed, drill library + prescription loop, and the MCP server are all built and running |
+| 5 — Insights UI / drills / LLM / MCP | **Done.** Coach narrative layer, findings feed, drill library, and the MCP server are all built and running |
 | 6 — Address station | Not started. Vibrate bench parked (harness recipe in memory; hardware unverified) |
 
 ## What runs today
@@ -78,22 +78,10 @@ mined from, so `flipFlag` and the `'delivery'` low-smash cause were dead
 until the projection read them. Raw keyframe angles are the fallback for
 swings without a coach block, and stay null until a calibration run.
 
-**Drill library + prescription loop** (`@golf/program`): six curated drills
-in `libs/program/content/drills.json` (versioned). `prescribe()` turns
-findings into `TrainingBlock`s — one primitive shared by finding-driven
-prescriptions and calendar program work — gated so a pure bias never earns
-a drill (§6.6) and skipped when a tolerance band cannot be derived from the
-user's own great-shot baseline (§6.10). `evaluateBlock()` graduates only
-when both the target metric moved and the linked outcome improved.
-Persisted via migration v9 (`training_blocks`). The coach's drill
-allow-list derives from this library, so the two can never diverge.
-The loop RUNS: `GET /api/insights` triggers `runProgramLoop`, which
-persists new prescriptions and resolves closed windows, returns findings
-and blocks in one payload, and feeds the same object to the coach. It is
-safe on a GET only because it is idempotent by construction (prescribe
-skips covered findings; evaluation only resolves closed windows) — the
-integration test asserts a second run prescribes nothing. Blocks appear
-in the UI's Training panel.
+**Drill library** (`@golf/program`): the prescription loop (findings →
+training blocks → graduation) was removed on 2026-12-17 in favour of the
+training design's focus rules and proof steps; the drill library stays as the
+move list.
 
 **Club stickers → club delivery in the engine** (2026-12-17). Six metrics
 join `InsightMetricKey`: `clubPathDeg`, `faceAngleDeg`, `faceToPathDeg`,
@@ -117,9 +105,9 @@ outlives the request that starts it) and a visible error state. Drill ids
 resolve to display names server-side.
 
 **MCP server** (`@golf/mcp` + `apps/hub/src/mcp`): the practice history as MCP
-tools, so Claude Desktop / Claude Code can ask about it directly. Eight tools —
+tools, so Claude Desktop / Claude Code can ask about it directly. Seven tools —
 `list_clubs`, `list_sessions`, `query_shots`, `get_bucket_status`,
-`get_baseline`, `get_findings`, `get_training_blocks`, `get_recaps`. Point a
+`get_baseline`, `get_findings`, `get_recaps`. Point a
 client at `tools/fairway-mcp.sh` (the config snippet is in the script's header).
 
 Three properties hold it together:
@@ -128,8 +116,7 @@ Three properties hold it together:
   read-only better-sqlite3 connection to `~/.fairway/hub.db`, so a write fails
   at the driver rather than depending on every tool remembering not to. That
   is what makes it safe for a model to call these speculatively: exploring
-  "what happened to my 7 iron" cannot prescribe a training block as a side
-  effect. Prescribing stays in the hub, driven by real shots arriving.
+  "what happened to my 7 iron" cannot change anything as a side effect.
   The hub need not be running; both processes can be live at once.
 - **The engine is the only source of numbers.** Tools project and filter
   what `analyzeShots` computed — `query_shots` even reports the engine's
@@ -405,12 +392,9 @@ already carries `great` plus each criterion — `smash`, `strike`, `startLine`,
 `lowSmashCause` when smash failed. It is computed from Mini and wrist data that
 lands with the shot.
 
-**The thing that makes a session not aimless is already in the data model.** An
-active `TrainingBlock` carries a `tolerance` — one `metric`, a `center` (the
-great-shot median at issue), a `halfWidth` band, and the `nGreat` it came from
-— plus `remeasureShots`. That is a live scoreboard: this shot in the band or
-not, "5 of 12" against a window that closes. Today it renders as a static panel
-that states the target once and then says nothing while the golfer hits.
+**Superseded 2026-12-17.** The training block this design leaned on for its
+one declared metric and band was removed with the prescription loop; the
+training design's focus rules and proof steps replace it.
 
 **The rule that keeps it honest: per-shot feedback REPORTS, it never
 PRESCRIBES.** Two separate reasons, and the distinction matters because they
@@ -421,14 +405,13 @@ pull in different directions:
   into the engine, which will not raise a finding without effect size, sessions
   and counts behind it, and will not prescribe for a pure bias at all.
 - But feedback on the ONE metric the golfer declared they are working on is
-  not that (Tim, 2026-07-31). The block scopes to a single metric by
+  not that (Tim, 2026-07-31). One focus scopes to a single metric by
   construction, so "did this shot hit the target" is one comparison against one
   declared number — not a shot evaluation. That is the mechanism practice runs
   on, and withholding it is what makes a session aimless.
 
 So: one shot in band is an **observation, not a verdict**. The running count is
-the signal, and `evaluateBlock`'s requirement that both the metric move and the
-outcome improve stays exactly as it is.
+the signal.
 
 **The one piece of real work**: `GET /api/insights` is an on-demand recompute
 over all history. Re-running the whole engine after every ball is not viable —
@@ -482,8 +465,8 @@ this needs a cheaper live path or a debounce.
    from the user's own great shots — that is why `nGreat` rides on the
    tolerance at all. For a pose metric that band cannot exist until pose has
    run over enough past great swings, so **pose's first job is backfilling
-   history, not live feedback**. §6.10 already refuses to prescribe when a band
-   is not derivable, so the system will not invent one; it just means the
+   history, not live feedback**. §6.10 never derives a band that the user's own
+   history cannot support, so the system will not invent one; it just means the
    ordering is capture → backfill → band derivable → live loop.
 
    **Window the frames.** A 9 s clip at 120 fps is 1080 frames, but the swing
@@ -550,8 +533,7 @@ this needs a cheaper live path or a debounce.
   Without a server the work queue is a query ("clips with no pose row"), which
   makes the worker idempotent and resumable by construction: kill it mid-run
   and the next run picks up precisely what is left, because what is left is
-  derived from the data rather than held in the worker. Same property that
-  makes `runProgramLoop` safe on a GET. No port, no lifecycle, no health check,
+  derived from the data rather than held in the worker. No port, no lifecycle, no health check,
   no "was it up when that clip landed" failure mode. Wanting pose to land
   DURING a session does not change this — it only changes how often the CLI
   runs (`--watch`, or started at session start).

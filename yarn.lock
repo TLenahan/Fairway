@@ -2708,7 +2708,6 @@ __metadata:
   resolution: "@golf/program@workspace:libs/program"
   dependencies:
     "@golf/insights": "workspace:*"
-    "@golf/types": "workspace:*"
     zod: "npm:^3.24.4"
   languageName: unknown
   linkType: soft
@@ -2720,6 +2719,15 @@ __metadata:
     "@golf/drill": "workspace:*"
     "@golf/types": "workspace:*"
     zustand: "npm:^5.0.2"
+  languageName: unknown
+  linkType: soft
+
+"@golf/training@workspace:libs/training":
+  version: 0.0.0-use.local
+  resolution: "@golf/training@workspace:libs/training"
+  dependencies:
+    "@golf/insights": "workspace:*"
+    "@golf/types": "workspace:*"
   languageName: unknown
   linkType: soft
 

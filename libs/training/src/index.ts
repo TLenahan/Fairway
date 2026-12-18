@@ -1,0 +1,8 @@
+// @golf/training — the training design's rules: practice days, visits, the
+// learning model, the proof steps, the experiments and the focus ranking.
+// Pure and deterministic; chance comes in as an Rng.
+export * from './automatic';
+export * from './learning-model';
+export * from './proof';
+export * from './random';
+export * from './trial';

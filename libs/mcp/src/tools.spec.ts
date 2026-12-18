@@ -268,64 +268,12 @@ describe('get_findings', () => {
       intent: 'stock',
     });
     // The guardrail is what makes a finding worth reporting: it survived
-    // more than one session and cleared the effect-size gate.
-    expect(lowSmash?.sessions_seen as number).toBeGreaterThan(1);
+    // more than one practice day and cleared the effect-size gate.
+    expect(lowSmash?.practice_days_seen as number).toBeGreaterThan(1);
     expect(Math.abs(lowSmash?.effect_size as number)).toBeGreaterThan(0);
 
     // One wedge shot cannot clear any gate — an empty list, not a guess.
     const wedge = await callTool(ctx, 'get_findings', {
-      club_id: fixture.wedge.id,
-    });
-    expect(field<number>(wedge, 'total')).toBe(0);
-  });
-});
-
-describe('get_training_blocks', () => {
-  it('reads blocks without prescribing any', async () => {
-    // The read-only property that matters most: the engine has a live finding
-    // here, so a tool that ran the prescription loop would leave rows behind.
-    const before = await fixture.data.listTrainingBlocks();
-    const result = await callTool(ctx, 'get_training_blocks');
-    const after = await fixture.data.listTrainingBlocks();
-
-    expect(field<number>(result, 'total')).toBe(before.length);
-    expect(after).toHaveLength(before.length);
-  });
-
-  it('serializes a persisted block with its drill resolved', async () => {
-    const block = await fixture.data.insertTrainingBlock({
-      source: 'finding',
-      findingKey: `${fixture.iron.id}|stock|low-smash|clubSpeedMs`,
-      drillId: 'tempo-ladder',
-      drillVersion: 1,
-      clubId: fixture.iron.id,
-      intent: 'stock',
-      tolerance: { metric: 'clubSpeedMs', center: 38.4, halfWidth: 0.9, nGreat: 20 },
-      remeasureShots: 30,
-      status: 'active',
-      startedAt: 1_750_000_000_000,
-      resolvedAt: null,
-      resolutionNote: null,
-    });
-
-    const result = await callTool(ctx, 'get_training_blocks', {
-      status: 'active',
-    });
-    const blocks = rows<Record<string, unknown>>(result, 'blocks');
-    expect(blocks).toHaveLength(1);
-    expect(blocks[0]).toMatchObject({
-      id: block.id,
-      status: 'active',
-      club_id: fixture.iron.id,
-      failure_mode: 'low-smash',
-      target_metric: 'clubSpeedMs',
-      remeasure_shots: 30,
-    });
-    // the band the block is judged against, carried as issued
-    expect(blocks[0].tolerance).toMatchObject({ metric: 'clubSpeedMs' });
-
-    // and the club filter still bites on blocks
-    const wedge = await callTool(ctx, 'get_training_blocks', {
       club_id: fixture.wedge.id,
     });
     expect(field<number>(wedge, 'total')).toBe(0);

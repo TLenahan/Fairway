@@ -29,11 +29,7 @@ export function useInsights(
     fetch('/api/insights')
       .then((response) => (response.ok ? response.json() : null))
       .then((wire: HubInsightsPayload | null) => {
-        // `blocks` is defaulted at the boundary so a hub build that predates
-        // the prescription endpoint still renders insights instead of
-        // throwing on a field that isn't on the wire yet.
-        if (!disposed && wire)
-          setInsights({ ...wire, blocks: wire.blocks ?? [] });
+        if (!disposed && wire) setInsights(wire);
       })
       .catch(() => undefined);
     return () => {

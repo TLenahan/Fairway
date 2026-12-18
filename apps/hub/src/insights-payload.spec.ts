@@ -1,9 +1,13 @@
+import { SqlDatabase, loadShotHistory } from '@golf/data';
 import { openNodeDatabase } from '@golf/data/node';
 import {
   DEFAULT_INSIGHTS_CONFIG,
   InsightShot,
   SyntheticBucketSpec,
+  analyzeShots,
   generateSyntheticShots,
+  serializeReport,
+  toInsightShots,
 } from '@golf/insights';
 import { FakeTcpFactory, FakeUdpFactory } from '@golf/monitor/testing';
 import {
@@ -15,15 +19,14 @@ import {
   Session,
 } from '@golf/types';
 
-import { runProgramLoop } from './program-runner';
+import { buildInsightsPayload } from './insights-payload';
 import { createHubServices } from './services';
 
 /**
- * The §6.10 loop end to end through the hub: real SQLite, the real hub
- * composition root, synthetic-but-persisted shots. Proves the loop reaches
- * training-block rows from stored shots, and — the property that actually
- * matters, because `GET /api/insights` triggers it — that running it twice
- * over unchanged history prescribes nothing the second time.
+ * The insights payload end to end through the hub: real SQLite, the real hub
+ * composition root, synthetic-but-persisted shots. Proves the payload is
+ * exactly the engine's report over the stored history, and that building it
+ * writes nothing.
  */
 
 const ENVIRONMENT: Environment = {
@@ -81,10 +84,9 @@ const PLANTED_SMASH =
 const PLANT_OFFLINE_PUSH_M = 18;
 
 /**
- * §6.6 gate, honoured rather than worked around: a metric only earns a drill
- * if its SPREAD drives the outcome's spread. The stock generator leaves
- * offline as independent noise, so no delivery metric would ever classify as
- * a variance driver and nothing would (correctly) be prescribed.
+ * §6.6 gate: a metric is only a variance driver if its SPREAD drives the
+ * outcome's spread. The stock generator leaves offline as independent noise,
+ * so no delivery metric would ever classify as a variance driver.
  *
  * So the fixture makes the plant cost something: the same shots that lose
  * club speed also miss offline. That is the mechanism the gate is designed to
@@ -107,8 +109,8 @@ function plantedShots(): InsightShot[] {
  * Face impact is filled with a small ±2.4 mm sawtooth on a period coprime to
  * the plant's, so the strike criterion passes for every shot (well inside the
  * 12 mm great-shot radius) without correlating with the plant — a strike
- * pattern that tracked the plant would hand the prescription to a different
- * drill for a reason the fixture never intended.
+ * pattern that tracked the plant would add a finding the fixture never
+ * intended.
  */
 function toMeasured(shot: InsightShot, index: number): MeasuredShot {
   const strikeMm = ((index % 7) - 3) * 0.8;
@@ -170,34 +172,51 @@ function toFlight(shot: InsightShot): FlightResult {
   };
 }
 
-/** Persist the fixture as 4 real sessions of 30 shots against one real club. */
-async function seedHistory(data: DataStore, club: Club): Promise<void> {
+const DAY_MS = 86_400_000;
+
+/**
+ * Persist the fixture as 4 real sessions of 30 shots against one real club,
+ * each session on its own practice day: the engine reads the day off a shot's
+ * `capturedAt`, and its persistence gate counts practice days. `insertShot`
+ * stamps the wall clock, so the generator's timeline is written back over it.
+ */
+async function seedHistory(
+  db: SqlDatabase,
+  data: DataStore,
+  club: Club,
+): Promise<void> {
   const shots = plantedShots();
+  const shotTs = (i: number): number =>
+    shots[i].ts + Math.floor(i / SHOTS_PER_SESSION) * DAY_MS;
   const sessions: Session[] = [];
   for (let s = 0; s < SESSIONS; s += 1) {
     sessions.push(
       await data.createSession({
         name: `session-${s}`,
         notes: null,
-        startedAt: Date.now() + s,
+        startedAt: shotTs(s * SHOTS_PER_SESSION),
         environment: ENVIRONMENT,
         defaultIntent: 'stock',
       }),
     );
   }
   for (let i = 0; i < shots.length; i += 1) {
-    await data.insertShot(
+    const record = await data.insertShot(
       sessions[Math.floor(i / SHOTS_PER_SESSION)].id,
       club.id,
       toMeasured(shots[i], i),
       toFlight(shots[i]),
       { intent: 'stock', warmup: false },
     );
+    await db.runAsync('UPDATE shots SET captured_at = ? WHERE id = ?', [
+      shotTs(i),
+      record.id,
+    ]);
   }
 }
 
-describe('runProgramLoop', () => {
-  it('prescribes from persisted history, then prescribes nothing new', async () => {
+describe('buildInsightsPayload', () => {
+  it('is the engine report over the persisted history, and writes nothing', async () => {
     const db = openNodeDatabase(':memory:');
     const services = await createHubServices({
       db,
@@ -212,73 +231,35 @@ describe('runProgramLoop', () => {
     const clubs = await data.listClubs();
     const club = clubs.find((c) => c.name === '7 Iron');
     if (club === undefined) throw new Error('expected a seeded 7 Iron');
-    await seedHistory(data, club);
+    await seedHistory(db, data, club);
 
-    // Both runs are stamped after every shot, so no re-measure window has
-    // filled and no verdict can resolve — the run-to-run difference under
-    // test is prescription alone.
-    const lastShotTs = Date.now() + 60_000;
-
-    const first = await runProgramLoop(data, lastShotTs);
-    expect(first.resolved).toEqual([]);
-    expect(first.prescribed.length).toBeGreaterThan(0);
-
-    const block = first.prescribed.find(
-      (b) => b.findingKey === `${club.id}|stock|low-smash|clubSpeedMs`,
+    const history = await loadShotHistory(data);
+    const expected = serializeReport(
+      analyzeShots(toInsightShots(history.shots, history.clubs)),
+      history.clubs,
     );
-    if (block === undefined) {
-      throw new Error(
-        `expected a (low-smash, clubSpeedMs) block; got ${first.prescribed
-          .map((b) => b.findingKey)
-          .join(', ')}`,
-      );
-    }
-    // The drill that targets club speed, banded on the user's OWN great-shot
-    // club speed (§6.10) — never a universal number.
-    expect(block.drillId).toBe('tempo-ladder');
-    expect(block.status).toBe('active');
-    expect(block.clubId).toBe(club.id);
-    expect(block.tolerance?.metric).toBe('clubSpeedMs');
-    expect(block.tolerance?.halfWidth).toBeGreaterThan(0);
 
-    // §6.6 is live on this path, not just in the unit tests. The plant also
-    // pushes offline, so the engine reports a (low-smash, offlineM) finding —
-    // and offlineM is an OUTCOME metric, which the bias/variance split can
-    // only ever call 'bias' or 'neutral', never a variance driver. It must
-    // therefore earn no drill: an offline offset is an aim note.
+    const first = await buildInsightsPayload(data);
+    expect(first).toEqual(expected);
+
+    // The planted miss reaches the wire as a finding on its bucket.
     expect(
-      first.prescribed.some((b) => b.findingKey?.endsWith('|offlineM')),
-    ).toBe(false);
-
-    // THE property a GET depends on: same history, second run, nothing new.
-    const second = await runProgramLoop(data, lastShotTs + 1000);
-    expect(second.prescribed).toEqual([]);
-    expect(second.resolved).toEqual([]);
-
-    const persisted = await data.listTrainingBlocks();
-    expect(persisted).toHaveLength(first.prescribed.length);
-
-    // The payload reflects what is actually on file, drill content resolved.
-    expect(second.payload.blocks.map((b) => b.id).sort()).toEqual(
-      persisted.map((b) => b.id).sort(),
-    );
-    const wire = second.payload.blocks.find((b) => b.id === block.id);
-    expect(wire).toBeDefined();
-    expect(wire!.drill_name).toBe('Speed ladder');
-    expect(wire!.failure_mode).toBe('low-smash');
-    expect(wire!.target_metric).toBe('clubSpeedMs');
-    expect(wire!.status).toBe('active');
-    expect(wire!.resolved_at_ms).toBeNull();
-    // active blocks sort first
-    expect(second.payload.blocks[0].status).toBe('active');
-
-    // The engine wire still rides along untouched.
-    const bucket = second.payload.buckets.find(
+      first.findings.some(
+        (f) =>
+          f.club_id === club.id &&
+          f.failure_mode === 'low-smash' &&
+          f.metric === 'clubSpeedMs',
+      ),
+    ).toBe(true);
+    const bucket = first.buckets.find(
       (b) => b.club_id === club.id && b.intent === 'stock',
     );
     expect(bucket).toBeDefined();
     expect(bucket!.n_total).toBe(SESSIONS * SHOTS_PER_SESSION);
     expect(bucket!.variance_drivers).toContain('clubSpeedMs');
+
+    // Read-only: a second build over the same store gives the same answer.
+    expect(await buildInsightsPayload(data)).toEqual(first);
 
     services.monitor.disconnect();
     db.close();

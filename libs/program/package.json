@@ -9,7 +9,6 @@
   },
   "dependencies": {
     "@golf/insights": "workspace:*",
-    "@golf/types": "workspace:*",
     "zod": "^3.24.4"
   }
 }

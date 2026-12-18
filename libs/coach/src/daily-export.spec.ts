@@ -140,7 +140,7 @@ const insights: InsightsWire = {
       metric: 'launchDirDeg',
       effect_size: 1.4,
       direction: 'lower',
-      sessions_seen: 3,
+      practice_days_seen: 3,
       counts: { bad: 14, great: 9, bad_beyond_great_range: 11 },
     },
   ],

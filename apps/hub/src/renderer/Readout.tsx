@@ -18,8 +18,6 @@ import {
  * a modelled value is never mistaken for a measured one.
  */
 interface Tile {
-  /** the engine metrics this tile shows, for marking the one being trained */
-  metrics: string[];
   label: string;
   value: string;
   unit: string;
@@ -37,13 +35,10 @@ const direction = (
 ): string =>
   value === null || value === 0 ? '' : value < 0 ? negative : positive;
 
-const FACE_METRICS = ['faceAngleDeg', 'faceToPathDeg', 'dynamicLoftDeg'];
-
 /** Measured face when the stickers gave one, otherwise the estimate, labelled. */
 function faceTile(shot: ShotRowDto): Tile {
   if (shot.faceAngleDeg !== null) {
     return {
-      metrics: FACE_METRICS,
       label: 'Face',
       value: deg(shot.faceAngleDeg),
       unit: '°',
@@ -55,7 +50,6 @@ function faceTile(shot: ShotRowDto): Tile {
     };
   }
   return {
-    metrics: FACE_METRICS,
     label: '~Face',
     value: deg(shot.estFaceDeg),
     unit: '°',
@@ -75,7 +69,6 @@ function contactSub(shot: ShotRowDto): string {
 export function tilesFor(shot: ShotRowDto): Tile[] {
   return [
     {
-      metrics: ['ballSpeedMs'],
       label: 'Ball speed',
       value: fmt(shot.ballSpeedMs, MS_TO_MPH),
       unit: 'mph',
@@ -83,7 +76,6 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       estimate: false,
     },
     {
-      metrics: ['clubSpeedMs'],
       label: 'Club speed',
       value: fmt(shot.clubSpeedMs, MS_TO_MPH),
       unit: 'mph',
@@ -91,7 +83,6 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       estimate: false,
     },
     {
-      metrics: ['smash', 'strikeHMm', 'strikeVMm'],
       label: 'Smash',
       value: smash(shot.smashFactor),
       unit: '',
@@ -99,7 +90,6 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       estimate: false,
     },
     {
-      metrics: ['launchDeg', 'launchDirDeg'],
       label: 'Launch',
       value: fmt(shot.launchAngleDeg),
       unit: '°',
@@ -107,7 +97,6 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       estimate: false,
     },
     {
-      metrics: ['backspinRpm', 'sidespinRpm', 'spinLoftDeg'],
       label: 'Spin',
       value: rpm(shot.backspinRpm),
       unit: 'rpm',
@@ -115,7 +104,6 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       estimate: false,
     },
     {
-      metrics: ['clubPathDeg'],
       label: 'Path',
       value: deg(shot.clubPathDeg),
       unit: '°',
@@ -123,7 +111,6 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       estimate: false,
     },
     {
-      metrics: ['attackAngleDeg'],
       label: 'Attack',
       value: deg(shot.attackAngleDeg),
       unit: '°',
@@ -132,7 +119,6 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
     },
     faceTile(shot),
     {
-      metrics: ['offlineM'],
       label: 'Side',
       value: fmt(shot.offlineM, M_TO_YD),
       unit: 'yd',
@@ -140,7 +126,6 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       estimate: true,
     },
     {
-      metrics: ['curveM'],
       label: 'Curve',
       value: fmt(shot.curveM, M_TO_YD),
       unit: 'yd',
@@ -148,7 +133,6 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       estimate: true,
     },
     {
-      metrics: ['apexM'],
       label: 'Height',
       value: fmt(shot.apexM, M_TO_YD, 0),
       unit: 'yd',
@@ -156,7 +140,6 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       estimate: true,
     },
     {
-      metrics: [],
       label: 'Descent',
       value: fmt(shot.descentDeg),
       unit: '°',
@@ -168,17 +151,15 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
 
 function TileView({
   tile,
-  trained,
   index,
 }: {
   tile: Tile;
-  trained: boolean;
   /** position in the grid: tiles arrive one after another */
   index: number;
 }): React.JSX.Element {
   return (
     <div
-      className={`tile${tile.value === '—' ? ' empty' : ''}${trained ? ' trained' : ''}`}
+      className={`tile${tile.value === '—' ? ' empty' : ''}`}
       style={{ animationDelay: `${index * 35}ms` }}
     >
       <div className="tile-label">
@@ -206,14 +187,11 @@ export function Readout({
   number,
   live,
   color,
-  trainedMetric,
 }: {
   shot: ShotRowDto;
   number: number;
   live: boolean;
   color: string;
-  /** the metric the active drill trains: its tile is the one to read */
-  trainedMetric: string | null;
 }): React.JSX.Element {
   // Carry and total run up as the ball flies, so they land with it.
   const carry = useCountUp(shot.carryM, shot.id);
@@ -249,14 +227,7 @@ export function Readout({
       </div>
       <div className="tiles">
         {tilesFor(shot).map((tile, index) => (
-          <TileView
-            key={tile.label}
-            index={index}
-            tile={tile}
-            trained={
-              trainedMetric !== null && tile.metrics.includes(trainedMetric)
-            }
-          />
+          <TileView key={tile.label} index={index} tile={tile} />
         ))}
       </div>
     </div>

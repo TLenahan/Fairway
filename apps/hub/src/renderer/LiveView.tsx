@@ -1,10 +1,8 @@
 import type { Club } from '@golf/types';
-import type { TrainingBlockWire } from '@golf/program';
 
 import { ShotRowDto } from '../shared/protocol';
 import { clubColor, counts } from './clubs';
 import { fmt, M_TO_YD } from './format';
-import { blockTargets, toleranceWords } from './insight-words';
 import { meanSd } from './geometry';
 import { FlightPlan, SideProfile } from './Plots';
 import { patternYd } from './plot-shots';
@@ -53,27 +51,6 @@ function RecentStrip({
   );
 }
 
-/**
- * The prescribed drill for the club in hand, stated as the engine issued it.
- * Context only: the shot-by-shot in/out-of-band scoreboard is the live
- * feedback loop, which is its own build step.
- */
-function DrillStrip({
-  block,
-}: {
-  block: TrainingBlockWire;
-}): React.JSX.Element {
-  const band = toleranceWords(block.tolerance);
-  return (
-    <div className="drill-strip">
-      <span className="tag accent-tag">Training</span>
-      <strong>{block.drill_name}</strong>
-      <span className="dim">{blockTargets(block)}</span>
-      {band !== null && <span>{band}</span>}
-    </div>
-  );
-}
-
 export function LiveView({
   shots,
   clubs,
@@ -82,7 +59,6 @@ export function LiveView({
   following,
   ballReady,
   activeClub,
-  block,
   onSelect,
 }: {
   shots: ShotRowDto[];
@@ -92,7 +68,6 @@ export function LiveView({
   following: boolean;
   ballReady: boolean;
   activeClub: Club | null;
-  block: TrainingBlockWire | null;
   onSelect(shotId: string): void;
 }): React.JSX.Element {
   if (focus === null) {
@@ -107,7 +82,6 @@ export function LiveView({
             ? `Shots will be filed under ${activeClub.name}.`
             : 'Pick a club first (press C).'}
         </div>
-        {block && <DrillStrip block={block} />}
       </div>
     );
   }
@@ -129,9 +103,7 @@ export function LiveView({
           number={numbers.get(focus.id) ?? 0}
           live={following}
           color={color}
-          trainedMetric={block?.target_metric ?? null}
         />
-        {block && <DrillStrip block={block} />}
       </div>
       <div className="live-plots">
         <section className="card plot-card range-card">
