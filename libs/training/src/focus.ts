@@ -106,6 +106,9 @@ export interface Morning {
   ballsHit: number;
   /** ball 1 of the first work visit is in: the morning is whole */
   complete: boolean;
+  /** the first work visit has a ball (any club, discarded or not): the
+      morning can't grow any more */
+  closed: boolean;
 }
 
 export interface FocusDay {
@@ -157,7 +160,8 @@ export function morningsOf(
       (s) => s.clubId === clubId,
     );
     const firstWork = list.find((s) => s.visitKind === 'work');
-    const ballOne = playable(shots.get(firstWork?.id ?? '') ?? []).filter(
+    const firstWorkShots = shots.get(firstWork?.id ?? '') ?? [];
+    const ballOne = playable(firstWorkShots).filter(
       (s) => s.visitBall === 1 && s.clubId === clubId,
     );
     const all = [...balls, ...ballOne];
@@ -168,6 +172,7 @@ export function morningsOf(
         values: readingsOf(all, read),
         ballsHit: Math.max(all.length, checkBalls + (complete ? 1 : 0)),
         complete,
+        closed: firstWorkShots.length > 0,
       },
     });
   }
@@ -437,9 +442,11 @@ export function focusProgress(
     if (parked) break;
     // a morning counts once whole (ball 1 of the first work visit in), or
     // once its day is past: no verdict moves part way through a morning
-    // (a work visit under way ends the morning too, whole or not)
+    // (the first work visit's first ball ends it too, whole or not; with no
+    // check today there is no morning to wait for once the work starts)
     const morningWhole =
-      d.day < today || (d.morning?.complete ?? false) || d.work.length > 0;
+      d.day < today ||
+      (d.morning ? d.morning.complete || d.morning.closed : d.work.length > 0);
     if (d.morning && morningWhole) {
       const score = morningScore(
         'average',

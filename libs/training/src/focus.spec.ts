@@ -85,6 +85,7 @@ const day = (
           ),
           ballsHit: 11,
           complete: true,
+          closed: true,
         },
   work,
 });
@@ -361,7 +362,11 @@ describe('a focus at work (training design §2, §5, §12)', () => {
     const half = day(3, []);
     const partial: FocusDay = {
       ...half,
-      morning: half.morning && { ...half.morning, complete: false },
+      morning: half.morning && {
+        ...half.morning,
+        complete: false,
+        closed: false,
+      },
     };
     const a = focusProgress(focus, PICKS, [...pickDays(), partial], dayName(3));
     const b = focusProgress(focus, PICKS, pickDays(), dayName(3));
@@ -371,6 +376,44 @@ describe('a focus at work (training design §2, §5, §12)', () => {
     const c = focusProgress(focus, PICKS, [...pickDays(), half], dayName(4));
     expect(c.step3.mornings).toBe(b.step3.mornings + 1);
     expect(c.learning.dose).toBe(2);
+  });
+
+  it('a work visit started with no ball yet leaves today’s 10-ball morning open', () => {
+    const open10 = (closed: boolean, work: WorkVisit[]): FocusDay => {
+      const d = day(5, work, 1.2);
+      return {
+        ...d,
+        morning: d.morning && {
+          values: d.morning.values.slice(0, 10),
+          ballsHit: 10,
+          complete: false,
+          closed,
+        },
+      };
+    };
+    const before = [...pickDays(), day(3, [], 1.2), day(4, [], 1.2)];
+    const none = focusProgress(focus, PICKS, before, dayName(5));
+    const started = focusProgress(
+      focus,
+      PICKS,
+      [
+        ...before,
+        open10(false, [{ ...visit(1, 'hum-a', 1), cued: [], firstBall: null }]),
+      ],
+      dayName(5),
+    );
+    expect(started.step3.looks).toEqual(none.step3.looks);
+    expect(started.learning.halfway).toEqual(none.learning.halfway);
+    expect(started.step3.mornings).toBe(none.step3.mornings);
+    // once its first ball is in (here discarded) the morning is closed
+    const hit = focusProgress(
+      focus,
+      PICKS,
+      [...before, open10(true, [{ ...visit(1, 'hum-a', 1), firstBall: null }])],
+      dayName(5),
+    );
+    expect(hit.step3.mornings).toBe(none.step3.mornings + 1);
+    expect(hit.step3.looks.map((l) => l.index)).toEqual([5]);
   });
 
   it('after step 1 has passed, a new cue’s block that falls short asks for another cue', () => {
@@ -400,7 +443,11 @@ describe('a focus at work (training design §2, §5, §12)', () => {
     const last = days[9];
     days[9] = {
       ...last,
-      morning: last.morning && { ...last.morning, complete: false },
+      morning: last.morning && {
+        ...last.morning,
+        complete: false,
+        closed: false,
+      },
     };
     expect(
       focusProgress(focus, PICKS, days, dayName(10)).step3.passedOn,
@@ -438,12 +485,13 @@ describe('the focus baseline (§12)', () => {
     values: Array.from({ length: 10 }, (_, k) => centre + (k % 2 ? 1 : -1)),
     ballsHit: 10,
     complete: false,
+    closed: false,
   });
 
   it('is the club’s last 10 mornings with enough readings, and their pooled spread', () => {
     const mornings = [
       morning(9),
-      { values: [1, 2, 3], ballsHit: 10, complete: false }, // too few: left out
+      { values: [1, 2, 3], ballsHit: 10, complete: false, closed: false }, // too few: left out
       ...Array.from({ length: 10 }, (_, k) => morning(k)),
     ];
     const b = focusBaseline(mornings);
@@ -616,7 +664,19 @@ describe('a short morning (§12: at least 7 readings of 10 or 11)', () => {
       ['w1', [shot('w1', 1, 2), shot('w1', 2, 1)]],
     ]);
     const days = focusDays(focus, sessions, shots);
-    expect(days[0].morning).toMatchObject({ ballsHit: 11, complete: true });
+    expect(days[0].morning).toMatchObject({
+      ballsHit: 11,
+      complete: true,
+      closed: true,
+    });
+    // ball 1 discarded: not whole, but closed
+    const discarded = new Map(shots);
+    discarded.set('w1', [shot('w1', 1, 2, { discarded: true })]);
+    expect(focusDays(focus, sessions, discarded)[0].morning).toMatchObject({
+      ballsHit: 10,
+      complete: false,
+      closed: true,
+    });
     const p = focusProgress(focus, PICKS, days);
     expect(p.step3.mornings).toBe(0);
   });
@@ -690,7 +750,12 @@ describe('the wiring reproduces A.2 step 3 (11 morning balls, wobble 0.6)', () =
       { length: balls },
       (_, k) => 3 - gain + d + (k < 10 ? v1 : v2) + normal(rng),
     );
-    return { values, ballsHit: balls, complete: balls === 11 };
+    return {
+      values,
+      ballsHit: balls,
+      complete: balls === 11,
+      closed: balls === 11,
+    };
   };
   /** % of golfers whose step 3 has passed by focus day 10 / 15 / 20. */
   const passedBy = (total: number, seed: number): number[] => {
