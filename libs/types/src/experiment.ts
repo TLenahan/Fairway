@@ -15,8 +15,7 @@ export interface Experiment {
   /** the question's number in the design's list (§5) */
   question: number;
   startedAt: number;
-  prediction: Prediction | null;
-  predictedAt: number | null;
+  prediction: Prediction;
   /** when its verdict was read; null while it runs */
   endedAt: number | null;
 }

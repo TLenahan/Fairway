@@ -30,7 +30,6 @@ export interface LiveSlice {
   lastShot: MeasuredShot | null;
   sessionShots: ShotRecord[]; // shots in the active session, newest first
 }
-/** A planned visit being hit (training design §1). */
 /**
  * From one ball of a planned visit on: the club, the called carry and when
  * the numbers show, and the wedge-game target the balls are hit at. A
@@ -44,6 +43,7 @@ export interface VisitStep {
   wedgeTargetId: string | null;
 }
 
+/** A planned visit being hit (training design §1). */
 export interface ActiveVisit {
   kind: VisitKind;
   /** its place in the day */

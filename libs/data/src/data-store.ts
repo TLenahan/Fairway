@@ -440,18 +440,17 @@ export function createDataStore(
       };
     },
 
-    async createExperiment(question) {
+    async createExperiment(question, prediction) {
       const experiment: Experiment = {
         id: newId(),
         question,
         startedAt: now(),
-        prediction: null,
-        predictedAt: null,
+        prediction,
         endedAt: null,
       };
       await db.runAsync(
-        'INSERT INTO experiments (id, question, started_at) VALUES (?, ?, ?)',
-        [experiment.id, question, experiment.startedAt],
+        'INSERT INTO experiments (id, question, started_at, prediction) VALUES (?, ?, ?, ?)',
+        [experiment.id, question, experiment.startedAt, prediction],
       );
       return experiment;
     },
@@ -461,26 +460,16 @@ export function createDataStore(
         id: string;
         question: number;
         started_at: number;
-        prediction: string | null;
-        predicted_at: number | null;
+        prediction: string;
         ended_at: number | null;
       }>('SELECT * FROM experiments ORDER BY started_at ASC');
       return rows.map((r) => ({
         id: r.id,
         question: r.question,
         startedAt: r.started_at,
-        prediction: r.prediction ? PredictionSchema.parse(r.prediction) : null,
-        predictedAt: r.predicted_at,
+        prediction: PredictionSchema.parse(r.prediction),
         endedAt: r.ended_at,
       }));
-    },
-
-    async setExperimentPrediction(id, prediction) {
-      // written once, before the question's first pair
-      await db.runAsync(
-        'UPDATE experiments SET prediction = ?, predicted_at = ? WHERE id = ? AND prediction IS NULL',
-        [prediction, now(), id],
-      );
     },
 
     async endExperiment(id) {

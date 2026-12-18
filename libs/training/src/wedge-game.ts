@@ -96,10 +96,12 @@ export function wedgeVisitSteps(
   practice: WedgeTarget,
   question: number | null,
   settings: ExperimentSettings = EXPERIMENT_DEFAULTS,
+  /** test balls still to hit at `test`: fewer after a visit ended part way */
+  testsNeeded: number = settings.testBalls,
 ): { steps: VisitStep[]; balls: number; testBalls: number[] } {
   const steps: VisitStep[] = [];
   const testBalls: number[] = [];
-  if (test) {
+  if (test && testsNeeded > 0) {
     steps.push({
       fromBall: 1,
       clubId: test.clubId,
@@ -107,7 +109,7 @@ export function wedgeVisitSteps(
       showAfter: 'visit',
       wedgeTargetId: test.id,
     });
-    for (let b = 1; b <= settings.testBalls; b += 1) testBalls.push(b);
+    for (let b = 1; b <= testsNeeded; b += 1) testBalls.push(b);
   }
   steps.push({
     fromBall: testBalls.length + 1,

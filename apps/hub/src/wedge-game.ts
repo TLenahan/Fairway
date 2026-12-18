@@ -12,6 +12,7 @@ import {
   TargetBalls,
   targetsToTest,
   UsedCarry,
+  Verdict,
   wedgeVisitSteps,
 } from '@golf/training';
 import {
@@ -53,6 +54,10 @@ interface Loaded {
  * the question's verdict after its pairs, never before.
  */
 export class WedgeGame {
+  // changes run one at a time: a double tap must not draw twice
+  private queue: Promise<unknown> = Promise.resolve();
+  private verdictCache: { key: string; value: Verdict } | null = null;
+
   constructor(
     private readonly data: DataStore,
     private readonly clubs: readonly Club[],
@@ -94,7 +99,10 @@ export class WedgeGame {
             ? []
             : [{ clubId: w.club.id, fullCarryM: w.fullCarryM }],
         ),
-        [],
+        // today's targets are drawn already, or must fit what was used lately
+        loaded.targets.some((t) => t.day === today)
+          ? []
+          : this.used(loaded, today),
         this.settings,
       ) !== null;
     const notReady = missing
@@ -102,7 +110,7 @@ export class WedgeGame {
       : unknown.length > 0
         ? `First: ${this.settings.fullSwingsMin} full swings with each of ${unknown.join(', ')}, no target called (any visit).`
         : !fits
-          ? 'Your wedges’ full carries leave no room for two targets 15 yd apart.'
+          ? 'No two fresh targets fit today: your wedges’ full carries leave no room 15 yd apart and 5 yd clear of what you used lately.'
           : stage === 'predict'
             ? 'First: your prediction for the question.'
             : null;
@@ -113,7 +121,7 @@ export class WedgeGame {
       this.settings,
     );
     const slots: WedgeSlotWire[] = [1, 2].map((slot) => {
-      const testBalls = tests.has(slot) ? this.settings.testBalls : 0;
+      const testBalls = this.testsNeeded(loaded, tests.get(slot) ?? null);
       const practice = loaded.targets.find(
         (t) => t.day === today && t.slot === slot,
       );
@@ -141,10 +149,7 @@ export class WedgeGame {
       pairsDone: Math.min(pairs.length, this.settings.pairs),
       pairsNeeded: this.settings.pairs,
       verdict: finished
-        ? experimentVerdict(
-            pairs.slice(0, this.settings.pairs).map((p) => p.diff),
-            this.settings.testBalls,
-          )
+        ? this.verdict(pairs.slice(0, this.settings.pairs).map((p) => p.diff))
         : null,
       ready: notReady === null,
       notReady,
@@ -156,18 +161,38 @@ export class WedgeGame {
     };
   }
 
+  /** The exact test walks a million sign patterns: once per set of pairs. */
+  private verdict(diffs: number[]): Verdict {
+    const key = diffs.join();
+    if (this.verdictCache?.key === key) return this.verdictCache.value;
+    const value = experimentVerdict(diffs, this.settings.testBalls);
+    this.verdictCache = { key, value };
+    return value;
+  }
+
+  private serial<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(work, work);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
   /** Write the prediction for the next question; that starts it. */
-  async predict(prediction: Prediction): Promise<void> {
-    const loaded = await this.load();
-    if (this.running(loaded)) return;
-    const next = this.nextQuestion(loaded);
-    if (!next) return;
-    const experiment = await this.data.createExperiment(next.number);
-    await this.data.setExperimentPrediction(experiment.id, prediction);
+  predict(prediction: Prediction): Promise<void> {
+    return this.serial(async () => {
+      const loaded = await this.load();
+      if (this.running(loaded)) return;
+      const next = this.nextQuestion(loaded);
+      if (!next) return;
+      await this.data.createExperiment(next.number, prediction);
+    });
   }
 
   /** The verdict is read: the question ends. */
-  async close(): Promise<void> {
+  close(): Promise<void> {
+    return this.serial(() => this.closeNow());
+  }
+
+  private async closeNow(): Promise<void> {
     const loaded = await this.load();
     const running = this.running(loaded);
     if (!running) return;
@@ -186,7 +211,11 @@ export class WedgeGame {
    * (and the coin flipped) when the first of them starts, so neither is
    * known before. Null when the game can't run yet.
    */
-  async startVisit(slot: number): Promise<WedgeVisit | null> {
+  startVisit(slot: number): Promise<WedgeVisit | null> {
+    return this.serial(() => this.startVisitNow(slot));
+  }
+
+  private async startVisitNow(slot: number): Promise<WedgeVisit | null> {
     const state = await this.wire();
     if (!state.ready) return null;
     const today = practiceDayOf(this.now());
@@ -203,17 +232,19 @@ export class WedgeGame {
       targetsToTest(today, loaded.targets, loaded.balls, this.settings).get(
         slot,
       ) ?? null;
-    const untested =
-      test &&
-      (loaded.balls.get(test.id)?.testCarriesM.length ?? 0) <
-        this.settings.testBalls
-        ? test
-        : null;
+    const needed = this.testsNeeded(loaded, test);
     const question = practice.experimentId
       ? (loaded.experiments.find((e) => e.id === practice.experimentId)
           ?.question ?? null)
       : null;
-    return wedgeVisitSteps(untested, practice, question, this.settings);
+    return wedgeVisitSteps(test, practice, question, this.settings, needed);
+  }
+
+  /** Test balls still to hit at a target: none once it has its two. */
+  private testsNeeded(loaded: Loaded, test: WedgeTarget | null): number {
+    if (!test) return 0;
+    const hit = loaded.balls.get(test.id)?.testCarriesM.length ?? 0;
+    return Math.max(0, this.settings.testBalls - hit);
   }
 
   private async drawToday(loaded: Loaded, today: string): Promise<void> {
@@ -278,7 +309,13 @@ export class WedgeGame {
         ? [{ clubId: s.clubId, carryM: s.callTargetM }]
         : [],
     );
-    return [...fromTargets, ...fromCalls];
+    // §12: distances practised in the ladder drill count as used too
+    const fromLadder = loaded.reps.flatMap((r) =>
+      r.carryM !== null && recent.has(practiceDayOf(r.createdAt))
+        ? [{ clubId: r.clubId, carryM: r.carryM }]
+        : [],
+    );
+    return [...fromTargets, ...fromCalls, ...fromLadder];
   }
 
   /**
@@ -303,6 +340,12 @@ export class WedgeGame {
       if (ladder.length >= this.settings.fullSwingsMin) {
         return { club, fullCarryM: median(ladder) };
       }
+      // a ladder rep on a partial rung is no full swing, called or not
+      const partial = new Set(
+        loaded.reps.flatMap((r) =>
+          r.rung !== 'full' && r.shotId !== null ? [r.shotId] : [],
+        ),
+      );
       const fulls = loaded.shots
         .filter(
           (s) =>
@@ -310,6 +353,7 @@ export class WedgeGame {
             !s.discarded &&
             s.wedgeTargetId === null &&
             s.callTargetM === null &&
+            !partial.has(s.id) &&
             s.flight !== null,
         )
         .sort((a, b) => a.capturedAt - b.capturedAt)
@@ -364,9 +408,12 @@ export class WedgeGame {
           : { ...hit, practice: hit.practice + 1 },
       );
     }
+    // a practice day is a day with at least one visit (§12)
     const practiceDays = [
       ...new Set(
-        (await this.data.listSessions()).map((s) => practiceDayOf(s.startedAt)),
+        (await this.data.listSessions())
+          .filter((s) => s.visitKind !== null)
+          .map((s) => practiceDayOf(s.startedAt)),
       ),
     ].sort();
     return { wedges, shots, reps, targets, experiments, balls, practiceDays };

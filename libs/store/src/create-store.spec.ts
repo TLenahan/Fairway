@@ -268,13 +268,15 @@ class FakeData implements DataStore {
   }
   experiments: Experiment[] = [];
   wedgeTargets: WedgeTarget[] = [];
-  async createExperiment(question: number): Promise<Experiment> {
+  async createExperiment(
+    question: number,
+    prediction: Prediction,
+  ): Promise<Experiment> {
     const e: Experiment = {
       id: `e${this.nextId++}`,
       question,
       startedAt: this.nextCreatedAt++,
-      prediction: null,
-      predictedAt: null,
+      prediction,
       endedAt: null,
     };
     this.experiments.push(e);
@@ -282,14 +284,6 @@ class FakeData implements DataStore {
   }
   async listExperiments(): Promise<Experiment[]> {
     return this.experiments;
-  }
-  async setExperimentPrediction(
-    id: string,
-    prediction: Prediction,
-  ): Promise<void> {
-    const e = this.experiments.find((x) => x.id === id);
-    if (e && e.prediction === null)
-      Object.assign(e, { prediction, predictedAt: 1 });
   }
   async endExperiment(id: string): Promise<void> {
     const e = this.experiments.find((x) => x.id === id);
@@ -1424,6 +1418,8 @@ describe('createFairwayStore — planned visits (training design §1)', () => {
     await withActiveIron(store);
     const gap = await createWedge(data, '52° Wedge', 52);
     const lob = await createWedge(data, '60° Wedge', 60);
+    const own = { height: 'high' as const, targetM: 120 };
+    store.getState().setActiveCall(own);
     await store.getState().startVisit(
       env,
       {
@@ -1479,6 +1475,41 @@ describe('createFairwayStore — planned visits (training design §1)', () => {
       [lob.id, 40, 'ball', 'new', false],
     ]);
     expect(store.getState().session).toBeNull();
+    // the golfer's own call is back once the visit ends
+    expect(store.getState().activeCall).toEqual(own);
+  });
+
+  it('a ball hit with another club than the step’s is not hit at its target', async () => {
+    const { monitor, data, store } = build();
+    await withActiveIron(store);
+    const gap = await createWedge(data, '52° Wedge', 52);
+    const iron = store.getState().activeClub;
+    await store.getState().startVisit(
+      env,
+      {
+        kind: 'wedge-game',
+        index: 4,
+        balls: 2,
+        testBalls: [],
+        showAfter: 'visit',
+        restrapAfterBall: null,
+        steps: [
+          {
+            fromBall: 1,
+            clubId: gap.id,
+            targetM: 50,
+            showAfter: 'ball',
+            wedgeTargetId: 't',
+          },
+        ],
+      },
+      null,
+    );
+    if (!iron) throw new Error('no iron');
+    await store.getState().selectClub(iron.id);
+    monitor.emit('shot', measuredFixture('y-1'));
+    await flush();
+    expect(store.getState().sessionShots[0].wedgeTargetId).toBeNull();
   });
 
   it('a session started by the first ball is no planned visit', async () => {

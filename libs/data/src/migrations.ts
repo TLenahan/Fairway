@@ -484,10 +484,12 @@ export const MIGRATIONS: Migration[] = [
           id TEXT PRIMARY KEY,
           question INTEGER NOT NULL,
           started_at INTEGER NOT NULL,
-          prediction TEXT,
-          predicted_at INTEGER,
+          prediction TEXT NOT NULL,
           ended_at INTEGER
         );
+        -- one running copy of a question, however fast the taps come
+        CREATE UNIQUE INDEX IF NOT EXISTS experiments_running
+          ON experiments(question) WHERE ended_at IS NULL;
         CREATE TABLE IF NOT EXISTS wedge_targets (
           id TEXT PRIMARY KEY,
           experiment_id TEXT REFERENCES experiments(id),
@@ -498,6 +500,9 @@ export const MIGRATIONS: Migration[] = [
           slot INTEGER NOT NULL,
           drawn_at INTEGER NOT NULL
         );
+        -- one target per wedge-game visit a day
+        CREATE UNIQUE INDEX IF NOT EXISTS wedge_targets_day_slot
+          ON wedge_targets(day, slot);
       `);
       const shots = new Set(
         (

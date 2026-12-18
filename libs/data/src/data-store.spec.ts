@@ -515,9 +515,9 @@ describe('createDataStore', () => {
     const { store } = await build();
     await seedDefaultClubs(store);
     const [club] = await store.listClubs();
-    const exp = await store.createExperiment(1);
-    await store.setExperimentPrediction(exp.id, 'B');
-    await store.setExperimentPrediction(exp.id, 'A'); // written once
+    const exp = await store.createExperiment(1, 'B');
+    // a second start of a running question is refused
+    await expect(store.createExperiment(1, 'A')).rejects.toThrow();
     const target = await store.insertWedgeTarget({
       experimentId: exp.id,
       day: '2026-12-18',
@@ -541,10 +541,20 @@ describe('createDataStore', () => {
       prediction: 'B',
       endedAt: null,
     });
-    expect(listed.predictedAt).not.toBeNull();
     await store.endExperiment(exp.id);
     expect((await store.listExperiments())[0].endedAt).not.toBeNull();
     expect(await store.listWedgeTargets()).toEqual([target]);
+    // and a second target for the same visit on the same day
+    await expect(
+      store.insertWedgeTarget({
+        experimentId: exp.id,
+        day: '2026-12-18',
+        clubId: club.id,
+        carryM: 60,
+        option: 'A',
+        slot: 2,
+      }),
+    ).rejects.toThrow();
     const [shot] = await store.listShots(session.id);
     expect(shot.wedgeTargetId).toBe(target.id);
   });

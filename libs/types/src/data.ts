@@ -103,9 +103,13 @@ export interface DataStore {
   /** A practice day's record; null when nothing was ever set for it. */
   getPracticeDay(day: string): Promise<PracticeDay | null>;
   // experiments on the wedge game (training design §5)
-  createExperiment(question: number): Promise<Experiment>;
+  /** Start a question with the golfer's prediction, written once with it.
+      Refused while the same question is already running. */
+  createExperiment(
+    question: number,
+    prediction: Prediction,
+  ): Promise<Experiment>;
   listExperiments(): Promise<Experiment[]>;
-  setExperimentPrediction(id: string, prediction: Prediction): Promise<void>;
   endExperiment(id: string): Promise<void>;
   insertWedgeTarget(
     target: Omit<WedgeTarget, 'id' | 'drawnAt'>,

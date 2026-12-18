@@ -148,11 +148,14 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       visit: ActiveVisit,
       clubId: string | null,
     ) {
+      const callBefore = get().activeCall;
       await get().startSession(env, {
         defaultIntent: 'stock',
         ...(clubId ? { focusClubId: clubId } : {}),
         visit,
       });
+      // a visit that sets the call ball by ball hands the golfer's own back
+      callAfterVisit = visit.steps?.length ? callBefore : null;
       await applyStep(visit, 1);
     },
     async endSession() {
@@ -162,6 +165,10 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       // only a planned visit ends on a ball whose swing is still to come
       justEnded =
         current.visitKind !== null ? { id: current.id, at: Date.now() } : null;
+      if (callAfterVisit) {
+        set({ activeCall: callAfterVisit });
+        callAfterVisit = null;
+      }
       // A planned visit's balls stay on screen until the next session
       // starts: their numbers may only show now that it has ended.
       if (current.visitKind !== null) {
@@ -437,6 +444,8 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
   // that ball's swing finishes after it, so a swing within the join horizon
   // of the end still belongs to it.
   let justEnded: { id: string; at: number } | null = null;
+  // The golfer's call from before a visit that set it ball by ball.
+  let callAfterVisit: ActiveCall | null = null;
 
   // Drill-mode closure state. drillReps mirrors the persisted rows for the
   // drill's wedges (SQLite stays the source of truth); repBySwing lets the
@@ -553,7 +562,9 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
           : activeVisit && activeVisit.kind !== 'free'
             ? activeVisit.showAfter
             : showAfter,
-        wedgeTargetId: step?.wedgeTargetId ?? null,
+        // only a ball hit with the target's wedge is hit at it
+        wedgeTargetId:
+          step && step.clubId === club.id ? step.wedgeTargetId : null,
         ballModel: ball.model,
         ballTempC: ball.tempC,
         visitBall,

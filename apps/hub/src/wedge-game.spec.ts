@@ -74,6 +74,9 @@ async function hit(
     notes: null,
     startedAt: start,
     environment: ENV,
+    // a visit makes it a practice day
+    visitKind: 'free',
+    visitIndex: 6,
   });
   for (const [i, b] of balls.entries()) {
     at(start + (i + 1) * 60_000);
@@ -187,6 +190,89 @@ describe('the wedge game and its experiment (training design §5)', () => {
       { clubId: t1.clubId, carryM: t1.carryM, wedgeTargetId: t1.id },
     ]);
     expect((await game.wire()).slots.map((s) => s.done)).toEqual([true, false]);
+    db.close();
+  });
+
+  it('a double tap draws one pair and starts one question', async () => {
+    const { data, idOf, game, at, now, db } = await setup();
+    await fullSwings(data, at, now, idOf);
+    await Promise.all([game.predict('A'), game.predict('B')]);
+    expect(await data.listExperiments()).toHaveLength(1);
+    at(START + HOUR);
+    await Promise.all([game.startVisit(1), game.startVisit(1)]);
+    expect(await data.listWedgeTargets()).toHaveLength(2);
+    db.close();
+  });
+
+  it('distances practised in the ladder drill count as used for the 5-yd rule', async () => {
+    const { data, idOf, game, at, now, db } = await setup();
+    await fullSwings(data, at, now, idOf);
+    await game.predict('A');
+    // yesterday's ladder reps every 4 yd from 20 yd up on all three wedges
+    // leave no carry 5 yd clear of them
+    at(START - DAY);
+    await hit(data, at, now, []);
+    for (const name of ['52° Wedge', '56° Wedge', '60° Wedge']) {
+      for (let yd = 20; yd <= 100; yd += 4) {
+        await data.insertDrillRep({
+          clubId: idOf(name),
+          rung: 'mid',
+          shotId: null,
+          tMs: now(),
+          topAngleDeg: 90,
+          topExtensionDeg: null,
+          backswingMs: 800,
+          downswingMs: 250,
+          targetAngleDeg: null,
+          outcome: 'match',
+          carryM: yd * YD,
+        });
+      }
+    }
+    at(START + HOUR);
+    const wire = await game.wire();
+    expect(wire.ready).toBe(false);
+    expect(wire.notReady).toContain('5 yd clear');
+    expect(await game.startVisit(1)).toBeNull();
+    db.close();
+  });
+
+  it('a visit ended part way through its test balls asks only for the rest', async () => {
+    const { data, idOf, game, at, now, db } = await setup();
+    await fullSwings(data, at, now, idOf);
+    await game.predict('A');
+    at(START + HOUR);
+    await game.startVisit(1);
+    const [t1, t2] = await data.listWedgeTargets();
+    for (const t of [t1, t2]) {
+      await hit(
+        data,
+        at,
+        now,
+        Array.from({ length: 4 }, () => ({
+          clubId: t.clubId,
+          carryM: t.carryM,
+          wedgeTargetId: t.id,
+        })),
+      );
+    }
+    at(START + DAY + HOUR);
+    await game.startVisit(1);
+    await hit(data, at, now, [
+      {
+        clubId: t1.clubId,
+        carryM: t1.carryM,
+        wedgeTargetId: t1.id,
+        testBall: true,
+      },
+    ]);
+    expect((await game.wire()).slots[0]).toMatchObject({
+      balls: 5,
+      testBalls: 1,
+    });
+    const again = await game.startVisit(1);
+    expect(again).toMatchObject({ balls: 5, testBalls: [1] });
+    expect(again?.steps[1].fromBall).toBe(2);
     db.close();
   });
 
