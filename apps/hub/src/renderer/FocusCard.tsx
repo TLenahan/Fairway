@@ -212,8 +212,10 @@ export function FocusCard({
         80% sure you get halfway in {focus.learning.halfway[0]} to{' '}
         {focus.learning.halfway[1]} practice days. About{' '}
         {pct(focus.learning.shareNext10)}% of the change is expected in the next
-        10. So far about {one(focus.learning.changeSoFar)}
-        {u}.
+        10. So far the estimate puts you about{' '}
+        {one(Math.abs(focus.learning.changeSoFar))}
+        {u} {focus.learning.towardTarget ? 'toward the target' : 'away from it'}{' '}
+        so far.
       </p>
     </section>
   );

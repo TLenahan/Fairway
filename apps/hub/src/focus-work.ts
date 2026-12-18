@@ -314,6 +314,7 @@ export class FocusWork {
         changeSoFar:
           shown(rawOf(progress.learning.gainSoFar)) -
           shown(progress.scale.baseline),
+        towardTarget: progress.learning.gainSoFar >= 0,
       },
       need: progress.need,
       afterVisit:

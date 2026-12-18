@@ -296,8 +296,10 @@ export interface FocusWire {
     halfway: [number, number];
     /** share of the gain expected in the next 10 practice days */
     shareNext10: number;
-    /** expected change so far, shown units */
+    /** the estimate's change so far, shown units */
     changeSoFar: number;
+    /** whether that change is toward the target */
+    towardTarget: boolean;
   };
   need: FocusNeed | null;
   /** the last work visit's after-visit tap, waiting for an answer */
