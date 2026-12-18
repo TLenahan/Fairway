@@ -161,8 +161,8 @@ export function morningsOf(
   }
   const out: { day: string; morning: Morning }[] = [];
   for (const [day, list] of [...byDay].sort(([a], [b]) => a.localeCompare(b))) {
-    // the first check of the club that has a ball: one ended at 0 and
-    // started again is no go at all
+    // the first check of the club with any ball hit (kept or not): one
+    // ended with nothing hit and started again was no go at all
     const checks = list.filter(
       (s) => s.visitKind === 'check' && s.focusClubId === clubId,
     );
