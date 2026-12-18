@@ -169,11 +169,23 @@ export class TrainingDay {
       const v = shaped.find((x) => x.index === s.visitIndex);
       return !v || v.balls === null || (counts.get(s.id) ?? 0) >= v.balls;
     };
-    const done = new Set(
-      todays
-        .filter((s) => s.endedAt !== null && full(s))
+    // a wedge visit is done once today's target for it has its practice
+    // balls, however many sessions that took
+    const wedgeIndexes = shaped
+      .filter((v) => v.kind === 'wedge-game')
+      .map((v) => v.index);
+    const done = new Set([
+      ...todays
+        .filter(
+          (s) =>
+            s.endedAt !== null &&
+            s.visitIndex !== null &&
+            !wedgeIndexes.includes(s.visitIndex) &&
+            full(s),
+        )
         .map((s) => s.visitIndex),
-    );
+      ...wedgeIndexes.filter((_, i) => wedge?.slots[i]?.done === true),
+    ]);
     const open = todays.find((s) => s.endedAt === null)?.visitIndex ?? null;
     const nextIndex =
       shaped.find(

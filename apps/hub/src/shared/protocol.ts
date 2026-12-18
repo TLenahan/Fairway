@@ -138,6 +138,8 @@ export interface WedgeSlotWire {
   slot: number;
   balls: number;
   testBalls: number;
+  /** today's target for it has had its practice balls */
+  done: boolean;
 }
 
 /**

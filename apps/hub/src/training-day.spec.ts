@@ -353,7 +353,12 @@ describe('the day plan in the hub (training design §1)', () => {
       verdict: null,
       ready: notReady === null,
       notReady,
-      slots: [1, 2].map((slot) => ({ slot, balls: testBalls + 4, testBalls })),
+      slots: [1, 2].map((slot) => ({
+        slot,
+        balls: testBalls + 4,
+        testBalls,
+        done: false,
+      })),
       wedges: [],
     });
     let plan = await day.refresh(null, wedge(0, null));
@@ -368,6 +373,13 @@ describe('the day plan in the hub (training design §1)', () => {
       [6, [1, 2]],
       [6, [1, 2]],
     ]);
+    // done when its target has its practice balls, whatever the sessions
+    const half = wedge(2, null);
+    half.slots[0].done = true;
+    plan = await day.refresh(null, half);
+    expect(
+      plan.visits.filter((v) => v.kind === 'wedge-game').map((v) => v.status),
+    ).toEqual(['done', 'later']);
     plan = await day.refresh(
       null,
       wedge(0, 'First: your prediction for the question.'),

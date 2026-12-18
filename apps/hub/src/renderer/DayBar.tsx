@@ -40,11 +40,14 @@ export function DayBar({
   onEndDay(): void;
 }): React.JSX.Element {
   const ball = snapshot.ball;
+  // the next ball's own rule where the visit sets it ball by ball
   const visitShowAfter =
     snapshot.activeVisit && snapshot.activeVisit.kind !== 'free'
-      ? (snapshot.trainingDay?.visits.find(
+      ? (snapshot.activeVisit.next?.showAfter ??
+        snapshot.trainingDay?.visits.find(
           (v) => v.index === snapshot.activeVisit?.index,
-        )?.showAfter ?? null)
+        )?.showAfter ??
+        null)
       : null;
   const [endArmed, setEndArmed] = useState(false);
   useEffect(() => {
@@ -58,7 +61,7 @@ export function DayBar({
       {visitShowAfter !== null ? (
         // a planned visit sets its own: test balls never show early
         <span className="dim">
-          {visitShowAfter === 'visit' ? 'the visit' : 'each ball'} (this
+          {visitShowAfter === 'visit' ? 'the visit' : 'each ball'} (the
           visit&rsquo;s rule)
         </span>
       ) : (

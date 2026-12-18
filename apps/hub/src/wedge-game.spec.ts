@@ -166,6 +166,27 @@ describe('the wedge game and its experiment (training design §5)', () => {
     expect(two?.steps[0].wedgeTargetId).toBe(
       targets.find((t) => t.slot === 2)?.id,
     );
+    // a visit is done once its target has its 4 practice balls
+    const t1 = targets.find((t) => t.slot === 1);
+    if (!t1) throw new Error('no slot 1');
+    await hit(
+      data,
+      at,
+      now,
+      Array.from({ length: 3 }, () => ({
+        clubId: t1.clubId,
+        carryM: t1.carryM,
+        wedgeTargetId: t1.id,
+      })),
+    );
+    expect((await game.wire()).slots.map((s) => s.done)).toEqual([
+      false,
+      false,
+    ]);
+    await hit(data, at, now, [
+      { clubId: t1.clubId, carryM: t1.carryM, wedgeTargetId: t1.id },
+    ]);
+    expect((await game.wire()).slots.map((s) => s.done)).toEqual([true, false]);
     db.close();
   });
 
@@ -191,8 +212,8 @@ describe('the wedge game and its experiment (training design §5)', () => {
     }
     at(START + 2 * DAY); // a day missed: the test waits
     expect((await game.wire()).slots).toEqual([
-      { slot: 1, balls: 6, testBalls: 2 },
-      { slot: 2, balls: 6, testBalls: 2 },
+      { slot: 1, balls: 6, testBalls: 2, done: false },
+      { slot: 2, balls: 6, testBalls: 2, done: false },
     ]);
     const visit = await game.startVisit(1);
     const today = (await data.listWedgeTargets()).filter(

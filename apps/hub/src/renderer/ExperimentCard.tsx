@@ -42,7 +42,7 @@ export function ExperimentCard({
     </ul>
   );
   return (
-    <section className="card experiment">
+    <section className={full ? 'card experiment' : 'card experiment live'}>
       <h2>Wedge game{q ? `: question ${q.number}` : ''}</h2>
       {game.stage === 'predict' && q && (
         <>

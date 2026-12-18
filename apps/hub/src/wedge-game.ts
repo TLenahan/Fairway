@@ -113,16 +113,18 @@ export class WedgeGame {
       this.settings,
     );
     const slots: WedgeSlotWire[] = [1, 2].map((slot) => {
-      const test = tests.get(slot);
-      const tested =
-        test !== undefined &&
-        (loaded.balls.get(test.id)?.testCarriesM.length ?? 0) >=
-          this.settings.testBalls;
-      const testBalls = test && !tested ? this.settings.testBalls : 0;
+      const testBalls = tests.has(slot) ? this.settings.testBalls : 0;
+      const practice = loaded.targets.find(
+        (t) => t.day === today && t.slot === slot,
+      );
       return {
         slot,
         balls: testBalls + this.settings.practiceBalls,
         testBalls,
+        done:
+          practice !== undefined &&
+          (loaded.balls.get(practice.id)?.practice ?? 0) >=
+            this.settings.practiceBalls,
       };
     });
     return {
