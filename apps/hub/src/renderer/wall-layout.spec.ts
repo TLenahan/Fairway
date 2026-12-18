@@ -24,19 +24,29 @@ const memory = (initial: string | null = null) => {
   };
 };
 
+/** One video, the impact frames and the Live view: easy shares to check. */
+const THREE: WallLayout = {
+  slots: [
+    { panel: 'down_the_line', share: 0.28 },
+    { panel: 'impact', share: 0.22 },
+    { panel: 'live', share: 0.5 },
+  ],
+};
+
 describe('wall layout', () => {
-  it('opens with the swing video and impact frames side by side, the Live view beside', () => {
+  it('opens with both swing videos and the impact frames, the Live view beside', () => {
     expect(DEFAULT_WALL_LAYOUT.slots.map((s) => s.panel)).toEqual([
       'down_the_line',
+      'face_on',
       'impact',
       'live',
     ]);
     expect(total(DEFAULT_WALL_LAYOUT)).toBeCloseTo(1);
-    expect(hiddenPanels(DEFAULT_WALL_LAYOUT)).toEqual(['face_on']);
+    expect(hiddenPanels(DEFAULT_WALL_LAYOUT)).toEqual([]);
   });
 
   it('moves a panel left or right, and not past either end', () => {
-    const moved = movePanel(DEFAULT_WALL_LAYOUT, 'impact', -1);
+    const moved = movePanel(THREE, 'impact', -1);
     expect(moved.slots.map((s) => s.panel)).toEqual([
       'impact',
       'down_the_line',
@@ -47,7 +57,7 @@ describe('wall layout', () => {
   });
 
   it('hides a panel and lets the others fill its width', () => {
-    const hidden = hidePanel(DEFAULT_WALL_LAYOUT, 'live');
+    const hidden = hidePanel(THREE, 'live');
     expect(hidden.slots.map((s) => s.panel)).toEqual([
       'down_the_line',
       'impact',
@@ -57,7 +67,7 @@ describe('wall layout', () => {
   });
 
   it('adds a panel back on the right at an even share', () => {
-    const shown = showPanel(DEFAULT_WALL_LAYOUT, 'face_on');
+    const shown = showPanel(THREE, 'face_on');
     expect(shown.slots.map((s) => s.panel)).toEqual([
       'down_the_line',
       'impact',
@@ -70,13 +80,13 @@ describe('wall layout', () => {
   });
 
   it('drags a divider between two panels, never below the narrowest share', () => {
-    const wider = moveDivider(DEFAULT_WALL_LAYOUT, 0, 0.1);
+    const wider = moveDivider(THREE, 0, 0.1);
     expect(wider.slots[0].share).toBeCloseTo(0.38);
     expect(wider.slots[1].share).toBeCloseTo(0.12);
     expect(total(wider)).toBeCloseTo(1);
-    const squeezed = moveDivider(DEFAULT_WALL_LAYOUT, 0, 5);
+    const squeezed = moveDivider(THREE, 0, 5);
     expect(squeezed.slots[1].share).toBeCloseTo(MIN_SHARE);
-    expect(moveDivider(DEFAULT_WALL_LAYOUT, 2, 0.1)).toBe(DEFAULT_WALL_LAYOUT);
+    expect(moveDivider(THREE, 2, 0.1)).toBe(THREE);
   });
 
   it('keeps the layout in this browser and reads it back', () => {

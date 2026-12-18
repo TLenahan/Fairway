@@ -34,11 +34,13 @@ export type WallLayout = z.infer<typeof WallLayoutSchema>;
 /** No panel gets narrower than this share of the screen. */
 export const MIN_SHARE = 0.08;
 
+/** Both swing videos, the impact frames, then the Live view (Tim, 2026-12-18). */
 export const DEFAULT_WALL_LAYOUT: WallLayout = {
   slots: [
-    { panel: 'down_the_line', share: 0.28 },
-    { panel: 'impact', share: 0.22 },
-    { panel: 'live', share: 0.5 },
+    { panel: 'down_the_line', share: 0.2 },
+    { panel: 'face_on', share: 0.2 },
+    { panel: 'impact', share: 0.16 },
+    { panel: 'live', share: 0.44 },
   ],
 };
 
