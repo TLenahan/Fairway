@@ -51,3 +51,4 @@ Two down-the-line clips from the iPhone: 1080×1920 at 240 fps. Tracking was sam
 - **Wrists (from body pose):** steady in the backswing. In the 0.3 s around impact the lead wrist was above 0.3 confidence in only 12 of 36 frames in both clips. The trail wrist was above it in 26 of 36 with the phone behind the golfer, and 30 of 36 with it moved toward the hand line. Hands through impact need the club detector's grip box.
 - **Trigger lag:** the hub's capture request lands about 0.4–0.6 s after impact, so the tracking window runs from 3 s before the trigger to 0.5 s after it.
 - **Framing:** the golfer filled about a third of the frame height. Closer framing should help every point.
+- **On the iPhone 15 Pro Max** (first run, 2026-12-18): body pose over 3.5 s at 120 fps (420 frames) took 5.9 s while the camera kept filming, about 14 ms a frame. A body was found in every frame.
