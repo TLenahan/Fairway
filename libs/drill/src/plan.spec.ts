@@ -7,7 +7,7 @@ import {
 } from '@golf/types';
 
 import { ANCHOR_WINDOW, DRILL_FLOOR_CARRY_M } from './constants';
-import { computeDrillPlan } from './plan';
+import { computeDrillPlan, ladderSwingForCarry } from './plan';
 
 const wedge = (id: string, name: string): Club => ({
   id,
@@ -349,5 +349,78 @@ describe('computeDrillPlan — floor override', () => {
     expect(plan.floorM).toBe(30);
     expect(rungOf(plan, 'lw', 'low').targetCarryM).toBeCloseTo(30, 3);
     expect(rungOf(plan, 'lw', 'mid').targetCarryM).toBeCloseTo(47, 3); // (30+64)/2
+  });
+});
+
+describe('swings outside the drill feed the fit (§12)', () => {
+  const fulls = [
+    rep('pw', 'full', 78, 97.6),
+    rep('pw', 'full', 80, 100),
+    rep('pw', 'full', 82, 102.4),
+  ];
+  // the same two partial points as above, from the wedge game, not reps
+  const extra = new Map([
+    [
+      'pw',
+      [
+        { topAngleDeg: 60, carryM: 76 },
+        { topAngleDeg: 62, carryM: 78.4 },
+      ],
+    ],
+  ]);
+
+  it('fulls alone leave the mid calibrating; wedge-game points make it ready', () => {
+    const alone = computeDrillPlan([wedge('pw', 'PW')], fulls);
+    expect(rungOf(alone, 'pw', 'mid').status).toBe('calibrating');
+    const fed = computeDrillPlan(
+      [wedge('pw', 'PW')],
+      fulls,
+      DRILL_FLOOR_CARRY_M,
+      extra,
+    );
+    expect(rungOf(fed, 'pw', 'mid').targetAngleDeg).toBeCloseTo(45.953, 3);
+    // the drill's own counts stay the drill's: no rep on the mid rung
+    expect(rungOf(fed, 'pw', 'mid').repCount).toBe(0);
+  });
+});
+
+describe('ladderSwingForCarry: the ladder swing for any carry', () => {
+  const wedges = [wedge('pw', 'PW')];
+  const reps = [
+    rep('pw', 'full', 78, 97.6),
+    rep('pw', 'full', 80, 100),
+    rep('pw', 'full', 82, 102.4),
+    rep('pw', 'mid', 60, 76),
+    rep('pw', 'mid', 62, 78.4),
+  ];
+  const plan = computeDrillPlan(wedges, reps);
+
+  it('the angle from the learned fit, the hum of the nearest rung', () => {
+    // 70 m: 80 + (70 − 100)/1.2 = 55°; nearest rung is mid (59.1 m)
+    const swing = ladderSwingForCarry(plan, 'pw', 70, reps);
+    expect(swing?.targetAngleDeg).toBeCloseTo(55, 6);
+    expect(swing?.rung).toBe('mid');
+    expect(swing?.cue.beats).toBe(2);
+    // near the full carry, the full rung's hum
+    expect(ladderSwingForCarry(plan, 'pw', 95, reps)?.rung).toBe('full');
+  });
+
+  it('no angle until the fit is learned, but the hum is ready with the anchor', () => {
+    const anchored = reps.slice(0, 3);
+    const swing = ladderSwingForCarry(
+      computeDrillPlan(wedges, anchored),
+      'pw',
+      70,
+      anchored,
+    );
+    expect(swing?.targetAngleDeg).toBeNull();
+    expect(swing?.cue).not.toBeNull();
+  });
+
+  it('nothing before the full-swing anchor', () => {
+    const one = reps.slice(0, 1);
+    expect(
+      ladderSwingForCarry(computeDrillPlan(wedges, one), 'pw', 70, one),
+    ).toBeNull();
   });
 });

@@ -1,4 +1,10 @@
-import { classifyRep, computeDrillPlan, swingMetrics } from '@golf/drill';
+import {
+  CarrySample,
+  classifyRep,
+  computeDrillPlan,
+  DRILL_FLOOR_CARRY_M,
+  swingMetrics,
+} from '@golf/drill';
 import {
   ActiveCall,
   ActiveVisit,
@@ -9,6 +15,7 @@ import {
   DataStore,
   DayTag,
   DEFAULT_BALL_MODEL,
+  DrillPlan,
   DrillRep,
   DrillRung,
   DrillSlice,
@@ -336,9 +343,30 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       });
       drillWedges = wedges;
       drillReps = await data.listDrillReps(wedgeClubIds);
+      const repShots = new Set(drillReps.map((r) => r.shotId));
+      drillExtra = new Map();
+      for (const w of wedges) {
+        const shots = await data.listShotsByClub(w.id);
+        drillExtra.set(
+          w.id,
+          shots.flatMap((shot) =>
+            shot.wrist &&
+            shot.flight &&
+            !shot.discarded &&
+            !repShots.has(shot.id)
+              ? [
+                  {
+                    topAngleDeg: swingMetrics(shot.wrist).topAngleDeg,
+                    carryM: shot.flight.carryM,
+                  },
+                ]
+              : [],
+          ),
+        );
+      }
       set({
         drill: {
-          plan: computeDrillPlan(wedges, drillReps),
+          plan: drillPlanNow(),
           active: null,
           lastRep: null,
         },
@@ -347,6 +375,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     endDrill() {
       drillWedges = [];
       drillReps = [];
+      drillExtra = new Map();
       repBySwing.clear();
       set({ drill: null });
     },
@@ -456,7 +485,12 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
   // wrist↔shot join late-attach a carry to the rep created for that swing.
   let drillWedges: Club[] = [];
   let drillReps: DrillRep[] = [];
+  // the wedges' other swings with a wrist reading and a carry: points for
+  // the angle↔carry fit, never reps (training design §12)
+  let drillExtra = new Map<string, CarrySample[]>();
   const repBySwing = new Map<WristShot, string>();
+  const drillPlanNow = (): DrillPlan =>
+    computeDrillPlan(drillWedges, drillReps, DRILL_FLOOR_CARRY_M, drillExtra);
 
   function nearestWithin(times: { at: number }[], target: number): number {
     let best = -1;
@@ -492,7 +526,18 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     });
 
     const repId = repBySwing.get(swing);
-    if (!repId) return;
+    if (!repId) {
+      // a drill wedge swung outside the rungs still feeds its fit
+      const drill = get().drill;
+      const extra = drillExtra.get(record.clubId);
+      if (!drill || !extra || !record.flight || record.discarded) return;
+      extra.push({
+        topAngleDeg: swingMetrics(swing).topAngleDeg,
+        carryM: record.flight.carryM,
+      });
+      set({ drill: { ...drill, plan: drillPlanNow() } });
+      return;
+    }
     repBySwing.delete(swing);
     // No flight ⇒ no carry to learn from (putter guard; wedges always fly).
     if (!record.flight) return;
@@ -505,7 +550,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     const drill = get().drill;
     if (drill) {
       set({
-        drill: { ...drill, plan: computeDrillPlan(drillWedges, drillReps) },
+        drill: { ...drill, plan: drillPlanNow() },
       });
     }
   }
@@ -653,7 +698,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     repBySwing.set(swing, rep.id);
     set({
       drill: {
-        plan: computeDrillPlan(drillWedges, drillReps),
+        plan: drillPlanNow(),
         active,
         lastRep: {
           repId: rep.id,

@@ -1099,6 +1099,61 @@ describe('createFairwayStore — wrist slice', () => {
 });
 
 describe('createFairwayStore — drill mode', () => {
+  it('learns a partial target from wedge swings outside the drill (§12)', async () => {
+    const wrist = new FakeWrist();
+    const { data, store, errors } = build({ wrist });
+    const wedge = await createWedge(data, '56°', 56);
+    // the anchor: three full ladder reps on carry = 1.2·angle + 4
+    for (const [angle, carry] of [
+      [78, 97.6],
+      [80, 100],
+      [82, 102.4],
+    ]) {
+      await data.insertDrillRep({
+        clubId: wedge.id,
+        rung: 'full',
+        shotId: `full-${angle}`,
+        tMs: angle,
+        topAngleDeg: angle,
+        topExtensionDeg: null,
+        backswingMs: 720,
+        downswingMs: 240,
+        targetAngleDeg: null,
+        outcome: 'calibrating',
+        carryM: carry,
+      });
+    }
+    const plain = async (): Promise<ReturnType<typeof drillOf>> => {
+      await store.getState().startDrill([wedge.id]);
+      return drillOf(store);
+    };
+    expect((await plain()).plan.wedges[0].rungs[1].status).toBe('calibrating');
+    store.getState().endDrill();
+    // two wedge-game swings, no rung, on the same line
+    const session = await data.createSession({
+      name: null,
+      notes: null,
+      startedAt: 1,
+      environment: { altitudeM: 0, temperatureC: null, presetName: null },
+    });
+    for (const [i, [angle, carry]] of [
+      [60, 76],
+      [62, 78.4],
+    ].entries()) {
+      const shot = await data.insertShot(
+        session.id,
+        wedge.id,
+        measuredFixture(`game-${i}`),
+        { ...flightFixture, carryM: carry },
+      );
+      await data.attachWrist(shot.id, swingAt(i, [angle, 0, 0]));
+    }
+    const mid = (await plain()).plan.wedges[0].rungs[1];
+    expect(errors).toHaveLength(0);
+    expect(mid.status).toBe('ready');
+    expect(mid.repCount).toBe(0);
+  });
+
   it('records a calibrating rep and fires lastRep when no target exists', async () => {
     const wrist = new FakeWrist();
     const { data, store, errors } = build({ wrist });

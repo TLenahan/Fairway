@@ -1,6 +1,7 @@
 import { mean, median, sampleSd } from '@golf/analytics';
 import {
   Club,
+  DrillCue,
   DrillPlan,
   DrillRep,
   DrillRung,
@@ -26,13 +27,19 @@ import { buildCarryLadder, PartialCarries, WedgeFullAnchor } from './ladder';
 interface WedgeState {
   club: Club;
   reps: DrillRep[];
+  /** the wedge's other swings with a wrist reading and a carry (§12) */
+  extra: CarrySample[];
   anchorAngleDeg: number | null;
   anchorCarryM: number | null;
   backswingMs: number;
   downswingMs: number;
 }
 
-const wedgeState = (club: Club, reps: DrillRep[]): WedgeState => {
+const wedgeState = (
+  club: Club,
+  reps: DrillRep[],
+  extra: CarrySample[],
+): WedgeState => {
   const clubReps = reps.filter((r) => r.clubId === club.id);
   // The anchor learns ONLY from full swings a launch monitor confirmed struck
   // a ball (shotId set by the wrist↔shot join). A practice swing has the same
@@ -46,6 +53,7 @@ const wedgeState = (club: Club, reps: DrillRep[]): WedgeState => {
   return {
     club,
     reps: clubReps,
+    extra,
     anchorAngleDeg: ready ? median(window.map((r) => r.topAngleDeg)) : null,
     anchorCarryM: ready
       ? median(window.flatMap((r) => (r.carryM === null ? [] : [r.carryM])))
@@ -60,6 +68,15 @@ const wedgeState = (club: Club, reps: DrillRep[]): WedgeState => {
         : DEFAULT_DOWNSWING_MS,
   };
 };
+
+/** Every point of the wedge's angle↔carry fit: its joined reps on any rung,
+    and its other wedge swings with a wrist reading and a carry. */
+const samplesOf = (s: WedgeState): CarrySample[] => [
+  ...s.reps.flatMap((r) =>
+    r.carryM === null ? [] : [{ topAngleDeg: r.topAngleDeg, carryM: r.carryM }],
+  ),
+  ...s.extra,
+];
 
 /** Dispersion over the rung's joined carries; null when none have landed. */
 const carryStats = (reps: DrillRep[]): DrillRungPlan['carry'] => {
@@ -126,9 +143,7 @@ const partialRungPlan = (
     };
   }
   const targetCarryM = rung === 'mid' ? partials.midM : partials.lowM;
-  const samples: CarrySample[] = s.reps.flatMap((r) =>
-    r.carryM === null ? [] : [{ topAngleDeg: r.topAngleDeg, carryM: r.carryM }],
-  );
+  const samples = samplesOf(s);
   // null until the wedge's angle↔carry fit is identifiable — the rung then
   // CALIBRATES: the golfer chases the carry number (no angle judging) and
   // every joined rep feeds the fit that eventually defines the target
@@ -173,8 +188,12 @@ export const computeDrillPlan = (
   wedges: Club[],
   reps: DrillRep[],
   floorM = DRILL_FLOOR_CARRY_M,
+  /** by club id: swings outside the drill (the wedge game's), never a rep */
+  extra: ReadonlyMap<string, CarrySample[]> = new Map(),
 ): DrillPlan => {
-  const states = wedges.map((club) => wedgeState(club, reps));
+  const states = wedges.map((club) =>
+    wedgeState(club, reps, extra.get(club.id) ?? []),
+  );
 
   const anchored: WedgeFullAnchor[] = states.flatMap((s) =>
     s.anchorAngleDeg !== null && s.anchorCarryM !== null
@@ -192,4 +211,63 @@ export const computeDrillPlan = (
     ],
   }));
   return { wedges: wedgePlans, floorM };
+};
+
+/** The ladder's swing for one carry with one wedge (§12, the wedge game). */
+export interface LadderSwing {
+  /** the lead-wrist angle at the top; null until the wedge's fit is learned */
+  targetAngleDeg: number | null;
+  toleranceDeg: number;
+  /** the rung whose carry is nearest: its hum */
+  rung: DrillRung;
+  cue: DrillCue;
+}
+
+/**
+ * The swing the ladder gives for `carryM` with a wedge: the top angle from
+ * the wedge's angle↔carry fit (never assumed: null until learned) and the hum
+ * of the rung nearest that carry. Null until the wedge has its full-swing
+ * anchor.
+ */
+export const ladderSwingForCarry = (
+  plan: DrillPlan,
+  clubId: string,
+  carryM: number,
+  reps: DrillRep[],
+  extra: ReadonlyMap<string, CarrySample[]> = new Map(),
+): LadderSwing | null => {
+  const wedge = plan.wedges.find((w) => w.club.id === clubId);
+  const full = wedge?.rungs.find((r) => r.rung === 'full');
+  if (
+    !wedge ||
+    !full ||
+    full.targetAngleDeg === null ||
+    full.targetCarryM === null
+  )
+    return null;
+  const nearest = wedge.rungs
+    .flatMap((r) =>
+      r.targetCarryM === null || r.cue === null
+        ? []
+        : [
+            {
+              rung: r.rung,
+              cue: r.cue,
+              gap: Math.abs(r.targetCarryM - carryM),
+            },
+          ],
+    )
+    .sort((a, b) => a.gap - b.gap)[0];
+  if (!nearest) return null;
+  const s = wedgeState(wedge.club, reps, extra.get(clubId) ?? []);
+  return {
+    targetAngleDeg: targetAngleForCarry(
+      samplesOf(s),
+      { angleDeg: full.targetAngleDeg, carryM: full.targetCarryM },
+      carryM,
+    ),
+    toleranceDeg: full.toleranceDeg,
+    rung: nearest.rung,
+    cue: nearest.cue,
+  };
 };
