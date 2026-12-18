@@ -524,9 +524,10 @@ this needs a cheaper live path or a debounce.
   stand-in for a device, so it has no reason to.
 - **Pose runs on the iPhone, with Apple Vision** (Tim, 2026-12-18). Replaces
   the Python pose worker below. The hub is moving to a Raspberry Pi, so the
-  phone does the heavy work and the hub only stores and shows results. Club
-  motion is not tracked from video: it comes from the EYE MINI and the planned
-  club sensor.
+  phone does the heavy work and the hub only stores and shows results. The
+  video tracks the club (shaft, head, path) and hands as well as the body; that
+  needs a club detector on the phone, since Apple Vision has none (see
+  VIDEO_TRACKING_RESEARCH.md). Club face rotation is out of scope for now.
 - **Coach = Managed Agents** in `@golf/coach` + hub edge client; recaps
   reuse `AnalysisVerdict`/`analyses` so the phone renders them unchanged.
 - **MCP server is read-only and hand-framed** (see above). Tools live in
