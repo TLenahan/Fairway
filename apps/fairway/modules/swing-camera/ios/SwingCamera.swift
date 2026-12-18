@@ -42,7 +42,7 @@ struct SavedClip {
 }
 
 /// The phone's swing camera: one back-camera session filming at the highest
-/// frame rate 1080p allows (240 fps on an iPhone 15 Pro), feeding the
+/// frame rate 1080p allows up to the asked one (120 fps for Fairway), feeding the
 /// segment ring, plus the cut-and-join that turns a time window into a clip.
 ///
 /// Times cross the JavaScript boundary as wall-clock milliseconds, because

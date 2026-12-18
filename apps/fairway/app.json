@@ -7,10 +7,7 @@
     "orientation": "portrait",
     "newArchEnabled": true,
     "userInterfaceStyle": "automatic",
-    "platforms": [
-      "ios",
-      "android"
-    ],
+    "platforms": ["ios", "android"],
     "android": {
       "package": "com.tlenahan.fairway",
       "permissions": [
@@ -31,11 +28,12 @@
         "NSBluetoothAlwaysUsageDescription": "Fairway connects to your HackMotion wrist sensor over Bluetooth to record wrist mechanics during your swing.",
         "NSBonjourServices": [
           "_uneekor._tcp",
-          "_http._tcp"
+          "_http._tcp",
+          "_fairway-hub._tcp"
         ],
         "UIRequiresFullScreen": false,
         "NSCameraUsageDescription": "Fairway films your swing on a tripod and sends the clip of each shot to your Fairway hub.",
-        "NSMicrophoneUsageDescription": "Fairway records the sound of the strike with each swing clip, to find the moment of impact.",
+        "NSMicrophoneUsageDescription": "Fairway listens for the strike in each swing clip, to find the exact moment of impact.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         }

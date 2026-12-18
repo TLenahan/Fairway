@@ -6,17 +6,22 @@ import {
 } from '@golf/types';
 import { z } from 'zod';
 
+import { AudioEnvelope, findImpact } from './impact';
+
 /**
  * The phone's half of the hub's capture seam (apps/hub/src/capture): poll for
- * requests addressed to this phone and view, cut the window around the shot
- * out of the pre-roll, upload it quoting the request id.
+ * requests addressed to this phone and view, find the strike by its sound in
+ * the rolling buffer, cut 3 s before it to 1 s after, and upload it quoting
+ * the request id, with impact marked as found in the sound (training design
+ * §12).
  *
- * A clip filed against the wrong swing is worse than none: a request too old
- * for the buffer to reach back to is refused, and so is a clip with too
- * little run-up.
+ * The hub opens a request 0.2–0.9 s after impact, and the phone sees it on
+ * its next poll, so the strike is in the 2 s before the phone saw it. No
+ * strike heard there: the shot is skipped. A clip filed against the wrong
+ * swing is worse than none.
  *
  * Times: the hub stamps `requestedAt` on its own clock. Each poll measures
- * the hub-minus-phone offset from the `now` it returns, and the trigger is
+ * the hub-minus-phone offset from the `now` it returns, and the request is
  * placed on the phone's clock with it.
  */
 
@@ -41,12 +46,22 @@ export interface Clip {
   durationMs: number;
 }
 
+/** A clip cut from another clip. */
+export interface Trimmed {
+  uri: string;
+  /** where it starts in the clip it was cut from, ms */
+  fromMs: number;
+  durationMs: number;
+}
+
 export interface ClipMeta {
   durationMs: number;
   fps: number;
   width: number;
   height: number;
   impactOffsetMs: number;
+  /** impact was found in the clip's own sound: exact to the frame */
+  impactFrom: 'sound';
 }
 
 export type CaptureEvent =
@@ -61,27 +76,30 @@ export interface CaptureLoopDeps {
   format: { fps: number; width: number; height: number };
   pending(): Promise<Pending>;
   saveWindow(startMs: number, endMs: number): Promise<Clip>;
+  /** the clip's sound, in short frames */
+  listen(uri: string): Promise<AudioEnvelope>;
+  /** cuts [fromMs, toMs) of a clip, in ms from its start, into a new file */
+  trim(uri: string, fromMs: number, toMs: number): Promise<Trimmed>;
   upload(request: CaptureRequest, uri: string, meta: ClipMeta): Promise<void>;
   discard(uri: string): void;
   onEvent(event: CaptureEvent): void;
   now?(): number;
   sleep?(ms: number): Promise<void>;
-  /** how much video the buffer holds */
-  keepMs: number;
-  /** run-up wanted before the trigger */
+  /** run-up kept before impact */
   preRollMs?: number;
-  /** follow-through kept after the trigger */
+  /** follow-through kept after impact */
   postRollMs?: number;
   /** below this much run-up the clip is not a swing clip */
   minPreRollMs?: number;
+  /** how far before the phone saw a request the strike may be */
+  listenMs?: number;
 }
 
 const DEFAULTS = {
-  preRollMs: 5_000,
-  postRollMs: 1_500,
+  preRollMs: 3_000,
+  postRollMs: 1_000,
   minPreRollMs: 1_500,
-  /** buffer length is approximate, and the segment holding the end must also finish */
-  staleMarginMs: 2_000,
+  listenMs: 2_000,
 } as const;
 
 const message = (err: unknown): string =>
@@ -100,52 +118,71 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
   const preRollMs = deps.preRollMs ?? DEFAULTS.preRollMs;
   const postRollMs = deps.postRollMs ?? DEFAULTS.postRollMs;
   const minPreRollMs = deps.minPreRollMs ?? DEFAULTS.minPreRollMs;
-  /** The buffer ends now, so the trigger may be at most this old. */
-  const maxTriggerAgeMs = deps.keepMs - preRollMs - DEFAULTS.staleMarginMs;
+  const listenMs = deps.listenMs ?? DEFAULTS.listenMs;
 
   /** Requests answered or given up on, so neither is retried. */
   const handled = new Set<string>();
   let busy = false;
 
+  const refuse = (request: CaptureRequest, reason: string): void =>
+    deps.onEvent({ kind: 'refused', shotId: request.shotId, reason });
+
+  /** `seen`: phone clock when this poll saw the request. */
   const capture = async (
     request: CaptureRequest,
     offsetMs: number,
+    seen: number,
   ): Promise<void> => {
-    const trigger = request.requestedAt - offsetMs;
-    const age = now() - trigger;
-    if (age > maxTriggerAgeMs) {
-      deps.onEvent({
-        kind: 'refused',
-        shotId: request.shotId,
-        reason: `request is ${Math.round(age / 100) / 10}s old; the buffer cannot reach back to the swing`,
-      });
+    // the strike comes before the hub's request: one older than the window
+    // means the strike is outside it
+    const requested = request.requestedAt - offsetMs;
+    if (requested < seen - listenMs) {
+      refuse(
+        request,
+        `request is ${Math.round((seen - requested) / 100) / 10}s old; its swing is out of reach`,
+      );
       return;
     }
-    const wait = trigger + postRollMs - now();
+    const wait = seen + postRollMs - now();
     if (wait > 0) await sleep(wait);
 
-    const clip = await deps.saveWindow(
-      trigger - preRollMs,
-      trigger + postRollMs,
+    const wide = await deps.saveWindow(
+      seen - listenMs - preRollMs,
+      seen + postRollMs,
     );
-    const runUpMs = trigger - clip.startMs;
-    if (runUpMs < minPreRollMs) {
-      deps.discard(clip.uri);
-      deps.onEvent({
-        kind: 'refused',
-        shotId: request.shotId,
-        reason: `only ${Math.round(runUpMs)} ms of run-up recorded`,
-      });
-      return;
-    }
+    const files = [wide.uri];
     try {
+      const sound = await deps.listen(wide.uri);
+      const impact = findImpact(
+        sound,
+        Math.max(0, seen - listenMs - wide.startMs),
+        seen - wide.startMs,
+      );
+      if (impact === null) {
+        refuse(
+          request,
+          `no strike heard in the ${listenMs / 1000} s before the hub asked`,
+        );
+        return;
+      }
+      const clip = await deps.trim(
+        wide.uri,
+        impact - preRollMs,
+        impact + postRollMs,
+      );
+      files.push(clip.uri);
+      const runUpMs = impact - clip.fromMs;
+      if (runUpMs < minPreRollMs) {
+        refuse(request, `only ${Math.round(runUpMs)} ms of run-up recorded`);
+        return;
+      }
       await deps.upload(request, clip.uri, {
         durationMs: Math.round(clip.durationMs),
         fps: deps.format.fps,
         width: deps.format.width,
         height: deps.format.height,
-        // the trigger, not the strike: the hub files it as coarse sync
         impactOffsetMs: Math.round(runUpMs),
+        impactFrom: 'sound',
       });
       deps.onEvent({
         kind: 'uploaded',
@@ -153,7 +190,7 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
         durationMs: clip.durationMs,
       });
     } finally {
-      deps.discard(clip.uri);
+      files.forEach((uri) => deps.discard(uri));
     }
   };
 
@@ -163,6 +200,7 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
       busy = true;
       try {
         const { requests, offsetMs } = await deps.pending();
+        const seen = now();
         const phone = requests.filter(
           (r) => r.source === 'phone' && !handled.has(r.id),
         );
@@ -182,7 +220,7 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
         for (const request of mine) {
           handled.add(request.id);
           try {
-            await capture(request, offsetMs);
+            await capture(request, offsetMs, seen);
           } catch (err) {
             deps.onEvent({
               kind: 'failed',
@@ -213,6 +251,7 @@ export function uploadUrl(
     width: String(meta.width),
     height: String(meta.height),
     impactOffsetMs: String(meta.impactOffsetMs),
+    impactFrom: meta.impactFrom,
   });
   return `${hubUrl.replace(/\/+$/, '')}/api/clips?${params.toString()}`;
 }
@@ -249,9 +288,12 @@ export async function fetchPending(
   };
 }
 
+/** The hub's camera port: the only one it opens to the local network. */
+export const HUB_CAMERA_PORT = 4272;
+
 /**
- * Turns what was typed into a hub address: `192.168.1.20` or
- * `192.168.1.20:4271` gain `http://` and the hub's default port 4271.
+ * Turns a typed or found hub address into a URL: `192.168.1.20` or
+ * `fairway.local` gain `http://` and the hub's camera port.
  * Returns null for anything that is not an address.
  */
 export function normalizeHubUrl(typed: string): string | null {
@@ -263,7 +305,7 @@ export function normalizeHubUrl(typed: string): string | null {
   try {
     const url = new URL(withScheme);
     if (!url.hostname) return null;
-    if (!url.port) url.port = '4271';
+    if (!url.port) url.port = String(HUB_CAMERA_PORT);
     return url.origin;
   } catch {
     return null;

@@ -2,9 +2,9 @@ import AVFoundation
 import ExpoModulesCore
 
 struct StartOptions: Record {
-  @Field var maxFps: Int = 240
+  @Field var maxFps: Int = 120
   @Field var segmentSeconds: Double = 1
-  @Field var keepSeconds: Double = 10
+  @Field var keepSeconds: Double = 8
 }
 
 /// The swing camera's JavaScript surface. See SwingCamera for the recording
@@ -55,6 +55,26 @@ public class SwingCameraModule: Module {
       let (data, response) = try await URLSession.shared.upload(for: request, fromFile: file)
       let status = (response as? HTTPURLResponse)?.statusCode ?? 0
       return ["status": status, "body": String(data: data, encoding: .utf8) ?? ""]
+    }
+
+    /// A clip's sound in 2 ms frames, for finding the strike.
+    AsyncFunction("listen") { (fileUri: String) async throws -> [String: Any] in
+      guard let file = URL(string: fileUri) else { throw ClipExportException("bad file address") }
+      let envelope = try await ClipTools.listen(file)
+      return ["frameMs": envelope.frameMs, "energy": envelope.energy, "sharp": envelope.sharp]
+    }
+
+    /// Cuts [fromMs, toMs) of a clip, in ms from its start, into a new file.
+    AsyncFunction("trim") { (fileUri: String, fromMs: Double, toMs: Double) async throws -> [String: Any] in
+      guard let file = URL(string: fileUri) else { throw ClipExportException("bad file address") }
+      let clip = try await ClipTools.trim(
+        file, fromMs: fromMs, toMs: toMs, into: file.deletingLastPathComponent())
+      return ["uri": clip.url.absoluteString, "fromMs": clip.fromMs, "durationMs": clip.durationMs]
+    }
+
+    /// The hub's `host:port` from Bonjour, or null when none answers.
+    AsyncFunction("findHub") { (timeoutMs: Double) async -> String? in
+      await HubFinder.find(timeoutSeconds: timeoutMs / 1000)
     }
 
     /// Dropped frames, interruptions, errors and heat, for the screen.

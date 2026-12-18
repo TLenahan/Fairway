@@ -936,6 +936,13 @@ describe('createDataStore', () => {
     expect(await store.listClipsByShot(second.id)).toEqual([later]);
     expect(await store.listClips(session.id)).toEqual([dtl, faceOn, later]);
     expect(await store.listClips('nope')).toEqual([]);
+    expect(await store.listClipsBefore(9_000)).toEqual([dtl, faceOn]);
+    await store.deleteClip(faceOn.id);
+    expect(await store.listClipsBefore(9_001)).toEqual([dtl, later]);
+    // the shot stays
+    expect((await store.listShots(session.id)).map((s) => s.id)).toContain(
+      first.id,
+    );
     expect(await store.getClip(dtl.id)).toEqual(dtl);
     expect(await store.getClip('nope')).toBeNull();
   });

@@ -27,6 +27,8 @@ export interface ClipStore {
   ): Promise<string>;
   /** Relative path → absolute, refusing anything that escapes the root. */
   resolve(relativePath: string): string;
+  /** Deletes a clip's file; one already gone is fine. */
+  remove(relativePath: string): Promise<void>;
 }
 
 /** A clip path that tried to leave the clips directory. */
@@ -52,6 +54,10 @@ export function createClipStore(clipsDir: string): ClipStore {
 
   return {
     resolve,
+
+    async remove(relativePath) {
+      await rm(resolve(relativePath), { force: true });
+    },
 
     async write(request, bytes) {
       const relativePath = `${request.sessionId}/${request.id}.mp4`;

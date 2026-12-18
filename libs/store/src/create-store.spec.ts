@@ -436,6 +436,12 @@ class FakeData implements DataStore {
   async listClipsByShot(shotId: string): Promise<Clip[]> {
     return this.clips.filter((c) => c.shotId === shotId);
   }
+  async listClipsBefore(capturedAt: number): Promise<Clip[]> {
+    return this.clips.filter((c) => c.capturedAt < capturedAt);
+  }
+  async deleteClip(id: string): Promise<void> {
+    this.clips = this.clips.filter((c) => c.id !== id);
+  }
   impactFrames: ImpactFrames[] = [];
   async insertImpactFrames(
     input: Omit<ImpactFrames, 'id' | 'createdAt'>,

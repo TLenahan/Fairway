@@ -3,9 +3,11 @@ import { createServer, Server } from 'node:http';
 import { join } from 'node:path';
 
 import { flightModel } from '@golf/flight-model';
+import { TRAINING_DEFAULTS } from '@golf/training';
 import { Environment, WristDevice } from '@golf/types';
 import { WebSocket, WebSocketServer } from 'ws';
 
+import { sweepClips } from './capture/clip-sweep';
 import {
   CaptureEndpointDeps,
   handleCameraRequest,
@@ -98,6 +100,19 @@ export async function startHubServer(config: HubServerConfig): Promise<{
   // The day plan: worked out again whenever a session starts or ends, the
   // day is ended, and every few minutes so a new day turns over on its own.
   const trainingDay = new TrainingDay(services.data, clubs);
+  /** old swing clips off the disk (§12), at start and as each day ends */
+  const sweep = async (): Promise<void> => {
+    if (!config.capture) return;
+    const swept = await sweepClips(
+      services.data,
+      config.capture.clips,
+      TRAINING_DEFAULTS.clipKeepPracticeDays,
+    );
+    if (swept > 0) console.log(`[capture] ${swept} old clips deleted`);
+  };
+  sweep().catch((err: Error) =>
+    console.error('[capture] clip sweep failed:', err.message),
+  );
   const wedgeGame = new WedgeGame(services.data, clubs);
   const focusWork = new FocusWork(services.data, clubs);
   // in the background, a slice at a time; its result is pushed when done
@@ -409,6 +424,7 @@ export async function startHubServer(config: HubServerConfig): Promise<{
       case 'endPracticeDay': {
         const day = await store.endPracticeDay();
         if (day !== null) config.onPracticeDayEnd?.(day);
+        await sweep();
         return;
       }
       case 'selectClub':

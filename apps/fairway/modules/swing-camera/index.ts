@@ -17,6 +17,21 @@ export interface SavedClip {
   durationMs: number;
 }
 
+/** A clip cut from another clip. */
+export interface TrimmedClip {
+  uri: string;
+  /** where it starts in the source clip, ms */
+  fromMs: number;
+  durationMs: number;
+}
+
+/** A clip's sound in short frames (see impact.ts). */
+export interface ClipSound {
+  frameMs: number;
+  energy: number[];
+  sharp: number[];
+}
+
 export interface CameraHealth {
   /** frames the camera or the encoder dropped since filming started */
   droppedFrames: number;
@@ -35,9 +50,17 @@ export interface UploadResult {
 
 interface SwingCameraNative {
   requestPermissions(): Promise<{ camera: boolean; microphone: boolean }>;
-  start(options: { maxFps: number; segmentSeconds: number; keepSeconds: number }): Promise<FilmingFormat>;
+  start(options: {
+    maxFps: number;
+    segmentSeconds: number;
+    keepSeconds: number;
+  }): Promise<FilmingFormat>;
   stop(): Promise<void>;
   saveWindow(startMs: number, endMs: number): Promise<SavedClip>;
+  listen(fileUri: string): Promise<ClipSound>;
+  trim(fileUri: string, fromMs: number, toMs: number): Promise<TrimmedClip>;
+  /** the hub's `host:port` from Bonjour, or null when none answers */
+  findHub(timeoutMs: number): Promise<string | null>;
   upload(url: string, fileUri: string): Promise<UploadResult>;
   deleteFile(fileUri: string): void;
   health(): CameraHealth;
@@ -45,7 +68,9 @@ interface SwingCameraNative {
 
 /** The iPhone swing camera. Null off iOS: there is no Android camera yet. */
 export const SwingCamera: SwingCameraNative | null =
-  Platform.OS === 'ios' ? requireNativeModule<SwingCameraNative>('SwingCamera') : null;
+  Platform.OS === 'ios'
+    ? requireNativeModule<SwingCameraNative>('SwingCamera')
+    : null;
 
 /** Live preview of the swing camera (iOS only; render nothing elsewhere). */
 export const SwingCameraPreview =

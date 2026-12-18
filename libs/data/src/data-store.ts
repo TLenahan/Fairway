@@ -852,6 +852,18 @@ export function createDataStore(
       return rows.map(mapClipRow);
     },
 
+    async listClipsBefore(capturedAt) {
+      const rows = await db.getAllAsync<ClipRow>(
+        'SELECT * FROM clips WHERE captured_at < ? ORDER BY captured_at ASC',
+        [capturedAt],
+      );
+      return rows.map(mapClipRow);
+    },
+
+    async deleteClip(id) {
+      await db.runAsync('DELETE FROM clips WHERE id = ?', [id]);
+    },
+
     async insertImpactFrames(input) {
       const set: ImpactFrames = { ...input, id: newId(), createdAt: now() };
       await db.runAsync(

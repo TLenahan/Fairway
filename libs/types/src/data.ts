@@ -173,6 +173,10 @@ export interface DataStore {
   /** capturedAt ascending. */
   listClips(sessionId: string): Promise<Clip[]>;
   listClipsByShot(shotId: string): Promise<Clip[]>;
+  /** Clips captured before this instant, capturedAt ascending. */
+  listClipsBefore(capturedAt: number): Promise<Clip[]>;
+  /** Drops a clip's row; its shot and the shot's data stay. */
+  deleteClip(id: string): Promise<void>;
   // impact frames (EYE MINI) — assigned by capture request, like a clip
   insertImpactFrames(
     input: Omit<ImpactFrames, 'id' | 'createdAt'>,

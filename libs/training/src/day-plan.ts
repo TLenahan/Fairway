@@ -67,6 +67,8 @@ export interface TrainingSettings {
   otherClubBalls: number;
   /** which days of each 5-practice-day week of a focus are other-club days */
   otherClubDays: readonly number[];
+  /** swing clips are kept for this many practice days, check visits' always */
+  clipKeepPracticeDays: number;
 }
 
 export const TRAINING_DEFAULTS: TrainingSettings = {
@@ -84,6 +86,7 @@ export const TRAINING_DEFAULTS: TrainingSettings = {
   workBalls: 5,
   otherClubBalls: 5,
   otherClubDays: [2, 4],
+  clipKeepPracticeDays: 10,
 };
 
 /** The focus a day is planned around. */
