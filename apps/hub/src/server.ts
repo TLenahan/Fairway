@@ -428,7 +428,14 @@ export async function startHubServer(
         // the ladder drill runs in the free visit, or with no visit at all
         const visit = services.store.getState().activeVisit;
         if (visit && visit.kind !== 'free') return;
-        return store.startDrill(ladder.wedges().map((w) => w.id));
+        // it needs the wrist sensor: nothing to judge without it
+        if (store.wristConnection !== 'connected') return;
+        await store.startDrill(ladder.wedges().map((w) => w.id));
+        // a visit started while the drill was loading ends it again
+        const started = services.store.getState();
+        if (started.activeVisit && started.activeVisit.kind !== 'free')
+          started.endDrill();
+        return;
       }
       case 'endDrill':
         return store.endDrill();

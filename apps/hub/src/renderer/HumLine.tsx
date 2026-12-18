@@ -26,8 +26,9 @@ export function HumLine({
     stop.current = playHum(hum, setLit);
   };
 
-  // armed at address: the hum's go. Once per arming.
-  const wasArmed = useRef(armed);
+  // armed at address: the hum's go. Once per arming; already armed when it
+  // first shows counts as an arming too.
+  const wasArmed = useRef(false);
   useEffect(() => {
     if (armed && !wasArmed.current) play();
     wasArmed.current = armed;
@@ -46,6 +47,7 @@ export function HumLine({
       <button className="compact" onClick={play}>
         Hear it
       </button>
+      <span className="dim">starts as you settle: hum it over the ball</span>
     </span>
   );
 }

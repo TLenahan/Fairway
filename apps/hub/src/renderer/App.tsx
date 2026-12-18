@@ -314,6 +314,7 @@ export function App(): React.JSX.Element {
           <LadderCard
             drill={snapshot.drill}
             armed={snapshot.wristArmed}
+            wrist={snapshot.wristConnection === 'connected'}
             phrases={phrases}
             onPhrases={setPhrases}
             send={send}

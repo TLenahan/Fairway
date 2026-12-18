@@ -96,6 +96,7 @@ async function setup() {
   return {
     db,
     data,
+    clubs,
     idOf,
     swing,
     anchor,
@@ -139,20 +140,23 @@ const visitAt = (
 const twoHit = (shots: ShotRecord[]): ShotRecord[] => shots.slice(0, 2);
 
 describe('the wedge ladder on the wedge game’s practice balls (§12)', () => {
+  /** Yesterday: all three wedges anchored on carry = 1.2·angle + 4; the
+      52° and 56° fits learned from wedge-game swings (no rung), the 60°'s
+      not yet. */
   async function ready() {
     const s = await setup();
-    // yesterday: all three wedges anchored; the 52° fit learned from two
-    // wedge-game swings on the same line (no rung)
     await s.anchor(W52, [78, 80, 82]);
     await s.anchor(W56, [66, 68, 70]);
     await s.anchor(W60, [52, 54, 56]);
     const hit = [await s.swing(W52, 60, 76), await s.swing(W52, 62, 78.4)];
+    await s.swing(W56, 48, 61.6);
+    await s.swing(W56, 50, 64);
     s.at(TODAY);
     const target = (
       club: string,
-      option: 'A' | 'B' | null,
-      experimentId: string | null,
-      slot = 1,
+      slot: number,
+      option: 'A' | 'B' | null = null,
+      experimentId: string | null = null,
     ) =>
       s.data.insertWedgeTarget({
         experimentId,
@@ -167,37 +171,51 @@ describe('the wedge ladder on the wedge game’s practice balls (§12)', () => {
 
   it('the angle from the learned fit and the hum of the nearest rung; nothing on test balls', async () => {
     const s = await ready();
-    const t = await s.target(W52, null, null);
+    const t = await s.target(W52, 1);
+    const u = await s.target(W56, 2);
     await s.ladder.refresh();
     const visit = visitAt(t, 'ball');
     expect(s.ladder.help(visit, [])).toBeNull();
     const help = s.ladder.help(visit, twoHit(s.hit));
-    // 70 m on carry = 1.2·angle + 4: 55°
+    // 70 m on carry = 1.2·angle + 4: 55° with either wedge
     expect(help?.angleDeg).toBeCloseTo(55, 6);
     expect(help?.hum?.beats).toBeGreaterThan(0);
+    expect(
+      s.ladder.help(visitAt(u, 'ball'), twoHit(s.hit))?.angleDeg,
+    ).toBeCloseTo(55, 6);
     s.db.close();
   });
 
-  it('the hum without an angle while a wedge’s fit is still unlearned', async () => {
+  it('the angle goes to both targets or to neither: one wedge’s fit unlearned', async () => {
     const s = await ready();
-    const t = await s.target(W56, null, null);
+    const t = await s.target(W52, 1);
+    const u = await s.target(W60, 2);
     await s.ladder.refresh();
-    const help = s.ladder.help(visitAt(t, 'ball'), twoHit(s.hit));
-    expect(help?.angleDeg).toBeNull();
-    expect(help?.hum).not.toBeNull();
+    for (const target of [t, u]) {
+      const help = s.ladder.help(visitAt(target, 'ball'), twoHit(s.hit));
+      expect(help?.angleDeg).toBeNull();
+      expect(help?.hum).not.toBeNull();
+    }
+    // and no verdict without an angle shown
+    const shot = await s.swing(W52, 70, 70, {
+      wedgeTargetId: t.id,
+      showAfter: 'ball',
+    });
+    expect(s.ladder.verdict([shot])).toBeNull();
     s.db.close();
   });
 
   it('the cue question: both options get the angle, only the hum option the hum', async () => {
     const s = await ready();
     const q6 = await s.data.createExperiment(6, 'A');
-    const a = await s.target(W52, 'A', q6.id);
-    const b = await s.target(W52, 'B', q6.id, 2);
+    const a = await s.target(W52, 1, 'A', q6.id);
+    const b = await s.target(W56, 2, 'B', q6.id);
     await s.ladder.refresh();
     const helpA = s.ladder.help(visitAt(a, 'ball'), twoHit(s.hit));
     const helpB = s.ladder.help(visitAt(b, 'ball'), twoHit(s.hit));
     expect(helpA?.hum).not.toBeNull();
     expect(helpB?.hum).toBeNull();
+    expect(helpA?.angleDeg).toBeCloseTo(55, 6);
     expect(helpB?.angleDeg).toBeCloseTo(55, 6);
     s.db.close();
   });
@@ -220,23 +238,45 @@ describe('the wedge ladder on the wedge game’s practice balls (§12)', () => {
     s.db.close();
   });
 
-  it('the fit is frozen for the day: today’s swings wait for tomorrow', async () => {
-    const s = await ready();
-    const t = await s.target(W52, null, null);
-    // today, swings far off the line
-    await s.swing(W52, 40, 90, { wedgeTargetId: t.id });
-    await s.swing(W52, 45, 95, { wedgeTargetId: t.id });
-    await s.ladder.refresh();
-    expect(
-      s.ladder.help(visitAt(t, 'ball'), twoHit(s.hit))?.angleDeg,
-    ).toBeCloseTo(55, 6);
+  it('frozen when the targets are drawn: the morning’s anchors count, swings after the draw wait', async () => {
+    const s = await setup();
+    // this morning, before the draw: the anchors
+    s.at(TODAY - 2 * 3_600_000);
+    await s.anchor(W52, [78, 80, 82]);
+    await s.anchor(W56, [66, 68, 70]);
+    await s.anchor(W60, [52, 54, 56]);
+    s.at(TODAY);
+    const t = await s.data.insertWedgeTarget({
+      experimentId: null,
+      day: '2027-01-04',
+      clubId: s.idOf(W52),
+      carryM: 70,
+      option: null,
+      slot: 1,
+    });
+    // after the draw: two swings that would teach the 52° its fit
+    s.at(TODAY + 60_000);
+    const hit = [await s.swing(W52, 60, 76), await s.swing(W52, 62, 78.4)];
+    // a hub started fresh sees the same as one that froze at the draw
+    for (const ladder of [
+      s.ladder,
+      new Ladder(s.data, s.clubs, () => TODAY + 120_000),
+    ]) {
+      await ladder.refresh();
+      const help = ladder.help(visitAt(t, 'ball'), hit);
+      // the hum, from the morning's anchors; no angle until tomorrow
+      expect(help?.hum).not.toBeNull();
+      expect(help?.angleDeg).toBeNull();
+    }
     s.db.close();
   });
 
   it('the instant response follows the experiment: only when numbers show each ball', async () => {
     const s = await ready();
-    const t = await s.target(W52, null, null);
+    const t = await s.target(W52, 1);
+    await s.target(W56, 2);
     await s.ladder.refresh();
+    s.at(TODAY + 60_000);
     const over = await s.swing(W52, 70, 70, {
       wedgeTargetId: t.id,
       showAfter: 'ball',

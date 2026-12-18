@@ -38,12 +38,15 @@ const STATUS: Record<DrillRungPlan['status'], string> = {
 export function LadderCard({
   drill,
   armed,
+  wrist,
   phrases,
   onPhrases,
   send,
 }: {
   drill: DrillWire | null;
   armed: boolean;
+  /** the wrist sensor is connected: the ladder judges its swings */
+  wrist: boolean;
   phrases: HumPhrases;
   onPhrases(phrases: HumPhrases): void;
   send(command: HubCommand): void;
@@ -56,17 +59,24 @@ export function LadderCard({
     const rep = drill?.lastRep;
     if (!rep || rep.at === heard.current) return;
     heard.current = rep.at;
-    playOutcome(rep.outcome);
+    // while a rung is still learning its angle there's nothing to confirm
+    if (rep.outcome !== 'calibrating') playOutcome(rep.outcome);
   });
 
   if (!drill) {
     return (
       <section className="card ladder">
-        <button className="primary" onClick={() => send({ cmd: 'startDrill' })}>
+        <button
+          className="primary"
+          disabled={!wrist}
+          onClick={() => send({ cmd: 'startDrill' })}
+        >
           Wedge ladder
         </button>{' '}
         <span className="dim">
-          Nine stock swings: three wedges, three lengths.
+          {wrist
+            ? 'Nine stock swings: three wedges, three lengths.'
+            : 'Connect the wrist sensor first: the ladder reads your wrist at the top.'}
         </span>
       </section>
     );

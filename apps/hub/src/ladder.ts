@@ -12,8 +12,6 @@ import {
   ActiveVisit,
   Club,
   DataStore,
-  DrillPlan,
-  DrillRep,
   Experiment,
   practiceDayOf,
   ShotRecord,
@@ -26,22 +24,21 @@ import { LadderHelpWire, LadderVerdictWire } from './shared/protocol';
 /** The question about the cue itself: only its hum option gets the hum (§12). */
 export const HUM_QUESTION = 6;
 
-/** The ladder as it stood before today: one fit for the whole day. */
+/** The ladder as it stood when the day's targets were drawn. */
 interface Frozen {
-  plan: DrillPlan;
-  reps: DrillRep[];
-  extra: Map<string, CarrySample[]>;
-  /** every wedge has its full-swing anchor */
-  anchored: boolean;
+  /** the practice day and the draw */
+  key: string;
+  /** each of the day's targets' swing, by target id */
+  swings: Map<string, LadderSwing>;
 }
 
 /**
  * The wedge ladder's swing on the wedge game's practice balls (training
  * design §12): the lead-wrist angle at the top for that ball's carry, from
- * the wedge's angle↔carry fit, and the hum of the nearest rung. Each wedge's
- * fit is frozen for the day, so both of the day's targets get the same
- * ladder. Test balls get nothing. Nothing at all until every wedge has its
- * full-swing anchor; the angle only once its fit is learned.
+ * the wedge's angle↔carry fit, and the hum of the nearest rung. The fits are
+ * frozen when the day's targets are drawn, and the angle goes to both
+ * targets or to neither, so the experiment stays fair. Test balls get
+ * nothing. Nothing at all until every wedge has its full-swing anchor.
  */
 export class Ladder {
   private frozen: Frozen | null = null;
@@ -71,12 +68,24 @@ export class Ladder {
   }
 
   async refresh(): Promise<void> {
+    this.targets = await this.data.listWedgeTargets();
+    this.experiments = await this.data.listExperiments();
+    // frozen when the day's targets are drawn: what was known then, kept
+    // for the day (§12). Nothing to freeze before the draw.
     const today = practiceDayOf(this.now());
+    const drawn = this.targets.filter((t) => t.day === today);
+    if (drawn.length === 0) {
+      this.frozen = null;
+      return;
+    }
+    const drawnAt = Math.min(...drawn.map((t) => t.drawnAt));
+    const key = `${today}|${drawnAt}`;
+    if (this.frozen?.key === key) return;
     const wedges = this.wedges();
-    const before = (t: number): boolean => practiceDayOf(t) < today;
+    const known = (t: number): boolean => t < drawnAt;
     const reps = (
       await this.data.listDrillReps(wedges.map((w) => w.id))
-    ).filter((r) => before(r.createdAt));
+    ).filter((r) => known(r.createdAt));
     const repShots = new Set(reps.map((r) => r.shotId));
     const extra = new Map<string, CarrySample[]>();
     for (const w of wedges) {
@@ -88,7 +97,7 @@ export class Ladder {
           s.flight &&
           !s.discarded &&
           !repShots.has(s.id) &&
-          before(s.capturedAt)
+          known(s.capturedAt)
             ? [
                 {
                   topAngleDeg: swingMetrics(s.wrist).topAngleDeg,
@@ -100,30 +109,38 @@ export class Ladder {
       );
     }
     const plan = computeDrillPlan(wedges, reps, DRILL_FLOOR_CARRY_M, extra);
+    const anchored =
+      this.hasWedges() &&
+      plan.wedges.every((w) =>
+        w.rungs.some((r) => r.rung === 'full' && r.status === 'ready'),
+      );
+    // each of the day's targets, with its swing: an angle goes to both
+    // targets or to neither, so the experiment stays fair
+    const swings = new Map(
+      drawn.map((t) => [
+        t.id,
+        anchored
+          ? ladderSwingForCarry(plan, t.clubId, t.carryM, reps, extra)
+          : null,
+      ]),
+    );
+    const all = [...swings.values()];
+    const angles = all.every((x) => x !== null && x.targetAngleDeg !== null);
+    const hums = all.every((x) => x !== null);
     this.frozen = {
-      plan,
-      reps,
-      extra,
-      anchored:
-        this.hasWedges() &&
-        plan.wedges.every((w) =>
-          w.rungs.some((r) => r.rung === 'full' && r.status === 'ready'),
+      key,
+      swings: new Map(
+        [...swings].flatMap(([id, x]) =>
+          x && hums
+            ? [[id, angles ? x : { ...x, targetAngleDeg: null }] as const]
+            : [],
         ),
+      ),
     };
-    this.targets = await this.data.listWedgeTargets();
-    this.experiments = await this.data.listExperiments();
   }
 
   private swingFor(target: WedgeTarget): LadderSwing | null {
-    const f = this.frozen;
-    if (!f || !f.anchored) return null;
-    return ladderSwingForCarry(
-      f.plan,
-      target.clubId,
-      target.carryM,
-      f.reps,
-      f.extra,
-    );
+    return this.frozen?.swings.get(target.id) ?? null;
   }
 
   /** Whether a target's practice balls get the hum: all but the other option
