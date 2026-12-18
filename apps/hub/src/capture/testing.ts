@@ -86,6 +86,7 @@ export interface CaptureHarnessOptions {
    * to trigger, so the two halves must agree on what time it is.
    */
   now?(): number;
+  findImpact?: CaptureEndpointDeps['findImpact'];
 }
 
 export async function buildCaptureHarness(
@@ -120,6 +121,7 @@ export async function buildCaptureHarness(
     data,
     clips: createClipStore(clipsDir),
     registry: createCaptureRegistry(options.now ? { now: options.now } : {}),
+    ...(options.findImpact ? { findImpact: options.findImpact } : {}),
   };
 
   const server = createServer((req, res) => {

@@ -65,6 +65,57 @@ describe('capture endpoints', () => {
     });
   });
 
+  it('moves impact to where the ball left, once the picture is searched', async () => {
+    const seen: { path: string; near: number }[] = [];
+    const ball = await buildCaptureHarness({
+      findImpact: async (path, near) => {
+        seen.push({ path, near });
+        return 2941.7;
+      },
+    });
+    try {
+      const request = ball.deps.registry.open({
+        shotId: ball.shot.id,
+        sessionId: ball.sessionId,
+        source: 'phone',
+        view: 'face_on',
+      });
+      const res = await upload(
+        ball.base,
+        request.id,
+        Buffer.from('a'),
+        '&impactOffsetMs=3000&impactFrom=sound',
+      );
+      const clip = await res.json();
+      expect(clip).toMatchObject({ sync: 'fine', impactOffsetMs: 3000 });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(seen).toEqual([
+        { path: expect.stringContaining(ball.clipsDir), near: 3000 },
+      ]);
+      // a trigger-time guess is not searched
+      const guessed = ball.deps.registry.open({
+        shotId: ball.shot.id,
+        sessionId: ball.sessionId,
+        source: 'phone',
+        view: 'down_the_line',
+      });
+      await upload(
+        ball.base,
+        guessed.id,
+        Buffer.from('b'),
+        '&impactOffsetMs=3000',
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(seen).toHaveLength(1);
+      expect(await ball.data.getClip(clip.id)).toMatchObject({
+        sync: 'fine',
+        impactOffsetMs: 2942,
+      });
+    } finally {
+      await ball.close();
+    }
+  });
+
   it('takes a clip against a live request and files it under that shot', async () => {
     const request = h.deps.registry.open({
       shotId: h.shot.id,

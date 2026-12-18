@@ -29,6 +29,13 @@ export interface CaptureEndpointDeps {
   data: DataStore;
   clips: ClipStore;
   registry: CaptureRegistry;
+  /**
+   * Impact found in the picture (the ball leaving its spot), searched near
+   * where the camera heard it; null when no ball clearly leaves. Run after the
+   * upload is answered: the clip is usable on the camera's estimate until
+   * this lands, and keeps it if this finds nothing.
+   */
+  findImpact?(absolutePath: string, nearMs: number): Promise<number | null>;
 }
 
 /**
@@ -180,6 +187,25 @@ async function handleUpload(
   });
 
   json(res, 201, clip);
+
+  // Only near the sound: a trigger-time guess can be a second out, and the
+  // search then finds something else leaving (a finish, a shadow).
+  if (deps.findImpact && meta.fromSound && meta.impactOffsetMs !== null) {
+    try {
+      const seen = await deps.findImpact(
+        deps.clips.resolve(path),
+        meta.impactOffsetMs,
+      );
+      // The ball is exact to a frame, whatever the camera's estimate was.
+      if (seen !== null)
+        await deps.data.setClipImpactOffset(clip.id, 'fine', Math.round(seen));
+    } catch (err) {
+      console.error(
+        `[capture] impact from the ball failed for clip ${clip.id}:`,
+        err,
+      );
+    }
+  }
 }
 
 async function handleList(

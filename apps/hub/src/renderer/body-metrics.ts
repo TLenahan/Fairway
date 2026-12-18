@@ -52,11 +52,6 @@ interface Point {
   y: number;
 }
 
-const INDEX = Object.fromEntries(BODY_JOINTS.map((joint, i) => [joint, i])) as Record<
-  BodyJoint,
-  number
->;
-
 interface Frame {
   t: number;
   joint(name: BodyJoint): Point | null;
@@ -71,7 +66,7 @@ function framesOf(pose: SwingPose): Frame[] {
     out.push({
       t: frame.t,
       joint: (name) => {
-        const i = INDEX[name] * 3;
+        const i = BODY_JOINTS.indexOf(name) * 3;
         if (points[i + 2] < MIN_CONFIDENCE) return null;
         return { x: points[i] * pose.width, y: points[i + 1] * pose.height };
       },
@@ -93,7 +88,8 @@ function median(values: number[]): number | null {
   return sorted.length % 2 ? sorted[m] : (sorted[m - 1] + sorted[m]) / 2;
 }
 
-const hands = (f: Frame): Point | null => mid(f.joint('leftWrist'), f.joint('rightWrist'));
+const hands = (f: Frame): Point | null =>
+  mid(f.joint('leftWrist'), f.joint('rightWrist'));
 /** The nose only: switching to eyes or ears between frames would jump the point. */
 const head = (f: Frame): Point | null => f.joint('nose');
 
@@ -108,7 +104,12 @@ const turnFrom = (now: number, square: number): number =>
   (Math.acos(Math.min(1, Math.max(0, now / square))) * 180) / Math.PI;
 
 /** The median of `read` over the frames within `spanMs` of `t`. */
-function around(frames: Frame[], t: number, spanMs: number, read: (f: Frame) => number | null) {
+function around(
+  frames: Frame[],
+  t: number,
+  spanMs: number,
+  read: (f: Frame) => number | null,
+) {
   return median(
     frames
       .filter((f) => Math.abs(f.t - t) <= spanMs)
@@ -120,7 +121,10 @@ function around(frames: Frame[], t: number, spanMs: number, read: (f: Frame) => 
 const present = (values: (number | null)[]): number[] =>
   values.filter((v): v is number => v !== null);
 
-export function bodyMetrics(pose: SwingPose, impactMs: number): BodyMetrics | null {
+export function bodyMetrics(
+  pose: SwingPose,
+  impactMs: number,
+): BodyMetrics | null {
   const frames = framesOf(pose);
   if (frames.length < 10) return null;
   const start = frames[0].t;
@@ -129,7 +133,11 @@ export function bodyMetrics(pose: SwingPose, impactMs: number): BodyMetrics | nu
     around(frames, t, SMOOTH_MS, read);
 
   const shoulders = median(
-    present(address.map((f) => distance(f.joint('leftShoulder'), f.joint('rightShoulder')))),
+    present(
+      address.map((f) =>
+        distance(f.joint('leftShoulder'), f.joint('rightShoulder')),
+      ),
+    ),
   );
   const addressX = median(present(address.map((f) => hands(f)?.x ?? null)));
   const addressY = median(present(address.map((f) => hands(f)?.y ?? null)));
@@ -169,7 +177,8 @@ export function bodyMetrics(pose: SwingPose, impactMs: number): BodyMetrics | nu
   const hipSquare = median(present(address.map(hipWidth)));
   const shoulderSquare = median(present(address.map(shoulderWidth)));
   const hipAtTop = smoothed(top.t, hipWidth);
-  const hipTurnDeg = hipSquare && hipAtTop !== null ? turnFrom(hipAtTop, hipSquare) : null;
+  const hipTurnDeg =
+    hipSquare && hipAtTop !== null ? turnFrom(hipAtTop, hipSquare) : null;
 
   // The narrowest the shoulders look on the way back is their fullest turn.
   const shoulderWidths = present(
@@ -177,9 +186,12 @@ export function bodyMetrics(pose: SwingPose, impactMs: number): BodyMetrics | nu
       .filter((f) => f.t > takeaway && f.t <= top.t)
       .map((f) => smoothed(f.t, shoulderWidth)),
   );
-  const narrowest = shoulderWidths.length > 0 ? Math.min(...shoulderWidths) : null;
+  const narrowest =
+    shoulderWidths.length > 0 ? Math.min(...shoulderWidths) : null;
   const shoulderTurnAtLeast =
-    shoulderSquare !== null && narrowest !== null && narrowest < SIDE_ON * shoulderSquare;
+    shoulderSquare !== null &&
+    narrowest !== null &&
+    narrowest < SIDE_ON * shoulderSquare;
   const shoulderTurnDeg =
     shoulderSquare && narrowest !== null
       ? shoulderTurnAtLeast
@@ -205,5 +217,11 @@ export function bodyMetrics(pose: SwingPose, impactMs: number): BodyMetrics | nu
         }
       : null;
 
-  return { tempo, hipTurnDeg, shoulderTurnDeg, shoulderTurnAtLeast, head: headMoves };
+  return {
+    tempo,
+    hipTurnDeg,
+    shoulderTurnDeg,
+    shoulderTurnAtLeast,
+    head: headMoves,
+  };
 }

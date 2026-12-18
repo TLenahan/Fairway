@@ -1,3 +1,4 @@
+import { findBallStrike } from './capture/ball-strike';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
@@ -215,6 +216,7 @@ async function main(): Promise<void> {
       data: services.data,
       clips: clipStore,
       registry: captureRegistry,
+      findImpact: findBallStrike,
     },
     ...(cameras.length > 0 ? { cameraPort: CAMERA_PORT } : {}),
     ...(onPracticeDayEnd ? { onPracticeDayEnd } : {}),

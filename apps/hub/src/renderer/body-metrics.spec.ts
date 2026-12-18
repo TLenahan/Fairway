@@ -22,7 +22,11 @@ function swing({
   for (let t = 0; t <= 2000; t += 10) {
     // 0 at address, 1 at the top, back to 0 at impact.
     const back =
-      t <= takeawayMs ? 0 : t <= 1200 ? (t - takeawayMs) / (1200 - takeawayMs) : 0;
+      t <= takeawayMs
+        ? 0
+        : t <= 1200
+          ? (t - takeawayMs) / (1200 - takeawayMs)
+          : 0;
     const down = t > 1200 && t <= 1500 ? 1 - (t - 1200) / 300 : 0;
     const turn = Math.max(back, down);
     const through = (t - 1500) / 500;
@@ -86,7 +90,9 @@ describe('bodyMetrics', () => {
       frames: pose.frames.map((f) => ({
         t: f.t,
         points: f.points
-          ? f.points.map((v, i) => (i % 3 === 0 && f.points?.[i + 2] ? 1 - v : v))
+          ? f.points.map((v, i) =>
+              i % 3 === 0 && f.points?.[i + 2] ? 1 - v : v,
+            )
           : null,
       })),
     };
@@ -104,6 +110,8 @@ describe('bodyMetrics', () => {
 
   it('gives nothing without enough tracked frames', () => {
     const pose = swing();
-    expect(bodyMetrics({ ...pose, frames: pose.frames.slice(0, 5) }, 1500)).toBeNull();
+    expect(
+      bodyMetrics({ ...pose, frames: pose.frames.slice(0, 5) }, 1500),
+    ).toBeNull();
   });
 });
