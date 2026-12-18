@@ -29,7 +29,7 @@ export interface PoseQueueDeps {
   maxWaiting?: number;
 }
 
-export const POSE_WINDOW = { beforeMs: 3_000, afterMs: 500, maxFps: 120 } as const;
+export const POSE_WINDOW = { beforeMs: 2_000, afterMs: 500, maxFps: 120 } as const;
 
 export interface PoseQueue {
   push(clip: UploadedClip): void;

@@ -83,9 +83,12 @@ export interface CaptureLoopDeps {
   minPreRollMs?: number;
 }
 
+// The trigger lands about half a second after impact, so 2 s before it
+// reaches back past takeaway and 0.5 s after it holds the finish. Every
+// extra second is about 10 MB of 240 fps video per camera.
 const DEFAULTS = {
-  preRollMs: 5_000,
-  postRollMs: 1_500,
+  preRollMs: 2_000,
+  postRollMs: 500,
   minPreRollMs: 1_500,
   /** buffer length is approximate, and the segment holding the end must also finish */
   staleMarginMs: 2_000,

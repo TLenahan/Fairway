@@ -77,22 +77,22 @@ function setup(
 }
 
 describe('capture loop', () => {
-  it('cuts 5 s before to 1.5 s after the trigger, on the phone clock, and uploads it', async () => {
+  it('cuts 2 s before to 0.5 s after the trigger, on the phone clock, and uploads it', async () => {
     // hub stamped 100 000; phone is 2 s behind, so the trigger is 98 000 here
-    const { h, loop } = setup([request()], { phoneNow: 98_500 });
+    const { h, loop } = setup([request()], { phoneNow: 97_500 });
     await loop.poll();
 
-    expect(h.slept).toEqual([1_000]); // until trigger + 1.5 s
-    expect(h.saved).toEqual([[93_000, 99_500]]);
+    expect(h.slept).toEqual([1_000]); // until trigger + 0.5 s
+    expect(h.saved).toEqual([[96_000, 98_500]]);
     expect(h.uploads).toHaveLength(1);
     expect(h.uploads[0].meta).toEqual({
-      durationMs: 6_500,
+      durationMs: 2_500,
       fps: 240,
       width: 1080,
       height: 1920,
-      impactOffsetMs: 5_000,
+      impactOffsetMs: 2_000,
     });
-    expect(h.events).toEqual([{ kind: 'uploaded', shotId: 'shot-1', durationMs: 6_500 }]);
+    expect(h.events).toEqual([{ kind: 'uploaded', shotId: 'shot-1', durationMs: 2_500 }]);
   });
 
   it('hands the uploaded clip on for tracking instead of deleting it', async () => {
@@ -100,7 +100,7 @@ describe('capture loop', () => {
     await loop.poll();
     expect(h.discarded).toEqual([]);
     expect(h.handedOn).toEqual([
-      { clipId: 'clip-req-1', uri: 'file:///clip-93000.mp4', triggerMs: 5_000, durationMs: 6_500 },
+      { clipId: 'clip-req-1', uri: 'file:///clip-96000.mp4', triggerMs: 2_000, durationMs: 2_500 },
     ]);
   });
 
@@ -135,8 +135,8 @@ describe('capture loop', () => {
   });
 
   it('refuses a request too old for the buffer to reach the swing', async () => {
-    // 10 s buffer − 5 s run-up − 2 s margin: a trigger 3.5 s old is too late
-    const { h, loop } = setup([request()], { phoneNow: 101_500 });
+    // 10 s buffer − 2 s run-up − 2 s margin: a trigger 6.5 s old is too late
+    const { h, loop } = setup([request()], { phoneNow: 104_500 });
     await loop.poll();
     expect(h.saved).toEqual([]);
     expect(h.events[0]).toMatchObject({ kind: 'refused', shotId: 'shot-1' });
@@ -150,21 +150,21 @@ describe('capture loop', () => {
     await loop.poll();
     expect(h.uploads).toEqual([]);
     expect(h.handedOn).toEqual([]);
-    expect(h.discarded).toEqual(['file:///clip-93000.mp4']);
+    expect(h.discarded).toEqual(['file:///clip-96000.mp4']);
     expect(h.events[0]).toMatchObject({ kind: 'refused', reason: 'only 1000 ms of run-up recorded' });
   });
 
   it('reports the real run-up when the buffer reaches back less than asked', async () => {
-    const { h, loop } = setup([request()], { phoneNow: 98_500, clipStart: () => 95_000 });
+    const { h, loop } = setup([request()], { phoneNow: 98_500, clipStart: () => 96_300 });
     await loop.poll();
-    expect(h.uploads[0].meta.impactOffsetMs).toBe(3_000);
-    expect(h.uploads[0].meta.durationMs).toBe(4_500);
+    expect(h.uploads[0].meta.impactOffsetMs).toBe(1_700);
+    expect(h.uploads[0].meta.durationMs).toBe(2_200);
   });
 
   it('deletes the clip and reports when the upload fails', async () => {
     const { h, loop } = setup([request()], { phoneNow: 98_500, uploadFails: true });
     await loop.poll();
-    expect(h.discarded).toEqual(['file:///clip-93000.mp4']);
+    expect(h.discarded).toEqual(['file:///clip-96000.mp4']);
     expect(h.handedOn).toEqual([]);
     expect(h.events).toEqual([{ kind: 'failed', shotId: 'shot-1', reason: 'hub said 409' }]);
   });

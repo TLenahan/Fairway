@@ -43,11 +43,11 @@ function setup(track: (uri: string) => Promise<unknown> = async () => pose) {
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('pose queue', () => {
-  it('tracks 3 s before to 0.5 s after the trigger, sends it, and deletes the file', async () => {
+  it('tracks 2 s before to 0.5 s after the trigger, sends it, and deletes the file', async () => {
     const h = setup();
     h.queue.push(clip('a'));
     await settle();
-    expect(h.calls).toEqual([{ uri: 'file:///a.mp4', fromMs: 2_000, toMs: 5_500, maxFps: 120 }]);
+    expect(h.calls).toEqual([{ uri: 'file:///a.mp4', fromMs: 3_000, toMs: 5_500, maxFps: 120 }]);
     expect(h.sent).toEqual([['a', pose]]);
     expect(h.discarded).toEqual(['file:///a.mp4']);
     expect(h.events).toEqual([{ kind: 'tracked', frames: 1, analysisMs: 5_800 }]);

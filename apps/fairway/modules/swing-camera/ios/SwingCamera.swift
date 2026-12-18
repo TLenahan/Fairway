@@ -152,7 +152,10 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
       ]
     // A keyframe every quarter second: a clip's cut start then needs at most
     // 0.25 s of hidden lead-in, for tools that ignore the mp4 edit list.
+    // 35 Mbit/s looks the same as the default 70-90 for swing review at
+    // 1080p and halves what each clip stores.
     var compression = videoSettings[AVVideoCompressionPropertiesKey] as? [String: Any] ?? [:]
+    compression[AVVideoAverageBitRateKey] = 35_000_000
     compression[AVVideoMaxKeyFrameIntervalKey] = max(fps / 4, 1)
     compression[AVVideoExpectedSourceFrameRateKey] = fps
     videoSettings[AVVideoCompressionPropertiesKey] = compression
