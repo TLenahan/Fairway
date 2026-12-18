@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 /* ─────────────────────────── swing clips (Phase 2 capture) ────────────────────
-   Capture is RETROSPECTIVE. Both candidate sources hold a rolling pre-roll —
-   the phone's ring buffer, the GoPro's Hindsight — and are triggered *after*
+   Capture is RETROSPECTIVE. The phone holds a rolling pre-roll and is asked
+   *after*
    the ball is struck, at monitor time T. So the hub already knows which shot
    it is asking for when it asks.
 
@@ -17,7 +17,8 @@ import { z } from 'zod';
    — every pose metric Phase 3 derives from it would be attributed to a swing
    that did not produce it. */
 
-/** Where the bytes came from. Both are ring-buffer devices; see GOPRO_CAPTURE.md. */
+/** Where the bytes came from. Only the phone films now; 'gopro' stays so
+    clips filed before it was dropped still read. */
 export const ClipSourceSchema = z.enum(['phone', 'gopro']);
 export type ClipSource = z.infer<typeof ClipSourceSchema>;
 

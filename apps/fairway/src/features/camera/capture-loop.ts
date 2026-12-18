@@ -1,4 +1,9 @@
-import { CaptureRequest, CaptureRequestSchema, ClipView, ClipViewSchema } from '@golf/types';
+import {
+  CaptureRequest,
+  CaptureRequestSchema,
+  ClipView,
+  ClipViewSchema,
+} from '@golf/types';
 import { z } from 'zod';
 
 /**
@@ -6,9 +11,9 @@ import { z } from 'zod';
  * requests addressed to this phone and view, cut the window around the shot
  * out of the pre-roll, upload it quoting the request id.
  *
- * Same rule as the GoPro driver, for the same reason — a clip filed against
- * the wrong swing is worse than none: a request too old for the buffer to
- * reach back to is refused, and so is a clip with too little run-up.
+ * A clip filed against the wrong swing is worse than none: a request too old
+ * for the buffer to reach back to is refused, and so is a clip with too
+ * little run-up.
  *
  * Times: the hub stamps `requestedAt` on its own clock. Each poll measures
  * the hub-minus-phone offset from the `now` it returns, and the trigger is
@@ -63,7 +68,7 @@ export interface CaptureLoopDeps {
   sleep?(ms: number): Promise<void>;
   /** how much video the buffer holds */
   keepMs: number;
-  /** run-up wanted before the trigger (matches the GoPro's 5 s) */
+  /** run-up wanted before the trigger */
   preRollMs?: number;
   /** follow-through kept after the trigger */
   postRollMs?: number;
@@ -79,7 +84,8 @@ const DEFAULTS = {
   staleMarginMs: 2_000,
 } as const;
 
-const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+const message = (err: unknown): string =>
+  err instanceof Error ? err.message : String(err);
 
 export interface CaptureLoop {
   /** One pass over the pending queue; a pass already running makes this a no-op. */
@@ -89,7 +95,8 @@ export interface CaptureLoop {
 export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
   const now = deps.now ?? Date.now;
   const warned = new Set<string>();
-  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const sleep =
+    deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const preRollMs = deps.preRollMs ?? DEFAULTS.preRollMs;
   const postRollMs = deps.postRollMs ?? DEFAULTS.postRollMs;
   const minPreRollMs = deps.minPreRollMs ?? DEFAULTS.minPreRollMs;
@@ -100,7 +107,10 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
   const handled = new Set<string>();
   let busy = false;
 
-  const capture = async (request: CaptureRequest, offsetMs: number): Promise<void> => {
+  const capture = async (
+    request: CaptureRequest,
+    offsetMs: number,
+  ): Promise<void> => {
     const trigger = request.requestedAt - offsetMs;
     const age = now() - trigger;
     if (age > maxTriggerAgeMs) {
@@ -114,7 +124,10 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
     const wait = trigger + postRollMs - now();
     if (wait > 0) await sleep(wait);
 
-    const clip = await deps.saveWindow(trigger - preRollMs, trigger + postRollMs);
+    const clip = await deps.saveWindow(
+      trigger - preRollMs,
+      trigger + postRollMs,
+    );
     const runUpMs = trigger - clip.startMs;
     if (runUpMs < minPreRollMs) {
       deps.discard(clip.uri);
@@ -134,7 +147,11 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
         // the trigger, not the strike: the hub files it as coarse sync
         impactOffsetMs: Math.round(runUpMs),
       });
-      deps.onEvent({ kind: 'uploaded', shotId: request.shotId, durationMs: clip.durationMs });
+      deps.onEvent({
+        kind: 'uploaded',
+        shotId: request.shotId,
+        durationMs: clip.durationMs,
+      });
     } finally {
       deps.discard(clip.uri);
     }
@@ -146,7 +163,9 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
       busy = true;
       try {
         const { requests, offsetMs } = await deps.pending();
-        const phone = requests.filter((r) => r.source === 'phone' && !handled.has(r.id));
+        const phone = requests.filter(
+          (r) => r.source === 'phone' && !handled.has(r.id),
+        );
         const mine = phone.filter((r) => r.view === deps.view);
         // A request for the other view is normal for a moment (a second phone
         // uploading). Still unclaimed after a while, nobody films that view:
@@ -154,7 +173,8 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
         const hubNow = now() + offsetMs;
         for (const r of phone) {
           const view = ClipViewSchema.safeParse(r.view);
-          if (!view.success || view.data === deps.view || warned.has(r.id)) continue;
+          if (!view.success || view.data === deps.view || warned.has(r.id))
+            continue;
           if (hubNow - r.requestedAt < UNCLAIMED_MS) continue;
           warned.add(r.id);
           deps.onEvent({ kind: 'other-view', view: view.data });
@@ -164,7 +184,11 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
           try {
             await capture(request, offsetMs);
           } catch (err) {
-            deps.onEvent({ kind: 'failed', shotId: request.shotId, reason: message(err) });
+            deps.onEvent({
+              kind: 'failed',
+              shotId: request.shotId,
+              reason: message(err),
+            });
           }
         }
       } catch (err) {
@@ -177,7 +201,11 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
 }
 
 /** Builds the upload address for one request. */
-export function uploadUrl(hubUrl: string, requestId: string, meta: ClipMeta): string {
+export function uploadUrl(
+  hubUrl: string,
+  requestId: string,
+  meta: ClipMeta,
+): string {
   const params = new URLSearchParams({
     request: requestId,
     durationMs: String(meta.durationMs),
@@ -206,14 +234,19 @@ export async function fetchPending(
   const timeout = setTimeout(() => abort.abort(), timeoutMs);
   let res: Response;
   try {
-    res = await fetcher(`${hubUrl.replace(/\/+$/, '')}/api/clips/pending`, { signal: abort.signal });
+    res = await fetcher(`${hubUrl.replace(/\/+$/, '')}/api/clips/pending`, {
+      signal: abort.signal,
+    });
   } finally {
     clearTimeout(timeout);
   }
   const received = now();
   if (!res.ok) throw new Error(`hub answered ${res.status}`);
   const body = PendingResponseSchema.parse(await res.json());
-  return { requests: body.requests, offsetMs: body.now - (sent + received) / 2 };
+  return {
+    requests: body.requests,
+    offsetMs: body.now - (sent + received) / 2,
+  };
 }
 
 /**
@@ -224,7 +257,9 @@ export async function fetchPending(
 export function normalizeHubUrl(typed: string): string | null {
   const trimmed = typed.trim();
   if (!trimmed) return null;
-  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  const withScheme = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `http://${trimmed}`;
   try {
     const url = new URL(withScheme);
     if (!url.hostname) return null;

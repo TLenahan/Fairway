@@ -26,7 +26,7 @@ export const HUM_QUESTION = 6;
 
 /** The ladder as it stood when the day's targets were drawn. */
 interface Frozen {
-  /** the practice day and the draw */
+  /** the practice day and its drawn targets */
   key: string;
   /** each of the day's targets' swing, by target id */
   swings: Map<string, LadderSwing>;
@@ -79,7 +79,9 @@ export class Ladder {
       return;
     }
     const drawnAt = Math.min(...drawn.map((t) => t.drawnAt));
-    const key = `${today}|${drawnAt}`;
+    // the whole drawn set: a refresh between the pair's two inserts must not
+    // freeze on one target for the day
+    const key = [today, ...drawn.map((t) => t.id).sort()].join('|');
     if (this.frozen?.key === key) return;
     const wedges = this.wedges();
     const known = (t: number): boolean => t < drawnAt;

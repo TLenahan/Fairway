@@ -238,6 +238,20 @@ describe('the wedge ladder on the wedge game’s practice balls (§12)', () => {
     s.db.close();
   });
 
+  it('a refresh between the pair’s two inserts doesn’t freeze on one target', async () => {
+    const s = await ready();
+    const t = await s.target(W52, 1);
+    await s.ladder.refresh();
+    const u = await s.target(W60, 2);
+    await s.ladder.refresh();
+    // the 60°'s fit isn't learned: neither target gets the angle
+    expect(
+      s.ladder.help(visitAt(t, 'ball'), twoHit(s.hit))?.angleDeg,
+    ).toBeNull();
+    expect(s.ladder.help(visitAt(u, 'ball'), twoHit(s.hit))).not.toBeNull();
+    s.db.close();
+  });
+
   it('frozen when the targets are drawn: the morning’s anchors count, swings after the draw wait', async () => {
     const s = await setup();
     // this morning, before the draw: the anchors

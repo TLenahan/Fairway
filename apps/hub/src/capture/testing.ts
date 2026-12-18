@@ -16,7 +16,7 @@ import { createCaptureRegistry } from './requests';
  * The capture seam standing up for real — real endpoints, real registry, real
  * SQLite, real clip files on a temp dir — so both halves can be tested against
  * the thing itself rather than against a mock of it. Only hardware gets faked:
- * the camera, and the ffmpeg the trim shells out to.
+ * the camera.
  */
 const ENVIRONMENT: Environment = {
   altitudeM: 1800,

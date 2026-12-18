@@ -6,7 +6,11 @@ import { flightModel } from '@golf/flight-model';
 import { Environment, WristDevice } from '@golf/types';
 import { WebSocket, WebSocketServer } from 'ws';
 
-import { CaptureEndpointDeps, handleCaptureRequest } from './capture/endpoint';
+import {
+  CaptureEndpointDeps,
+  handleCameraRequest,
+  handleCaptureRequest,
+} from './capture/endpoint';
 import { buildInsightsPayload, insightsHeld } from './insights-payload';
 import { RecapTracker, loadRecaps } from './recap-endpoint';
 import { HubServices } from './services';
@@ -52,6 +56,13 @@ export interface HubServerConfig {
    * directory; absent means the /api/clips routes 404 like any other path.
    */
   capture?: CaptureEndpointDeps;
+  /**
+   * The port a phone camera reaches the hub on, over the local network.
+   * Only the two camera endpoints are served there (training design §12):
+   * the UI, the clip files and the command socket stay on loopback. Absent:
+   * nothing listens beyond this machine.
+   */
+  cameraPort?: number;
 }
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -65,9 +76,12 @@ const RECAPS_PATH = '/api/recaps';
 const RECAP_LIMIT = 5;
 const PLAN_REFRESH_MS = 5 * 60_000;
 
-export async function startHubServer(
-  config: HubServerConfig,
-): Promise<{ server: Server; close(): Promise<void> }> {
+export async function startHubServer(config: HubServerConfig): Promise<{
+  server: Server;
+  /** the phone camera's server on the local network, when there is one */
+  cameraServer: Server | null;
+  close(): Promise<void>;
+}> {
   const { services } = config;
   const clubs = await services.data.listClubs();
   const wristCandidates: WristDevice[] = [];
@@ -260,6 +274,12 @@ export async function startHubServer(
   };
 
   const unsubscribe = services.store.subscribe(pushSnapshots);
+  // the ladder drill is the free visit's: any other visit ends it, whichever
+  // of the two finished starting last (commands aren't queued)
+  const unwatchDrill = services.store.subscribe((state) => {
+    if (state.drill && state.activeVisit && state.activeVisit.kind !== 'free')
+      state.endDrill();
+  });
 
   const dispatch = async (command: HubCommand): Promise<void> => {
     const store = services.store.getState();
@@ -287,8 +307,6 @@ export async function startHubServer(
         ) {
           return;
         }
-        // the ladder drill is the free visit's: another visit ends it
-        if (visit.kind !== 'free' && store.drill) store.endDrill();
         if (visit.kind === 'wedge-game') {
           const slot =
             (trainingDay.wire()?.visits ?? [])
@@ -430,12 +448,7 @@ export async function startHubServer(
         if (visit && visit.kind !== 'free') return;
         // it needs the wrist sensor: nothing to judge without it
         if (store.wristConnection !== 'connected') return;
-        await store.startDrill(ladder.wedges().map((w) => w.id));
-        // a visit started while the drill was loading ends it again
-        const started = services.store.getState();
-        if (started.activeVisit && started.activeVisit.kind !== 'free')
-          started.endDrill();
-        return;
+        return store.startDrill(ladder.wedges().map((w) => w.id));
       }
       case 'endDrill':
         return store.endDrill();
@@ -465,10 +478,34 @@ export async function startHubServer(
     httpServer.listen(config.port, '127.0.0.1', resolve),
   );
 
+  const capture = config.capture;
+  const cameraServer =
+    capture && config.cameraPort !== undefined
+      ? createServer((req, res) => {
+          const url = new URL(req.url ?? '/', 'http://localhost');
+          handleCameraRequest(capture, req, res, url)
+            .then((handled) => {
+              if (!handled) res.writeHead(404).end();
+            })
+            .catch((err: unknown) => {
+              const error = err instanceof Error ? err.message : String(err);
+              res
+                .writeHead(500, { 'content-type': 'application/json' })
+                .end(JSON.stringify({ error }));
+            });
+        })
+      : null;
+  if (cameraServer)
+    await new Promise<void>((resolve) =>
+      cameraServer.listen(config.cameraPort, '0.0.0.0', resolve),
+    );
+
   return {
     server: httpServer,
+    cameraServer,
     async close(): Promise<void> {
       unsubscribe();
+      unwatchDrill();
       unwatchVisits();
       unwatchPlan();
       clearInterval(planTimer);
@@ -477,6 +514,10 @@ export async function startHubServer(
       await new Promise<void>((resolve, reject) =>
         httpServer.close((err) => (err ? reject(err) : resolve())),
       );
+      if (cameraServer)
+        await new Promise<void>((resolve, reject) =>
+          cameraServer.close((err) => (err ? reject(err) : resolve())),
+        );
     },
   };
 }
