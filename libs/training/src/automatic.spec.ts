@@ -1,5 +1,6 @@
 import {
   judgePressure,
+  judgePressureRetest,
   judgeSecondTask,
   PlainVisits,
   PressureWeek,
@@ -9,12 +10,23 @@ import { normal, Rng, seededRng } from './random';
 import { splitWobble, withinNoise } from './testing/simulate';
 
 /** A visit's balls around `centre`, with day and visit wobble. */
-function visitBalls(rng: Rng, centre: number, n: number, wobble: number): number[] {
+function visitBalls(
+  rng: Rng,
+  centre: number,
+  n: number,
+  wobble: number,
+): number[] {
   const { day, visit } = splitWobble(wobble);
   const shift = day * normal(rng) + visit * normal(rng);
   return Array.from({ length: n }, () => centre + shift + normal(rng));
 }
-const plain = (rng: Rng, centre: number, visits: number, n: number, w: number): PlainVisits =>
+const plain = (
+  rng: Rng,
+  centre: number,
+  visits: number,
+  n: number,
+  w: number,
+): PlainVisits =>
   Array.from({ length: visits }, () => visitBalls(rng, centre, n, w));
 
 describe('mind elsewhere (second task)', () => {
@@ -33,8 +45,24 @@ describe('mind elsewhere (second task)', () => {
     expect(judgeSecondTask(Array(4).fill(week(1, 1)), 2, 0.6)).toBe('passed');
     expect(judgeSecondTask(Array(4).fill(week(2, 0)), 2, 0.6)).toBe('flagged');
   });
-  it("stops as \"can't tell\" with no verdict at week 12", () => {
-    expect(judgeSecondTask(Array(12).fill(week(0.5, 0)), 2, 3)).toBe('cant-tell');
+  it('a pressure flag is re-tested for 4 weeks by the same rule, then stops', () => {
+    expect(judgePressureRetest(Array(3).fill(week(2, 0)), 2, 0.6)).toBe(
+      'running',
+    );
+    expect(judgePressureRetest(Array(4).fill(week(2, 0)), 2, 0.6)).toBe(
+      'flagged',
+    );
+    expect(judgePressureRetest(Array(4).fill(week(1, 1)), 2, 0.6)).toBe(
+      'passed',
+    );
+    expect(judgePressureRetest(Array(4).fill(week(0.5, 0)), 2, 3)).toBe(
+      'cant-tell',
+    );
+  });
+  it('stops as "can\'t tell" with no verdict at week 12', () => {
+    expect(judgeSecondTask(Array(12).fill(week(0.5, 0)), 2, 3)).toBe(
+      'cant-tell',
+    );
   });
 
   // r_steps.py C): 5 task balls each, changed plain = 5 mornings of 6, owned = two 5-ball checks
@@ -59,7 +87,10 @@ describe('mind elsewhere (second task)', () => {
         }
       }
     }
-    return [0, 1, 2].flatMap((k) => [(100 * firstAt.passed[k]) / runs, (100 * firstAt.flagged[k]) / runs]);
+    return [0, 1, 2].flatMap((k) => [
+      (100 * firstAt.passed[k]) / runs,
+      (100 * firstAt.flagged[k]) / runs,
+    ]);
   }
   const cases: [number, number, number[]][] = [
     [0, 2, [64, 5, 86, 7, 91, 8]],
@@ -70,7 +101,13 @@ describe('mind elsewhere (second task)', () => {
   cases.forEach(([lost, agreed, expected], i) => {
     it(`reproduces A.3, change of ${agreed} spreads losing ${lost * 100}%: passed/flagged by weeks 4, 8, 12 = ${expected.join(' ')}`, () => {
       const got = rates(agreed, lost, 700 + i);
-      got.forEach((g, k) => expect([k, g, withinNoise(g, expected[k], 3000, 4)]).toEqual([k, g, true]));
+      got.forEach((g, k) =>
+        expect([k, g, withinNoise(g, expected[k], 3000, 4)]).toEqual([
+          k,
+          g,
+          true,
+        ]),
+      );
     });
   });
 });
@@ -82,8 +119,12 @@ describe('pressure', () => {
       pressured: Array(5).fill(2),
       plain: [Array(6).fill(2), Array(6).fill(2)],
     });
-    expect(judgePressure([week(4), week(6), week(6), week(6)], 2, 0.6)).toBe('running');
-    expect(judgePressure([week(4), week(6), week(6), week(6), week(7)], 2, 0.6)).toBe('passed');
+    expect(judgePressure([week(4), week(6), week(6), week(6)], 2, 0.6)).toBe(
+      'running',
+    );
+    expect(
+      judgePressure([week(4), week(6), week(6), week(6), week(7)], 2, 0.6),
+    ).toBe('passed');
   });
 
   function rates(lost: number, seed: number): number[] {
@@ -93,7 +134,11 @@ describe('pressure', () => {
     for (let r = 0; r < runs; r += 1) {
       const weeks: PressureWeek[] = [];
       for (let w = 1; w <= 8; w += 1) {
-        weeks.push({ rating: 7, pressured: visitBalls(rng, 2 - 2 * lost, 5, 0.6), plain: plain(rng, 2, 5, 6, 0.6) });
+        weeks.push({
+          rating: 7,
+          pressured: visitBalls(rng, 2 - 2 * lost, 5, 0.6),
+          plain: plain(rng, 2, 5, 6, 0.6),
+        });
         if (w % 4 !== 0) continue;
         const v = judgePressure(weeks, 2, 0.6);
         if (v === 'passed' || v === 'flagged') {
@@ -102,12 +147,29 @@ describe('pressure', () => {
         }
       }
     }
-    return [(100 * at.passed[0]) / runs, (100 * at.flagged[0]) / runs, (100 * at.passed[1]) / runs, (100 * at.flagged[1]) / runs];
+    return [
+      (100 * at.passed[0]) / runs,
+      (100 * at.flagged[0]) / runs,
+      (100 * at.passed[1]) / runs,
+      (100 * at.flagged[1]) / runs,
+    ];
   }
   it('reproduces A.3, nothing lost: 88 / 5 at week 4, 95 / 5 by week 8', () => {
-    rates(0, 801).forEach((g, k) => expect([k, g, withinNoise(g, [88, 5, 95, 5][k], 3000, 4)]).toEqual([k, g, true]));
+    rates(0, 801).forEach((g, k) =>
+      expect([k, g, withinNoise(g, [88, 5, 95, 5][k], 3000, 4)]).toEqual([
+        k,
+        g,
+        true,
+      ]),
+    );
   });
   it('reproduces A.3, half lost: 10 / 80 at week 4, 12 / 88 by week 8', () => {
-    rates(0.5, 802).forEach((g, k) => expect([k, g, withinNoise(g, [10, 80, 12, 88][k], 3000, 4)]).toEqual([k, g, true]));
+    rates(0.5, 802).forEach((g, k) =>
+      expect([k, g, withinNoise(g, [10, 80, 12, 88][k], 3000, 4)]).toEqual([
+        k,
+        g,
+        true,
+      ]),
+    );
   });
 });

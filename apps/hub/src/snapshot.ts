@@ -62,6 +62,13 @@ export function buildSnapshot(
         estStrike: estimate?.strike ?? null,
         intent: shot.intent,
         warmup: shot.warmup,
+        callHeight: shot.callHeight,
+        callTargetM: shot.callTargetM,
+        guessSide: shot.guessSide,
+        guessDepth: shot.guessDepth,
+        showAfter: shot.showAfter,
+        ballModel: shot.ballModel,
+        ballTempC: shot.ballTempC,
       };
     });
 
@@ -72,6 +79,10 @@ export function buildSnapshot(
     session: state.session,
     activeClubId: state.activeClub?.id ?? null,
     activeIntent: state.activeIntent,
+    activeCall: state.activeCall,
+    showAfter: state.showAfter,
+    ball: state.ball,
+    dayTag: state.dayTag,
     clubs: extras.clubs,
     shots,
     wristConnection: state.wristConnection,

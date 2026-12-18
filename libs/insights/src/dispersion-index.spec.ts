@@ -78,10 +78,10 @@ const configMinShots5: InsightsConfig = {
 
 describe('computeDispersionIndex', () => {
   it('is quarantined for untagged buckets', () => {
-    const bucket = collectBucket(
-      [makeShot({ intent: 'untagged' })],
-      { clubId: 'club-1', intent: 'untagged' },
-    );
+    const bucket = collectBucket([makeShot({ intent: 'untagged' })], {
+      clubId: 'club-1',
+      intent: 'untagged',
+    });
     expect(computeDispersionIndex(bucket, DEFAULT_INSIGHTS_CONFIG)).toEqual({
       key: { clubId: 'club-1', intent: 'untagged' },
       n: 0,
@@ -101,13 +101,13 @@ describe('computeDispersionIndex', () => {
 
     expect(result.n).toBe(6);
     expect(result.components.carrySigmaPct).toBeCloseTo(8.944272, 4);
-    expect(result.components.offlineSigmaM).toBeCloseTo(2.756810, 4);
+    expect(result.components.offlineSigmaM).toBeCloseTo(2.75681, 4);
     expect(result.components.smashSigma).toBeCloseTo(0.044721, 4);
     expect(result.components.strikeScatterMm).toBeCloseTo(4.560702, 4);
 
     // weights sum to 1 already (.35+.30+.20+.15), so no renormalization needed
     const expected =
-      8.944272 * 0.35 + 2.756810 * 0.3 + 0.044721 * 0.2 + 4.560702 * 0.15;
+      8.944272 * 0.35 + 2.75681 * 0.3 + 0.044721 * 0.2 + 4.560702 * 0.15;
     expect(result.value).toBeCloseTo(expected, 3);
   });
 
@@ -119,7 +119,7 @@ describe('computeDispersionIndex', () => {
     const result = computeDispersionIndex(bucket, configMinShots5);
 
     expect(result.components.strikeScatterMm).toBeNull();
-    const numerator = 8.944272 * 0.35 + 2.756810 * 0.3 + 0.044721 * 0.2;
+    const numerator = 8.944272 * 0.35 + 2.75681 * 0.3 + 0.044721 * 0.2;
     const expected = numerator / (0.35 + 0.3 + 0.2);
     expect(result.value).toBeCloseTo(expected, 3);
   });
@@ -130,8 +130,8 @@ describe('computeDispersionIndex', () => {
         carryM: c,
         offlineM: offlineM[i],
         smash: smash[i],
-        strikeHMm: i < 4 ? strikeHV[i]?.[0] ?? null : null,
-        strikeVMm: i < 4 ? strikeHV[i]?.[1] ?? null : null,
+        strikeHMm: i < 4 ? (strikeHV[i]?.[0] ?? null) : null,
+        strikeVMm: i < 4 ? (strikeHV[i]?.[1] ?? null) : null,
       }),
     ); // only 4 shots carry strike data
     const bucket = collectBucket(shots, key);
@@ -159,7 +159,13 @@ describe('computeDispersionIndex', () => {
   });
 
   it('nulls every component and the value when no shots carry any data', () => {
-    const shots = [makeShot(), makeShot(), makeShot(), makeShot(), makeShot()].map((s) => ({
+    const shots = [
+      makeShot(),
+      makeShot(),
+      makeShot(),
+      makeShot(),
+      makeShot(),
+    ].map((s) => ({
       ...s,
       carryM: null,
       offlineM: null,

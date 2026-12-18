@@ -96,6 +96,13 @@ export interface ShotRow {
   discarded: number;
   intent: string;
   warmup: number;
+  call_height: string;
+  call_target_m: number | null;
+  guess_side: string | null;
+  guess_depth: string | null;
+  show_after: string;
+  ball_model: string | null;
+  ball_temp_c: number | null;
   handedness: string;
   // MEASURED (SI; NULL = not measured, never 0)
   ball_speed_ms: number;
@@ -156,6 +163,13 @@ export function mapShotRow(row: ShotRow): ShotRecord {
     discarded: row.discarded === 1,
     intent: row.intent,
     warmup: row.warmup === 1,
+    callHeight: row.call_height,
+    callTargetM: row.call_target_m,
+    guessSide: row.guess_side,
+    guessDepth: row.guess_depth,
+    showAfter: row.show_after,
+    ballModel: row.ball_model,
+    ballTempC: row.ball_temp_c,
     measured: {
       shotGuid: row.shot_guid,
       handedness: row.handedness,
@@ -210,9 +224,7 @@ export function mapShotRow(row: ShotRow): ShotRecord {
             rolloutM: row.rollout_m,
             computed: true,
           },
-    wrist: row.wrist_json
-      ? (JSON.parse(row.wrist_json) as unknown)
-      : undefined,
+    wrist: row.wrist_json ? (JSON.parse(row.wrist_json) as unknown) : undefined,
   });
 }
 

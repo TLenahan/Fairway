@@ -2,11 +2,30 @@ import { AnalysisRecord } from './analysis';
 import { Clip, ClipSync, ImpactFrames } from './clip';
 import { Club } from './club';
 import { DrillRep } from './drill';
-import { ShotIntent } from './enums';
+import {
+  CallHeight,
+  DayTag,
+  GuessDepth,
+  GuessSide,
+  ShotIntent,
+  ShowAfter,
+} from './enums';
 import { FlightResult } from './flight';
 import { Session } from './session';
 import { MeasuredShot, ShotRecord } from './shot';
 import { WristShot, WristSwingRecord } from './wrist';
+
+/** What is stamped on a shot at capture, beyond the measurement. Every field
+    is optional; an absent one takes its stored default. */
+export interface ShotCaptureTags {
+  intent?: ShotIntent;
+  warmup?: boolean;
+  callHeight?: CallHeight;
+  callTargetM?: number | null;
+  showAfter?: ShowAfter;
+  ballModel?: string | null;
+  ballTempC?: number | null;
+}
 
 /* ───────────────────────── persistence — WP2 public API ───────────────────────── */
 export interface DataStore {
@@ -39,7 +58,7 @@ export interface DataStore {
     clubId: string,
     m: MeasuredShot,
     flight: FlightResult | null,
-    opts?: { intent?: ShotIntent; warmup?: boolean },
+    opts?: ShotCaptureTags,
   ): Promise<ShotRecord>;
   attachFlight(shotId: string, flight: FlightResult): Promise<void>;
   /** Late-attach wrist mechanics once a swing is correlated to this shot. */
@@ -48,6 +67,15 @@ export interface DataStore {
   /** Per-shot intent override (or warmup re-tag into a real bucket). */
   setShotIntent(shotId: string, intent: ShotIntent): Promise<void>;
   setShotWarmup(shotId: string, warmup: boolean): Promise<void>;
+  /** The golfer's guess for a ball, before its numbers show. */
+  setShotGuess(
+    shotId: string,
+    side: GuessSide | null,
+    depth: GuessDepth | null,
+  ): Promise<void>;
+  /** Tag a practice day (YYYY-MM-DD) normal or off; null clears the tag. */
+  setPracticeDayTag(day: string, tag: DayTag | null): Promise<void>;
+  getPracticeDayTag(day: string): Promise<DayTag | null>;
   listShots(sessionId: string): Promise<ShotRecord[]>;
   listShotsByClub(
     clubId: string,

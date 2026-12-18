@@ -4,11 +4,13 @@ import type { ShotIntent } from '@golf/types';
 
 import { ClubBar, INTENTS } from './ClubBar';
 import { ClubPicker } from './ClubPicker';
+import { DayBar } from './DayBar';
 import { clubColor, shotNumbers } from './clubs';
 import { HelpOverlay } from './HelpOverlay';
 import { ImpactView } from './ImpactView';
 import { InsightsView } from './InsightsView';
 import { LiveView } from './LiveView';
+import { loadRevealedAt, saveRevealedAt, splitHidden } from './reveal';
 import { SessionView } from './SessionView';
 import { CaptureProps } from './ShotTable';
 import { Mark, TopBar, View, VIEWS } from './TopBar';
@@ -40,7 +42,17 @@ export function App(): React.JSX.Element {
   const [openClipId, setOpenClipId] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
-  const shots = snapshot?.shots ?? [];
+  const [revealedAt, setRevealedAt] = useState(loadRevealedAt);
+  // Balls set to show after the visit are kept off every view until shown.
+  const { shown: shots, hidden } = splitHidden(
+    snapshot?.shots ?? [],
+    revealedAt,
+  );
+  const reveal = (): void => {
+    const at = Math.max(...hidden.map((shot) => shot.capturedAt));
+    saveRevealedAt(at);
+    setRevealedAt(at);
+  };
   const latestId = shots[0]?.id ?? null;
   const activeClubId = snapshot?.activeClubId ?? null;
 
@@ -205,8 +217,18 @@ export function App(): React.JSX.Element {
         now={now}
         onPick={() => setPicking(true)}
         onIntent={setIntent}
+        onCall={(call) => send({ cmd: 'setActiveCall', call })}
         onStart={startSession}
         onEnd={() => send({ cmd: 'endSession' })}
+      />
+
+      <DayBar
+        snapshot={snapshot}
+        hiddenCount={hidden.length}
+        onShowAfter={(showAfter) => send({ cmd: 'setShowAfter', showAfter })}
+        onBall={(ball) => send({ cmd: 'setBall', ball })}
+        onDayTag={(tag) => send({ cmd: 'setDayTag', tag })}
+        onReveal={reveal}
       />
 
       <main className="main">

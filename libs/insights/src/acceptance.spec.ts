@@ -60,9 +60,13 @@ describe('acceptance: planted failure detection', () => {
     if (hit === undefined) return;
     // Plant shifted the metric UP by +1.5σ on bad shots.
     expect(hit.direction).toBe('higher');
-    expect(hit.effectSize).toBeGreaterThanOrEqual(config.findings.minEffectSize);
+    expect(hit.effectSize).toBeGreaterThanOrEqual(
+      config.findings.minEffectSize,
+    );
     expect(hit.pApprox).toBeLessThan(config.findings.maxPApprox);
-    expect(hit.practiceDaysSeen).toBeGreaterThanOrEqual(config.findings.minPracticeDays);
+    expect(hit.practiceDaysSeen).toBeGreaterThanOrEqual(
+      config.findings.minPracticeDays,
+    );
     expect(hit.counts.bad).toBeGreaterThanOrEqual(config.findings.minBadBucket);
     expect(hit.key).toEqual({ clubId: 'i7', intent: 'stock' });
   });
@@ -123,7 +127,10 @@ describe('acceptance: dispersion honesty', () => {
 
   it('baseline σ tracks the generator σ within ±20%', () => {
     const shots = generateSyntheticShots(WIDE_SPEC);
-    const baseline = computeDispersionBaseline(collectBucket(shots, key), config);
+    const baseline = computeDispersionBaseline(
+      collectBucket(shots, key),
+      config,
+    );
     if (baseline === null) {
       throw new Error('expected a dispersion baseline for a 240-shot bucket');
     }

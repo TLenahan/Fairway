@@ -17,16 +17,22 @@ export interface IntentCorridor {
 
 export interface InsightsConfig {
   greatShot: {
-    /** absolute smash ceilings per club category; pass = smash >= ceiling × factor */
+    /**
+     * Shots of a (club, intent) bucket needed before its limits come from
+     * the golfer's own shots (training design §10 row 7). Below this the
+     * fixed limits further down are used, and every result says so.
+     */
+    ownBaselineMinShots: number;
+    /** PROVISIONAL: absolute smash ceilings per club category; pass = smash >= ceiling × factor */
     smashCeiling: Record<InsightShot['clubCategory'], number>;
     smashFactor: number;
-    /** strike radius from face center when strike location is available (mm) */
+    /** PROVISIONAL: strike radius from face center when strike location is available (mm) */
     strikeRadiusMm: number;
-    /** carry within ± this fraction of the (club,intent) rolling median */
+    /** PROVISIONAL: carry within ± this fraction of the (club,intent) median */
     carryWindowPct: number;
     /** low-smash disambiguation: |strike| beyond this = contact problem */
     strikeContactMm: number;
-    /** intent corridors, right-handed convention (mirror for lefty) */
+    /** PROVISIONAL: intent corridors, right-handed convention (mirror for lefty) */
     corridors: Record<Exclude<ShotIntent, 'untagged'>, IntentCorridor>;
   };
   certification: {
@@ -96,6 +102,7 @@ export interface InsightsConfig {
 
 export const DEFAULT_INSIGHTS_CONFIG: InsightsConfig = {
   greatShot: {
+    ownBaselineMinShots: 10,
     smashCeiling: {
       driver: 1.5,
       wood: 1.48,

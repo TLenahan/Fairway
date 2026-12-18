@@ -52,9 +52,14 @@ export function spreadMorning(
   const v1 = visitWobble * normal(rng);
   const v2 = visitWobble * normal(rng);
   let total = 0;
-  for (let i = 0; i < checkBalls; i += 1) total += Math.exp(d + v1) * Math.abs(normal(rng));
-  for (let i = 0; i < firstBalls; i += 1) total += Math.exp(d + v2) * Math.abs(normal(rng));
-  return Math.log((total / (checkBalls + firstBalls)) * Math.sqrt(Math.PI / 2)) + level;
+  for (let i = 0; i < checkBalls; i += 1)
+    total += Math.exp(d + v1) * Math.abs(normal(rng));
+  for (let i = 0; i < firstBalls; i += 1)
+    total += Math.exp(d + v2) * Math.abs(normal(rng));
+  return (
+    Math.log((total / (checkBalls + firstBalls)) * Math.sqrt(Math.PI / 2)) +
+    level
+  );
 }
 
 /** The learning curve's level after `dose` days: total × (1 − 0.5^(dose/h)). */
@@ -70,7 +75,12 @@ export function percent(runs: number, trial: (i: number) => boolean): number {
 
 /** True when a simulated percentage matches the design's within noise:
     three standard errors of N runs, and never tighter than `floor` points. */
-export function withinNoise(got: number, expected: number, runs: number, floor = 3): boolean {
+export function withinNoise(
+  got: number,
+  expected: number,
+  runs: number,
+  floor = 3,
+): boolean {
   const p = Math.min(Math.max(expected / 100, 0.01), 0.99);
   const se = 100 * Math.sqrt((p * (1 - p)) / runs);
   return Math.abs(got - expected) <= Math.max(floor, 3 * se);

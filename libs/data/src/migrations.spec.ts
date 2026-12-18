@@ -5,7 +5,7 @@ describe('migration harness', () => {
   it('migrates a fresh database to the latest version', async () => {
     const db = openTestDatabase();
     const version = await runMigrations(db);
-    expect(version).toBe(15);
+    expect(version).toBe(16);
 
     const tables = await db.getAllAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
@@ -29,7 +29,7 @@ describe('migration harness', () => {
   it('is idempotent — re-running applies nothing', async () => {
     const db = openTestDatabase();
     await runMigrations(db);
-    await expect(runMigrations(db)).resolves.toBe(15);
+    await expect(runMigrations(db)).resolves.toBe(16);
     db.close();
   });
 
@@ -68,7 +68,7 @@ describe('migration harness', () => {
          '{}'
        )`,
     );
-    await expect(runMigrations(db)).resolves.toBe(15);
+    await expect(runMigrations(db)).resolves.toBe(16);
     const row = await db.getFirstAsync<{ curve_m: number | null }>(
       "SELECT curve_m FROM shots WHERE id = 'x1'",
     );
@@ -150,7 +150,7 @@ describe('migration harness', () => {
          97, 95, 95, 0, 95, 0, 0, 0, 0, '{}'
        )`,
     );
-    await expect(runMigrations(db)).resolves.toBe(15);
+    await expect(runMigrations(db)).resolves.toBe(16);
     const session = await db.getFirstAsync<{ default_intent: string }>(
       "SELECT default_intent FROM sessions WHERE id = 's1'",
     );
@@ -166,6 +166,26 @@ describe('migration harness', () => {
       "SELECT club_calc_method FROM shots WHERE id = 'x1'",
     );
     expect(calc?.club_calc_method).toBeNull();
+    // v16: a shot stored before the full call reads as a stock call with no
+    // target, no guess, shown straight away, ball unknown.
+    const call = await db.getFirstAsync<{
+      call_height: string;
+      call_target_m: number | null;
+      guess_side: string | null;
+      show_after: string;
+      ball_model: string | null;
+      ball_temp_c: number | null;
+    }>(
+      "SELECT call_height, call_target_m, guess_side, show_after, ball_model, ball_temp_c FROM shots WHERE id = 'x1'",
+    );
+    expect(call).toEqual({
+      call_height: 'stock',
+      call_target_m: null,
+      guess_side: null,
+      show_after: 'ball',
+      ball_model: null,
+      ball_temp_c: null,
+    });
     db.close();
   });
 
@@ -328,7 +348,7 @@ describe('migration harness', () => {
     );
     expect(before).toEqual([]);
 
-    await expect(runMigrations(db)).resolves.toBe(15);
+    await expect(runMigrations(db)).resolves.toBe(16);
 
     const columns = await db.getAllAsync<{ name: string }>(
       'PRAGMA table_info(training_blocks)',
@@ -371,7 +391,7 @@ describe('migration harness', () => {
        VALUES ('s1', NULL, NULL, 100, 0, 'stock', 100)`,
     );
 
-    await expect(runMigrations(db)).resolves.toBe(15);
+    await expect(runMigrations(db)).resolves.toBe(16);
 
     // sessions that predate focus stay unfocused rather than being backfilled
     // with a guess — null is the honest value, and the coach is told so
@@ -404,7 +424,7 @@ describe('migration harness', () => {
     );
     expect(before).toEqual([]);
 
-    await expect(runMigrations(db)).resolves.toBe(15);
+    await expect(runMigrations(db)).resolves.toBe(16);
 
     const columns = await db.getAllAsync<{
       name: string;
@@ -493,12 +513,13 @@ describe('migration harness', () => {
       }
     };
 
-    expect(await rejection(insertClip('cl1', 'sh1', 'down_the_line', 's1/a.mp4')))
-      .toBe('accepted');
+    expect(
+      await rejection(insertClip('cl1', 'sh1', 'down_the_line', 's1/a.mp4')),
+    ).toBe('accepted');
     // a view the pose pipeline has no geometry for is a typo, not a new angle
-    expect(await rejection(insertClip('cl2', 'sh1', 'side', 's1/b.mp4'))).toContain(
-      'CHECK constraint failed',
-    );
+    expect(
+      await rejection(insertClip('cl2', 'sh1', 'side', 's1/b.mp4')),
+    ).toContain('CHECK constraint failed');
     // two rows pointing at one file means one of them is about the wrong swing
     expect(
       await rejection(insertClip('cl3', 'sh1', 'face_on', 's1/a.mp4')),

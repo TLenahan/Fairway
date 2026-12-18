@@ -39,8 +39,14 @@ describe('the starting guess (A.1)', () => {
   });
 
   it('expects 82% and 51% in the first 20 days', () => {
-    expect(expectedShareInNext(priorGrid('average'), 0, 20)).toBeCloseTo(0.82, 2);
-    expect(expectedShareInNext(priorGrid('spread'), 0, 20)).toBeCloseTo(0.51, 2);
+    expect(expectedShareInNext(priorGrid('average'), 0, 20)).toBeCloseTo(
+      0.82,
+      2,
+    );
+    expect(expectedShareInNext(priorGrid('spread'), 0, 20)).toBeCloseTo(
+      0.51,
+      2,
+    );
   });
 
   it('gives 75% and 27% at the middle guess alone (5 and 22 days)', () => {
@@ -53,17 +59,25 @@ describe('the posterior matches model.py', () => {
   // A fixed series run through training-design-sims/model.py `posterior`:
   // 10 baseline days, then 10 days of work, lower = better.
   const ys = [
-    0.31, -0.12, 0.05, 0.4, -0.2, 0.1, 0.22, -0.05, 0.0, 0.15, -0.4, -0.7, -0.9, -1.1, -0.8,
-    -1.3, -1.2, -1.5, -1.4, -1.6,
+    0.31, -0.12, 0.05, 0.4, -0.2, 0.1, 0.22, -0.05, 0.0, 0.15, -0.4, -0.7, -0.9,
+    -1.1, -0.8, -1.3, -1.2, -1.5, -1.4, -1.6,
   ];
   const readings = (scale: number): DayReading[] =>
-    ys.map((value, i) => ({ dose: Math.max(0, i - 9), value: value * scale, balls: 6 }));
+    ys.map((value, i) => ({
+      dose: Math.max(0, i - 9),
+      value: value * scale,
+      balls: 6,
+    }));
   const halfwayMass = (grid: ReturnType<typeof posteriorGrid>): number[] =>
-    HALFWAY_DAYS.map((h) => sum(grid.filter((p) => p.halfway === h).map((p) => p.chance)));
+    HALFWAY_DAYS.map((h) =>
+      sum(grid.filter((p) => p.halfway === h).map((p) => p.chance)),
+    );
 
   it('for an average', () => {
     const grid = posteriorGrid('average', readings(1));
-    const expected = [0.039558, 0.205559, 0.308936, 0.299337, 0.129831, 0.016141, 0.000615];
+    const expected = [
+      0.039558, 0.205559, 0.308936, 0.299337, 0.129831, 0.016141, 0.000615,
+    ];
     halfwayMass(grid)
       .slice(0, 7)
       .forEach((m, i) => expect(m).toBeCloseTo(expected[i], 5));
@@ -71,13 +85,17 @@ describe('the posterior matches model.py', () => {
   });
 
   it('for a spread', () => {
-    const grid = posteriorGrid('spread', readings(0.3));
+    // model.py measures spread misses from the true centre
+    const grid = posteriorGrid('spread', readings(0.3), 'true-centre');
     const expected = [
-      0.002589, 0.02341, 0.061368, 0.139693, 0.19286, 0.187865, 0.151504, 0.108669, 0.07184,
-      0.0422, 0.018002,
+      0.002589, 0.02341, 0.061368, 0.139693, 0.19286, 0.187865, 0.151504,
+      0.108669, 0.07184, 0.0422, 0.018002,
     ];
     halfwayMass(grid).forEach((m, i) => expect(m).toBeCloseTo(expected[i], 5));
-    expect(chanceGainAtLeast(grid, 10, TEN_PERCENT_TIGHTER)).toBeCloseTo(0.669281, 5);
+    expect(chanceGainAtLeast(grid, 10, TEN_PERCENT_TIGHTER)).toBeCloseTo(
+      0.669281,
+      5,
+    );
     expect(expectedShareInNext(grid, 10)).toBeCloseTo(0.192462, 5);
   });
 });
@@ -97,30 +115,47 @@ describe('"a tighter pattern" on simulated golfers (A.2, a_proof.py A)', () => {
       for (let day = 0; day < 70; day += 1) {
         const dose = Math.max(0, day - 9);
         const level = -curve(G, dose, halfway);
-        readings.push({ dose, value: spreadMorning(rng, level, 0.12, 0.12), balls: 6 });
+        readings.push({
+          dose,
+          value: spreadMorning(rng, level, 0.12, 0.12),
+          balls: 6,
+        });
       }
-      const grids = posteriorGridsAfter('spread', readings, looks.map((k) => 9 + k));
+      const grids = posteriorGridsAfter(
+        'spread',
+        readings,
+        looks.map((k) => 9 + k),
+        'true-centre',
+      );
       const at = looks.find(
         (k, i) => chanceGainAtLeast(grids[i], k, TEN_PERCENT_TIGHTER) >= 0.9,
       );
       firstCall.push(at ?? Infinity);
     }
-    return [10, 20, 30, 40, 60].map((d) => (100 * firstCall.filter((k) => k <= d).length) / RUNS);
+    return [10, 20, 30, 40, 60].map(
+      (d) => (100 * firstCall.filter((k) => k <= d).length) / RUNS,
+    );
   }
 
   it('confirms a 40% tighter pattern learned in 6 days: 2 / 46 / 82 / 92 / 98%', () => {
     const got = calledBy(0.4, 6, 11);
-    [2, 46, 82, 92, 98].forEach((e, i) => expect(withinNoise(got[i], e, RUNS)).toBe(true));
+    [2, 46, 82, 92, 98].forEach((e, i) =>
+      expect(withinNoise(got[i], e, RUNS)).toBe(true),
+    );
   });
 
   it('confirms a 30% tighter pattern learned in 12 days: 0 / 8 / 30 / 48 / 72%', () => {
     const got = calledBy(0.3, 12, 12);
-    [0, 8, 30, 48, 72].forEach((e, i) => expect(withinNoise(got[i], e, RUNS)).toBe(true));
+    [0, 8, 30, 48, 72].forEach((e, i) =>
+      expect(withinNoise(got[i], e, RUNS)).toBe(true),
+    );
   });
 
   it('almost never confirms a pattern that did not change: 0 / 0 / 1 / 1 / 2%', () => {
     const got = calledBy(0, 12, 13);
-    [0, 0, 1, 1, 2].forEach((e, i) => expect(withinNoise(got[i], e, RUNS)).toBe(true));
+    [0, 0, 1, 1, 2].forEach((e, i) =>
+      expect(withinNoise(got[i], e, RUNS)).toBe(true),
+    );
   });
 });
 
@@ -134,7 +169,11 @@ describe('own learning speed narrows with data (section 2)', () => {
         const dose = Math.max(0, day - 9);
         const { day: dw, visit: vw } = splitWobble(0.6);
         // gains rise; the model reads lower as better
-        readings.push({ dose, value: -averageMorning(rng, curve(2, dose, 3), dw, vw), balls: 6 });
+        readings.push({
+          dose,
+          value: -averageMorning(rng, curve(2, dose, 3), dw, vw),
+          balls: 6,
+        });
       }
       const [lo, hi] = halfwayRange80(posteriorGrid('average', readings));
       return lo >= 1 && hi <= 12;

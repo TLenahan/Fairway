@@ -420,6 +420,75 @@ describe('createDataStore', () => {
     expect(read.warmup).toBe(false);
   });
 
+  it('round-trips the full call, show-after and ball tags; old-style inserts take the defaults', async () => {
+    const { store } = await build();
+    const club = await store.createClub({
+      name: '7 Iron',
+      category: 'iron',
+      swingTag: 'full',
+      loftDeg: 34,
+      notes: null,
+      tracerColor: null,
+      focusNote: null,
+      archived: false,
+    });
+    const session = await store.createSession({
+      name: null,
+      notes: null,
+      startedAt: 1,
+      environment: env,
+    });
+    await store.insertShot(session.id, club.id, measured('g-1'), null);
+    const called = await store.insertShot(
+      session.id,
+      club.id,
+      measured('g-2'),
+      null,
+      {
+        intent: 'fade',
+        callHeight: 'low',
+        callTargetM: 140,
+        showAfter: 'visit',
+        ballModel: 'Pro V1',
+        ballTempC: 9.5,
+      },
+    );
+    await store.setShotGuess(called.id, 'left', 'short');
+
+    const [plain, read] = await store.listShots(session.id);
+    expect(plain).toMatchObject({
+      callHeight: 'stock',
+      callTargetM: null,
+      guessSide: null,
+      guessDepth: null,
+      showAfter: 'ball',
+      ballModel: null,
+      ballTempC: null,
+    });
+    expect(read).toMatchObject({
+      intent: 'fade',
+      callHeight: 'low',
+      callTargetM: 140,
+      guessSide: 'left',
+      guessDepth: 'short',
+      showAfter: 'visit',
+      ballModel: 'Pro V1',
+      ballTempC: 9.5,
+    });
+  });
+
+  it('tags a practice day normal or off, and clears it', async () => {
+    const { store } = await build();
+    expect(await store.getPracticeDayTag('2026-12-17')).toBeNull();
+    await store.setPracticeDayTag('2026-12-17', 'off');
+    expect(await store.getPracticeDayTag('2026-12-17')).toBe('off');
+    await store.setPracticeDayTag('2026-12-17', 'normal');
+    expect(await store.getPracticeDayTag('2026-12-17')).toBe('normal');
+    await store.setPracticeDayTag('2026-12-17', null);
+    expect(await store.getPracticeDayTag('2026-12-17')).toBeNull();
+    expect(await store.getPracticeDayTag('2026-12-18')).toBeNull();
+  });
+
   it('soft-deletes via the discarded flag', async () => {
     const { store } = await build();
     const club = await store.createClub({
@@ -644,9 +713,21 @@ describe('createDataStore', () => {
       coach: {
         status: 'ok',
         keyframes: {
-          setup: { extensionDeg: 24.04, deviationDeg: -2.51, rotationDeg: -1.02 },
-          top: { extensionDeg: 35.52, deviationDeg: -16.03, rotationDeg: -34.05 },
-          impact: { extensionDeg: 2.01, deviationDeg: 19.48, rotationDeg: 12.53 },
+          setup: {
+            extensionDeg: 24.04,
+            deviationDeg: -2.51,
+            rotationDeg: -1.02,
+          },
+          top: {
+            extensionDeg: 35.52,
+            deviationDeg: -16.03,
+            rotationDeg: -34.05,
+          },
+          impact: {
+            extensionDeg: 2.01,
+            deviationDeg: 19.48,
+            rotationDeg: 12.53,
+          },
           peakDownExtensionDeg: 38.11,
         },
       },
@@ -731,8 +812,18 @@ describe('createDataStore', () => {
       startedAt: 1,
       environment: env,
     });
-    const first = await store.insertShot(session.id, club.id, measured('f-1'), null);
-    const second = await store.insertShot(session.id, club.id, measured('f-2'), null);
+    const first = await store.insertShot(
+      session.id,
+      club.id,
+      measured('f-1'),
+      null,
+    );
+    const second = await store.insertShot(
+      session.id,
+      club.id,
+      measured('f-2'),
+      null,
+    );
 
     const a = await store.insertImpactFrames({
       shotId: first.id,

@@ -122,6 +122,9 @@ export interface GreatShotResult {
   criteria: Partial<Record<GreatCriterion, boolean>>;
   /** low smash disambiguation (§6.2): null when smash passed or unknown */
   lowSmashCause: 'contact' | 'delivery' | 'ambiguous' | null;
+  /** true while the bucket is too small for limits from the golfer's own
+      shots, so the provisional fixed limits judged it */
+  provisional: boolean;
 }
 
 /* ── baselines (§6.3/6.4) ── */

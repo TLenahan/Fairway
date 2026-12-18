@@ -2,6 +2,7 @@ import { InsightsWire } from '@golf/insights';
 import {
   Club,
   FlightResult,
+  DEFAULT_SHOT_TAGS,
   Session,
   ShotRecord,
   WristSwingRecord,
@@ -42,6 +43,7 @@ const buildShot = (overrides: ShotOverrides = {}): ShotRecord => {
     shotGuid: `guid-${counter}`,
     capturedAt: overrides.capturedAt ?? counter * 1000,
     discarded: false,
+    ...DEFAULT_SHOT_TAGS,
     intent: 'stock',
     warmup: false,
     measured: {

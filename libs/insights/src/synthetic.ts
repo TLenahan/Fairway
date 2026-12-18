@@ -1,7 +1,6 @@
-import { ShotIntent } from '@golf/types';
+import { practiceDayOf, ShotIntent } from '@golf/types';
 
 import { DEFAULT_INSIGHTS_CONFIG } from './config';
-import { practiceDayOf } from './stats';
 import { InsightMetricKey, InsightShot } from './types';
 
 /**

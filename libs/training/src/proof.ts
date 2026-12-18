@@ -1,5 +1,7 @@
 import { mean, normalCdf } from '@golf/insights';
 
+import { SkillKind } from './learning-model';
+
 /**
  * The four proof steps and the cue pick (training design, sections 2, 5 and
  * 12; appendix A.2). Pure judgments on numbers already put in the golfer's
@@ -59,8 +61,12 @@ export type Step1Verdict =
  * Pass: at least 12 are past halfway. Balls without a reading never reach
  * this function — they don't count and don't fail.
  */
-export function judgeStep1(cuedGains: readonly number[], agreed: number): Step1Verdict {
-  if (cuedGains.length < STEP1_BALLS) return { status: 'running', counted: cuedGains.length };
+export function judgeStep1(
+  cuedGains: readonly number[],
+  agreed: number,
+): Step1Verdict {
+  if (cuedGains.length < STEP1_BALLS)
+    return { status: 'running', counted: cuedGains.length };
   const block = cuedGains.slice(0, STEP1_BALLS);
   const pastHalfway = block.filter((g) => g > agreed / 2).length;
   const average = mean(block);
@@ -82,7 +88,10 @@ export type Step2Verdict =
 
 /** Step 2: the next 10 uncued first balls of work visits 2 and 3; pass when
     their average is at least halfway. */
-export function judgeStep2(firstBallGains: readonly number[], agreed: number): Step2Verdict {
+export function judgeStep2(
+  firstBallGains: readonly number[],
+  agreed: number,
+): Step2Verdict {
   if (firstBallGains.length < STEP2_BALLS) {
     return { status: 'running', counted: firstBallGains.length };
   }
@@ -98,13 +107,38 @@ export interface MorningScore {
   balls: number;
 }
 
-/** A morning score needs at least 4 readings from its 6 balls (section 12). */
-export const MIN_MORNING_READINGS = 4;
+/**
+ * Readings a morning needs: two-thirds of the balls hit, to the nearest ball
+ * (section 12: 7 of 11, or 7 of 10 in the baseline).
+ */
+export const minMorningReadings = (ballsHit: number): number =>
+  Math.round((2 * ballsHit) / 3);
 
-/** Mean of a morning's readings, or null when too few balls read. */
-export function morningScore(values: readonly number[]): MorningScore | null {
-  if (values.length < MIN_MORNING_READINGS) return null;
-  return { value: mean(values), balls: values.length };
+/**
+ * A spread reading for one morning (section 12): the log of the mean
+ * distance of its readings from the morning's own average, times
+ * √(n/(n−1)) so mornings with different ball counts compare fairly.
+ */
+export function spreadReading(values: readonly number[]): number {
+  const n = values.length;
+  const centre = mean(values);
+  const distance = values.reduce((acc, x) => acc + Math.abs(x - centre), 0) / n;
+  return Math.log(distance * Math.sqrt(n / (n - 1)));
+}
+
+/**
+ * A morning's score from the readings of its uncued balls: their mean for
+ * an average, `spreadReading` for a spread. Null when fewer than
+ * two-thirds of the `ballsHit` balls gave a reading: that morning is left out.
+ */
+export function morningScore(
+  kind: SkillKind,
+  values: readonly number[],
+  ballsHit: number,
+): MorningScore | null {
+  if (values.length < minMorningReadings(ballsHit)) return null;
+  const value = kind === 'average' ? mean(values) : spreadReading(values);
+  return { value, balls: values.length };
 }
 
 /** Sample variance; the day-to-day variance of morning scores. */
@@ -138,11 +172,15 @@ export type Step3Verdict =
   | { status: 'waiting'; mornings: number }
   | { status: 'passed' | 'not-yet'; chance: number };
 
+/** How sure step 3 must be: 95% for a change under one spread, else 90%. */
+export const step3Confidence = (agreed: number): number =>
+  agreed < 1 ? 0.95 : 0.9;
+
 /**
  * Step 3, at a weekly look: the mean of the last 5 (or 10) morning gains minus
- * the stored baseline's. Pass when 90% sure at least half the agreed change
- * is there. Uses every morning since the focus began; with fewer than a full
- * window it waits.
+ * the stored baseline's (its 10 mornings). Pass when 90% sure (95% for a
+ * change under one spread) at least half the agreed change is there. Uses
+ * every morning since the focus began; with fewer than a full window it waits.
  */
 export function judgeStep3(
   morningGains: readonly number[],
@@ -150,10 +188,17 @@ export function judgeStep3(
   agreed: number,
 ): Step3Verdict {
   const w = step3Window(agreed);
-  if (morningGains.length < w) return { status: 'waiting', mornings: morningGains.length };
-  const { difference, se } = windowDifference(morningGains.slice(-w), baselineGains);
+  if (morningGains.length < w)
+    return { status: 'waiting', mornings: morningGains.length };
+  const { difference, se } = windowDifference(
+    morningGains.slice(-w),
+    baselineGains,
+  );
   const chance = normalCdf((difference - agreed / 2) / se);
-  return { status: chance >= 0.9 ? 'passed' : 'not-yet', chance };
+  return {
+    status: chance >= step3Confidence(agreed) ? 'passed' : 'not-yet',
+    chance,
+  };
 }
 
 /* ── weekly looks and the slip rule ──────────────────────────────────────── */
@@ -199,7 +244,11 @@ export const NEW_SLIP_WATCH: SlipWatch = { flaggedOn: null, slipped: false };
  * look at least a week (5 practice days) after the first hit hits again, with
  * no miss between. A look that misses clears the flag.
  */
-export function advanceSlipWatch(watch: SlipWatch, day: number, hit: boolean): SlipWatch {
+export function advanceSlipWatch(
+  watch: SlipWatch,
+  day: number,
+  hit: boolean,
+): SlipWatch {
   if (watch.slipped) return watch;
   if (!hit) return NEW_SLIP_WATCH;
   if (watch.flaggedOn === null) return { flaggedOn: day, slipped: false };
@@ -259,12 +308,14 @@ export function judgeCuePick(
   const stats = cues.map((visits) => {
     const balls = visits.flat();
     const varMean =
-      visits.reduce((acc, v) => acc + visitWobble ** 2 + 1 / v.length, 0) / visits.length ** 2;
+      visits.reduce((acc, v) => acc + visitWobble ** 2 + 1 / v.length, 0) /
+      visits.length ** 2;
     return { distance: Math.abs(mean(balls) - agreed), varMean };
   });
   const se = Math.sqrt(stats[0].varMean + stats[1].varMean);
   const chance = normalCdf((stats[1].distance - stats[0].distance) / se);
   if (chance >= 0.8) return { status: 'picked', cue: 0, chance };
-  if (1 - chance >= 0.8) return { status: 'picked', cue: 1, chance: 1 - chance };
+  if (1 - chance >= 0.8)
+    return { status: 'picked', cue: 1, chance: 1 - chance };
   return { status: 'your-choice', chance };
 }

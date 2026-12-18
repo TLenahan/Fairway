@@ -5,9 +5,23 @@ import {
   detectChangepoint,
 } from './baselines';
 import { DEFAULT_INSIGHTS_CONFIG } from './config';
-import { BucketKey, collectBucket, InsightShot, UnfilteredBucket } from './types';
+import {
+  BucketKey,
+  collectBucket,
+  InsightShot,
+  UnfilteredBucket,
+} from './types';
 
-const config = DEFAULT_INSIGHTS_CONFIG;
+// These scenarios build great and bad shots from the fixed (provisional)
+// great-shot limits, so they keep those limits however big a bucket gets.
+// great.spec.ts covers the limits taken from the golfer's own shots.
+const config = {
+  ...DEFAULT_INSIGHTS_CONFIG,
+  greatShot: {
+    ...DEFAULT_INSIGHTS_CONFIG.greatShot,
+    ownBaselineMinShots: Number.POSITIVE_INFINITY,
+  },
+};
 
 let counter = 0;
 
@@ -56,7 +70,10 @@ function buildShot(overrides: Partial<InsightShot> = {}): InsightShot {
 
 const STOCK_KEY: BucketKey = { clubId: 'sw', intent: 'stock' };
 
-function bucketOf(shots: InsightShot[], key: BucketKey = STOCK_KEY): UnfilteredBucket {
+function bucketOf(
+  shots: InsightShot[],
+  key: BucketKey = STOCK_KEY,
+): UnfilteredBucket {
   return collectBucket(shots, key);
 }
 
@@ -67,7 +84,10 @@ describe('computeReferenceBaseline', () => {
     // must report 50.
     const great = [50, 50, 50, 51, 52].map((carryM) => buildShot({ carryM }));
     const bad = [80, 80, 80].map((carryM) => buildShot({ carryM, smash: 1.0 }));
-    const result = computeReferenceBaseline(bucketOf([...great, ...bad]), config);
+    const result = computeReferenceBaseline(
+      bucketOf([...great, ...bad]),
+      config,
+    );
 
     expect(result).not.toBeNull();
     expect(result?.nGreat).toBe(5);
@@ -100,7 +120,11 @@ describe('computeReferenceBaseline', () => {
       buildShot({ wristExtImpact: 14 }),
     ];
     const result = computeReferenceBaseline(bucketOf(great), config);
-    expect(result?.perMetric.wristExtImpact).toEqual({ n: 3, median: 12, iqr: 2 });
+    expect(result?.perMetric.wristExtImpact).toEqual({
+      n: 3,
+      median: 12,
+      iqr: 2,
+    });
   });
 
   it('returns null when the bucket has zero great shots', () => {
@@ -140,12 +164,34 @@ describe('computeDispersionBaseline', () => {
     // Same two practice days as below, but the old day's shots come from
     // several sessions (visits). Ages must not change: sigma matches case A.
     const shots = [
-      buildShot({ sessionId: 'v1', practiceDay: '2026-12-01', ts: 1000, carryM: 40 }),
-      buildShot({ sessionId: 'v2', practiceDay: '2026-12-01', ts: 1001, carryM: 60 }),
-      buildShot({ sessionId: 'v3', practiceDay: '2026-12-02', ts: 2000, carryM: 50 }),
-      buildShot({ sessionId: 'v4', practiceDay: '2026-12-02', ts: 2001, carryM: 50 }),
+      buildShot({
+        sessionId: 'v1',
+        practiceDay: '2026-12-01',
+        ts: 1000,
+        carryM: 40,
+      }),
+      buildShot({
+        sessionId: 'v2',
+        practiceDay: '2026-12-01',
+        ts: 1001,
+        carryM: 60,
+      }),
+      buildShot({
+        sessionId: 'v3',
+        practiceDay: '2026-12-02',
+        ts: 2000,
+        carryM: 50,
+      }),
+      buildShot({
+        sessionId: 'v4',
+        practiceDay: '2026-12-02',
+        ts: 2001,
+        carryM: 50,
+      }),
     ];
-    expect(computeDispersionBaseline(bucketOf(shots), config)?.carrySigma).toBeCloseTo(6.822, 3);
+    expect(
+      computeDispersionBaseline(bucketOf(shots), config)?.carrySigma,
+    ).toBeCloseTo(6.822, 3);
   });
 
   it('EWMA: the same spread weighs less on an older practice day than a recent one', () => {
@@ -167,9 +213,15 @@ describe('computeDispersionBaseline', () => {
       buildShot({ practiceDay: '2026-12-02', ts: 2000, carryM: 40 }),
       buildShot({ practiceDay: '2026-12-02', ts: 2001, carryM: 60 }),
     ];
-    const sigmaA = computeDispersionBaseline(bucketOf(caseA), config)?.carrySigma;
-    const sigmaB = computeDispersionBaseline(bucketOf(caseB), config)?.carrySigma;
-    expect(sigmaA).toBeCloseTo(6.8220, 3);
+    const sigmaA = computeDispersionBaseline(
+      bucketOf(caseA),
+      config,
+    )?.carrySigma;
+    const sigmaB = computeDispersionBaseline(
+      bucketOf(caseB),
+      config,
+    )?.carrySigma;
+    expect(sigmaA).toBeCloseTo(6.822, 3);
     expect(sigmaB).toBeCloseTo(7.3117, 3);
     expect(sigmaB ?? 0).toBeGreaterThan(sigmaA ?? 0);
   });
@@ -229,7 +281,8 @@ describe('certify', () => {
 
   function shotsWith(greatCount: number, badCount: number): InsightShot[] {
     const shots: InsightShot[] = [];
-    for (let i = 0; i < greatCount; i += 1) shots.push(buildShot({ smash: 1.3 }));
+    for (let i = 0; i < greatCount; i += 1)
+      shots.push(buildShot({ smash: 1.3 }));
     for (let i = 0; i < badCount; i += 1) shots.push(buildShot({ smash: 1.0 }));
     return shots;
   }
@@ -295,7 +348,9 @@ describe('certify', () => {
 
   it('untagged bucket: quarantined neutral result', () => {
     const key: BucketKey = { clubId: 'sw', intent: 'untagged' };
-    const shots = Array.from({ length: 80 }, () => buildShot({ intent: 'untagged' }));
+    const shots = Array.from({ length: 80 }, () =>
+      buildShot({ intent: 'untagged' }),
+    );
     const result = certify(bucketOf(shots, key), config);
     expect(result.status).toBe('uncertified');
     expect(result.nGreat).toBe(0);
@@ -308,7 +363,10 @@ describe('detectChangepoint', () => {
   // Defaults: cusumThresholdSigma 4, cusumDriftSigma 0.5,
   // dispersionSpikeFactor 1.5, minShots 20.
 
-  function carryShots(carries: readonly number[], tsStart = 1000): InsightShot[] {
+  function carryShots(
+    carries: readonly number[],
+    tsStart = 1000,
+  ): InsightShot[] {
     return carries.map((carryM, i) => buildShot({ carryM, ts: tsStart + i }));
   }
 
@@ -331,8 +389,13 @@ describe('detectChangepoint', () => {
     // CUSUM: |z| ~= 1.949, alternating signs reset both sides
     // (max side value 1.449 < 4) -> no alarm.
     const first = Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? 45 : 55));
-    const second = Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? 60 : 40));
-    const result = detectChangepoint(bucketOf(carryShots([...first, ...second])), config);
+    const second = Array.from({ length: 20 }, (_, i) =>
+      i % 2 === 0 ? 60 : 40,
+    );
+    const result = detectChangepoint(
+      bucketOf(carryShots([...first, ...second])),
+      config,
+    );
     expect(result.centerShifted).toBe(false);
     expect(result.dispersionSpiked).toBe(true);
     expect(result.verdict).toBe('bad-day');
@@ -343,15 +406,22 @@ describe('detectChangepoint', () => {
     // mean 60, sd ~= 10.26 (spiked) and one-sided CUSUM accumulates
     // (0, 3.399, 2.899, 6.297 > 4 -> alarm).
     const first = Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? 45 : 55));
-    const second = Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? 50 : 70));
-    const result = detectChangepoint(bucketOf(carryShots([...first, ...second])), config);
+    const second = Array.from({ length: 20 }, (_, i) =>
+      i % 2 === 0 ? 50 : 70,
+    );
+    const result = detectChangepoint(
+      bucketOf(carryShots([...first, ...second])),
+      config,
+    );
     expect(result.centerShifted).toBe(true);
     expect(result.dispersionSpiked).toBe(true);
     expect(result.verdict).toBeNull();
   });
 
   it('clean stream -> no flags, verdict null', () => {
-    const carries = Array.from({ length: 40 }, (_, i) => (i % 2 === 0 ? 49 : 51));
+    const carries = Array.from({ length: 40 }, (_, i) =>
+      i % 2 === 0 ? 49 : 51,
+    );
     const result = detectChangepoint(bucketOf(carryShots(carries)), config);
     expect(result.centerShifted).toBe(false);
     expect(result.dispersionSpiked).toBe(false);
@@ -363,8 +433,13 @@ describe('detectChangepoint', () => {
     const withCarry = carryShots(
       Array.from({ length: 19 }, (_, i) => (i % 2 === 0 ? 40 : 80)),
     );
-    const noCarry = Array.from({ length: 6 }, () => buildShot({ carryM: null }));
-    const result = detectChangepoint(bucketOf([...withCarry, ...noCarry]), config);
+    const noCarry = Array.from({ length: 6 }, () =>
+      buildShot({ carryM: null }),
+    );
+    const result = detectChangepoint(
+      bucketOf([...withCarry, ...noCarry]),
+      config,
+    );
     expect(result.centerShifted).toBe(false);
     expect(result.dispersionSpiked).toBe(false);
     expect(result.verdict).toBeNull();

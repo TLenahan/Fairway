@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react';
 
-import type { Club, ShotIntent } from '@golf/types';
+import type { ActiveCall, CallHeight, Club, ShotIntent } from '@golf/types';
 
 import { HubSnapshot } from '../shared/protocol';
 import { clubColor } from './clubs';
-import { elapsed } from './format';
+import { elapsed, M_TO_YD } from './format';
 
 export const INTENTS: ShotIntent[] = ['stock', 'draw', 'fade'];
+export const HEIGHTS: CallHeight[] = ['low', 'stock', 'high'];
 
 const END_ARM_MS = 4000;
 
 /**
  * The club in hand, as large as anything on screen: every shot is filed under
  * it, so it should be impossible to hit a ball without having seen it. The
- * intent and the session controls sit on the same strip because they are the
- * other two things that decide where a shot is filed.
+ * call (shape, height, target carry) and the session controls sit on the
+ * same strip because they are the other things that decide where a shot is
+ * filed.
  */
 export function ClubBar({
   snapshot,
@@ -22,6 +24,7 @@ export function ClubBar({
   now,
   onPick,
   onIntent,
+  onCall,
   onStart,
   onEnd,
 }: {
@@ -30,6 +33,7 @@ export function ClubBar({
   now: number;
   onPick(): void;
   onIntent(intent: ShotIntent): void;
+  onCall(call: ActiveCall): void;
   onStart(): void;
   onEnd(): void;
 }): React.JSX.Element {
@@ -44,6 +48,8 @@ export function ClubBar({
     const timer = window.setTimeout(() => setEndArmed(false), END_ARM_MS);
     return () => window.clearTimeout(timer);
   }, [endArmed]);
+
+  const call = snapshot.activeCall;
 
   const color = activeClub
     ? clubColor(snapshot.clubs, activeClub.id)
@@ -72,20 +78,37 @@ export function ClubBar({
         </span>
       </button>
 
-      <div className="bar-group">
+      <div className="bar-group call-group">
         <span className="bar-label">
-          Intent <kbd>I</kbd>
+          Call <kbd>I</kbd>
         </span>
-        <div className="segmented">
-          {INTENTS.map((intent) => (
-            <button
-              key={intent}
-              className={intent === snapshot.activeIntent ? 'active' : ''}
-              onClick={() => onIntent(intent)}
-            >
-              {intent}
-            </button>
-          ))}
+        <div className="call-row">
+          <div className="segmented">
+            {INTENTS.map((intent) => (
+              <button
+                key={intent}
+                className={intent === snapshot.activeIntent ? 'active' : ''}
+                onClick={() => onIntent(intent)}
+              >
+                {intent}
+              </button>
+            ))}
+          </div>
+          <div className="segmented small">
+            {HEIGHTS.map((height) => (
+              <button
+                key={height}
+                className={height === call.height ? 'active' : ''}
+                onClick={() => onCall({ ...call, height })}
+              >
+                {height}
+              </button>
+            ))}
+          </div>
+          <TargetInput
+            targetM={call.targetM}
+            onChange={(targetM) => onCall({ ...call, targetM })}
+          />
         </div>
       </div>
 
@@ -126,5 +149,54 @@ export function ClubBar({
         )}
       </div>
     </div>
+  );
+}
+
+/** Target carry in yards; empty = no target called. Commits on blur or
+    Enter, so a half-typed number is never stamped on a ball. */
+function TargetInput({
+  targetM,
+  onChange,
+}: {
+  targetM: number | null;
+  onChange(targetM: number | null): void;
+}): React.JSX.Element {
+  const shown = targetM === null ? '' : String(Math.round(targetM * M_TO_YD));
+  const [text, setText] = useState(shown);
+  useEffect(() => setText(shown), [shown]);
+
+  const commit = (): void => {
+    const yards = Number(text);
+    const next =
+      text.trim() === '' || !Number.isFinite(yards) || yards <= 0
+        ? null
+        : yards / M_TO_YD;
+    if (next === null && targetM === null) return setText('');
+    if (
+      next !== null &&
+      targetM !== null &&
+      Math.round(next * M_TO_YD) === Math.round(targetM * M_TO_YD)
+    )
+      return;
+    onChange(next);
+  };
+
+  return (
+    <label className="target-input">
+      <input
+        type="number"
+        min={1}
+        inputMode="numeric"
+        placeholder="—"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+          event.stopPropagation();
+        }}
+      />
+      <span className="dim">yd</span>
+    </label>
   );
 }

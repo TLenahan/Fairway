@@ -5,6 +5,7 @@ import {
   ImpactFrames,
   Club,
   DataStore,
+  DayTagSchema,
   DrillRep,
   FlightResult,
   MeasuredShot,
@@ -180,9 +181,10 @@ export function createDataStore(
     },
 
     async clearSessionFocus(id) {
-      await db.runAsync('UPDATE sessions SET focus_club_id = NULL WHERE id = ?', [
-        id,
-      ]);
+      await db.runAsync(
+        'UPDATE sessions SET focus_club_id = NULL WHERE id = ?',
+        [id],
+      );
       const row = await db.getFirstAsync<SessionRow>(
         'SELECT * FROM sessions WHERE id = ?',
         [id],
@@ -217,6 +219,13 @@ export function createDataStore(
         discarded: false,
         intent: insertOpts?.intent ?? 'untagged',
         warmup: insertOpts?.warmup ?? false,
+        callHeight: insertOpts?.callHeight ?? 'stock',
+        callTargetM: insertOpts?.callTargetM ?? null,
+        guessSide: null,
+        guessDepth: null,
+        showAfter: insertOpts?.showAfter ?? 'ball',
+        ballModel: insertOpts?.ballModel ?? null,
+        ballTempC: insertOpts?.ballTempC ?? null,
         measured: m,
         flight,
       };
@@ -229,6 +238,11 @@ export function createDataStore(
         m.impactTimestamp,
         record.intent,
         record.warmup ? 1 : 0,
+        record.callHeight,
+        record.callTargetM,
+        record.showAfter,
+        record.ballModel,
+        record.ballTempC,
         m.handedness,
         m.ball.speedMs,
         m.ball.launchAngleDeg,
@@ -274,6 +288,7 @@ export function createDataStore(
           `INSERT INTO shots (
              id, session_id, club_id, shot_guid, captured_at, impact_timestamp,
              intent, warmup,
+             call_height, call_target_m, show_after, ball_model, ball_temp_c,
              discarded, handedness,
              ball_speed_ms, launch_angle_deg, launch_direction_deg,
              backspin_rpm, sidespin_rpm, rollspin_rpm,
@@ -287,7 +302,7 @@ export function createDataStore(
              carry_m, total_m, apex_m, descent_deg, flight_time_s, offline_m,
              curve_m, rollout_m, landing_x_m, landing_z_m, flight_path_json,
              raw_json
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           params,
         );
       } catch (err) {
@@ -355,6 +370,30 @@ export function createDataStore(
         warmup ? 1 : 0,
         shotId,
       ]);
+    },
+
+    async setShotGuess(shotId, side, depth) {
+      await db.runAsync(
+        'UPDATE shots SET guess_side = ?, guess_depth = ? WHERE id = ?',
+        [side, depth, shotId],
+      );
+    },
+
+    async setPracticeDayTag(day, tag) {
+      await db.runAsync(
+        `INSERT INTO practice_days (day, day_tag, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(day) DO UPDATE SET day_tag = excluded.day_tag,
+           updated_at = excluded.updated_at`,
+        [day, tag, now()],
+      );
+    },
+
+    async getPracticeDayTag(day) {
+      const row = await db.getFirstAsync<{ day_tag: string | null }>(
+        'SELECT day_tag FROM practice_days WHERE day = ?',
+        [day],
+      );
+      return row?.day_tag ? DayTagSchema.parse(row.day_tag) : null;
     },
 
     async listShots(sessionId) {

@@ -278,9 +278,7 @@ export const MIGRATIONS: Migration[] = [
       // before v10 and anything imported from the phone are legitimately
       // unfocused, and the club may be archived later. Plain ALTER — same
       // crash-window trade-off as v2–v4/v6/v8.
-      await db.execAsync(
-        'ALTER TABLE sessions ADD COLUMN focus_club_id TEXT;',
-      );
+      await db.execAsync('ALTER TABLE sessions ADD COLUMN focus_club_id TEXT;');
     },
   },
   {
@@ -386,7 +384,34 @@ export const MIGRATIONS: Migration[] = [
       // read like a ~11 mm heel one), so the reader was removed and its
       // column goes with it rather than sit there holding numbers that look
       // like data and aren't. INSIGHTS_STATUS.md keeps what was learned.
-      await db.execAsync('ALTER TABLE impact_frames DROP COLUMN strike_toe_mm;');
+      await db.execAsync(
+        'ALTER TABLE impact_frames DROP COLUMN strike_toe_mm;',
+      );
+    },
+  },
+  {
+    version: 16,
+    async up(db) {
+      // The training design (section 10 rows 5, 6 and 10): the full call
+      // (intent stays its shape), the golfer's guess, when the ball's numbers
+      // show, and the ball model and temperature. Defaults make every older
+      // shot a stock call with no target that showed straight away.
+      // A practice day's normal/off tag lives in its own table, keyed on the
+      // local date. Plain ALTERs — same crash-window trade-off as v12.
+      await db.execAsync(`
+        ALTER TABLE shots ADD COLUMN call_height TEXT NOT NULL DEFAULT 'stock';
+        ALTER TABLE shots ADD COLUMN call_target_m REAL;
+        ALTER TABLE shots ADD COLUMN guess_side TEXT;
+        ALTER TABLE shots ADD COLUMN guess_depth TEXT;
+        ALTER TABLE shots ADD COLUMN show_after TEXT NOT NULL DEFAULT 'ball';
+        ALTER TABLE shots ADD COLUMN ball_model TEXT;
+        ALTER TABLE shots ADD COLUMN ball_temp_c REAL;
+        CREATE TABLE IF NOT EXISTS practice_days (
+          day TEXT PRIMARY KEY,
+          day_tag TEXT,
+          updated_at INTEGER NOT NULL
+        );
+      `);
     },
   },
 ];

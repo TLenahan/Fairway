@@ -6,12 +6,19 @@
 import type { StrikeGuess } from '@golf/analytics';
 import type { InsightsWire } from '@golf/insights';
 import {
+  ActiveCall,
   AnalysisVerdict,
+  BallInUse,
+  CallHeight,
   Club,
+  DayTag,
   DiscoveredDevice,
   Environment,
+  GuessDepth,
+  GuessSide,
   Session,
   ShotIntent,
+  ShowAfter,
   WristDevice,
 } from '@golf/types';
 
@@ -97,6 +104,13 @@ export interface ShotRowDto {
   hasWrist: boolean;
   intent: ShotIntent;
   warmup: boolean;
+  callHeight: CallHeight;
+  callTargetM: number | null;
+  guessSide: GuessSide | null;
+  guessDepth: GuessDepth | null;
+  showAfter: ShowAfter;
+  ballModel: string | null;
+  ballTempC: number | null;
 }
 
 export interface HubSnapshot {
@@ -106,6 +120,10 @@ export interface HubSnapshot {
   session: Session | null;
   activeClubId: string | null;
   activeIntent: ShotIntent;
+  activeCall: ActiveCall;
+  showAfter: ShowAfter;
+  ball: BallInUse;
+  dayTag: DayTag | null;
   clubs: Club[];
   shots: ShotRowDto[];
   wristConnection: string;
@@ -124,6 +142,16 @@ export type HubCommand =
   | { cmd: 'endSession' }
   | { cmd: 'selectClub'; clubId: string }
   | { cmd: 'setActiveIntent'; intent: ShotIntent }
+  | { cmd: 'setActiveCall'; call: ActiveCall }
+  | { cmd: 'setShowAfter'; showAfter: ShowAfter }
+  | { cmd: 'setBall'; ball: BallInUse }
+  | {
+      cmd: 'setShotGuess';
+      shotId: string;
+      side: GuessSide | null;
+      depth: GuessDepth | null;
+    }
+  | { cmd: 'setDayTag'; tag: DayTag | null }
   | { cmd: 'startWristScan' }
   | { cmd: 'stopWristScan' }
   | { cmd: 'connectWrist'; deviceId: string }

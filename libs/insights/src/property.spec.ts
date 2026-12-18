@@ -1,7 +1,11 @@
 import { certify, computeDispersionBaseline } from './baselines';
 import { DEFAULT_INSIGHTS_CONFIG } from './config';
 import { detectFindings } from './findings';
-import { generateSyntheticShots, mulberry32, SyntheticBucketSpec } from './synthetic';
+import {
+  generateSyntheticShots,
+  mulberry32,
+  SyntheticBucketSpec,
+} from './synthetic';
 import { collectBucket, InsightShot } from './types';
 
 /**
@@ -200,7 +204,10 @@ describe('property: untagged quarantine', () => {
   });
 
   it('untagged buckets produce null dispersion baselines', () => {
-    const baseline = computeDispersionBaseline(collectBucket(shots, key), config);
+    const baseline = computeDispersionBaseline(
+      collectBucket(shots, key),
+      config,
+    );
     expect(baseline).toBeNull();
   });
 });

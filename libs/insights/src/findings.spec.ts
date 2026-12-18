@@ -2,7 +2,16 @@ import { DEFAULT_INSIGHTS_CONFIG } from './config';
 import { detectFindings, labelFailureModes } from './findings';
 import { InsightShot } from './types';
 
-const config = DEFAULT_INSIGHTS_CONFIG;
+// These scenarios build great and bad shots from the fixed (provisional)
+// great-shot limits, so they keep those limits however big a bucket gets.
+// great.spec.ts covers the limits taken from the golfer's own shots.
+const config = {
+  ...DEFAULT_INSIGHTS_CONFIG,
+  greatShot: {
+    ...DEFAULT_INSIGHTS_CONFIG.greatShot,
+    ownBaselineMinShots: Number.POSITIVE_INFINITY,
+  },
+};
 
 let counter = 0;
 
@@ -51,36 +60,60 @@ function buildShot(overrides: Partial<InsightShot> = {}): InsightShot {
 
 describe('labelFailureModes', () => {
   it('pull: start line below corridor lo minus margin (righty stock: < -4)', () => {
-    expect(labelFailureModes(buildShot({ launchDirDeg: -4.5 }), null, config)).toEqual(['pull']);
+    expect(
+      labelFailureModes(buildShot({ launchDirDeg: -4.5 }), null, config),
+    ).toEqual(['pull']);
     // within the margin band: corridor edge -3, margin 1
-    expect(labelFailureModes(buildShot({ launchDirDeg: -3.5 }), null, config)).toEqual([]);
+    expect(
+      labelFailureModes(buildShot({ launchDirDeg: -3.5 }), null, config),
+    ).toEqual([]);
     // exactly at lo - margin is not beyond it
-    expect(labelFailureModes(buildShot({ launchDirDeg: -4 }), null, config)).toEqual([]);
+    expect(
+      labelFailureModes(buildShot({ launchDirDeg: -4 }), null, config),
+    ).toEqual([]);
   });
 
   it('push: start line above corridor hi plus margin (righty stock: > 4)', () => {
-    expect(labelFailureModes(buildShot({ launchDirDeg: 4.5 }), null, config)).toEqual(['push']);
-    expect(labelFailureModes(buildShot({ launchDirDeg: 4 }), null, config)).toEqual([]);
+    expect(
+      labelFailureModes(buildShot({ launchDirDeg: 4.5 }), null, config),
+    ).toEqual(['push']);
+    expect(
+      labelFailureModes(buildShot({ launchDirDeg: 4 }), null, config),
+    ).toEqual([]);
   });
 
   it('pull/push mirror through the corridor for left-handers (fade: [-6,-0.5] -> [0.5,6])', () => {
     const lefty = (o: Partial<InsightShot>) =>
       buildShot({ handedness: 'left', intent: 'fade', ...o });
-    expect(labelFailureModes(lefty({ launchDirDeg: 7.5 }), null, config)).toEqual(['push']);
-    expect(labelFailureModes(lefty({ launchDirDeg: -1 }), null, config)).toEqual(['pull']);
-    expect(labelFailureModes(lefty({ launchDirDeg: 3 }), null, config)).toEqual([]);
+    expect(
+      labelFailureModes(lefty({ launchDirDeg: 7.5 }), null, config),
+    ).toEqual(['push']);
+    expect(
+      labelFailureModes(lefty({ launchDirDeg: -1 }), null, config),
+    ).toEqual(['pull']);
+    expect(labelFailureModes(lefty({ launchDirDeg: 3 }), null, config)).toEqual(
+      [],
+    );
   });
 
   it('over-curve: stock (either direction) flags any curve beyond overCurveM', () => {
-    expect(labelFailureModes(buildShot({ curveM: 12.5 }), null, config)).toEqual(['over-curve']);
-    expect(labelFailureModes(buildShot({ curveM: -12.5 }), null, config)).toEqual(['over-curve']);
-    expect(labelFailureModes(buildShot({ curveM: 11 }), null, config)).toEqual([]);
+    expect(
+      labelFailureModes(buildShot({ curveM: 12.5 }), null, config),
+    ).toEqual(['over-curve']);
+    expect(
+      labelFailureModes(buildShot({ curveM: -12.5 }), null, config),
+    ).toEqual(['over-curve']);
+    expect(labelFailureModes(buildShot({ curveM: 11 }), null, config)).toEqual(
+      [],
+    );
   });
 
   it('over-curve: shaped intents only flag curve in the intended direction', () => {
     const draw = (o: Partial<InsightShot>) =>
       buildShot({ intent: 'draw', launchDirDeg: 2, ...o });
-    expect(labelFailureModes(draw({ curveM: -13 }), null, config)).toEqual(['over-curve']);
+    expect(labelFailureModes(draw({ curveM: -13 }), null, config)).toEqual([
+      'over-curve',
+    ]);
     // over-curved the WRONG way is not 'over-curve' (and |13| >= underCurveM)
     expect(labelFailureModes(draw({ curveM: 13 }), null, config)).toEqual([]);
   });
@@ -89,18 +122,28 @@ describe('labelFailureModes', () => {
     const leftyFade = (o: Partial<InsightShot>) =>
       buildShot({ handedness: 'left', intent: 'fade', launchDirDeg: 2, ...o });
     // righty fade curves right; lefty fade curves left (curveM < 0)
-    expect(labelFailureModes(leftyFade({ curveM: -15 }), null, config)).toEqual(['over-curve']);
-    expect(labelFailureModes(leftyFade({ curveM: 15 }), null, config)).toEqual([]);
+    expect(labelFailureModes(leftyFade({ curveM: -15 }), null, config)).toEqual(
+      ['over-curve'],
+    );
+    expect(labelFailureModes(leftyFade({ curveM: 15 }), null, config)).toEqual(
+      [],
+    );
   });
 
   it('under-curve: draw/fade whose curve magnitude stayed under underCurveM', () => {
     const draw = (o: Partial<InsightShot>) =>
       buildShot({ intent: 'draw', launchDirDeg: 2, ...o });
-    expect(labelFailureModes(draw({ curveM: -1 }), null, config)).toEqual(['under-curve']);
-    expect(labelFailureModes(draw({ curveM: 1.5 }), null, config)).toEqual(['under-curve']);
+    expect(labelFailureModes(draw({ curveM: -1 }), null, config)).toEqual([
+      'under-curve',
+    ]);
+    expect(labelFailureModes(draw({ curveM: 1.5 }), null, config)).toEqual([
+      'under-curve',
+    ]);
     expect(labelFailureModes(draw({ curveM: -5 }), null, config)).toEqual([]);
     // stock never under-curves
-    expect(labelFailureModes(buildShot({ curveM: 0 }), null, config)).toEqual([]);
+    expect(labelFailureModes(buildShot({ curveM: 0 }), null, config)).toEqual(
+      [],
+    );
   });
 
   it('curve modes are skipped entirely when curveM is null', () => {
@@ -109,19 +152,35 @@ describe('labelFailureModes', () => {
   });
 
   it('low-smash: below ceiling * lowSmashFactor (wedge: < 1.125)', () => {
-    expect(labelFailureModes(buildShot({ smash: 1.12 }), null, config)).toEqual(['low-smash']);
-    expect(labelFailureModes(buildShot({ smash: 1.13 }), null, config)).toEqual([]);
-    expect(labelFailureModes(buildShot({ smash: null }), null, config)).toEqual([]);
+    expect(labelFailureModes(buildShot({ smash: 1.12 }), null, config)).toEqual(
+      ['low-smash'],
+    );
+    expect(labelFailureModes(buildShot({ smash: 1.13 }), null, config)).toEqual(
+      [],
+    );
+    expect(labelFailureModes(buildShot({ smash: null }), null, config)).toEqual(
+      [],
+    );
   });
 
   it('short/long: carry outside +/- carryFraction of the bucket median', () => {
-    expect(labelFailureModes(buildShot({ carryM: 91 }), 100, config)).toEqual(['short']);
-    expect(labelFailureModes(buildShot({ carryM: 109 }), 100, config)).toEqual(['long']);
+    expect(labelFailureModes(buildShot({ carryM: 91 }), 100, config)).toEqual([
+      'short',
+    ]);
+    expect(labelFailureModes(buildShot({ carryM: 109 }), 100, config)).toEqual([
+      'long',
+    ]);
     // exactly at the band edge is inside
-    expect(labelFailureModes(buildShot({ carryM: 92 }), 100, config)).toEqual([]);
-    expect(labelFailureModes(buildShot({ carryM: 108 }), 100, config)).toEqual([]);
+    expect(labelFailureModes(buildShot({ carryM: 92 }), 100, config)).toEqual(
+      [],
+    );
+    expect(labelFailureModes(buildShot({ carryM: 108 }), 100, config)).toEqual(
+      [],
+    );
     // no median -> no verdict
-    expect(labelFailureModes(buildShot({ carryM: 50 }), null, config)).toEqual([]);
+    expect(labelFailureModes(buildShot({ carryM: 50 }), null, config)).toEqual(
+      [],
+    );
   });
 
   it('untagged intent skips corridor modes but still labels the rest', () => {
@@ -132,12 +191,19 @@ describe('labelFailureModes', () => {
       smash: 1.0,
       carryM: 80,
     });
-    expect(labelFailureModes(shot, 100, config)).toEqual(['low-smash', 'short']);
+    expect(labelFailureModes(shot, 100, config)).toEqual([
+      'low-smash',
+      'short',
+    ]);
   });
 
   it('a shot can carry several modes, in canonical order', () => {
     const shot = buildShot({ launchDirDeg: -6, smash: 1.0, carryM: 80 });
-    expect(labelFailureModes(shot, 100, config)).toEqual(['pull', 'low-smash', 'short']);
+    expect(labelFailureModes(shot, 100, config)).toEqual([
+      'pull',
+      'low-smash',
+      'short',
+    ]);
   });
 });
 
@@ -151,7 +217,10 @@ describe('labelFailureModes', () => {
 /** wristExtPeakDown base: mean 10, sample variance 2/3, sd sqrt(2/3). */
 const WRIST_BASE = [9, 10, 11, 9, 10, 11, 9, 10, 11, 10];
 
-function greatSet(clubId: string, category: InsightShot['clubCategory']): InsightShot[] {
+function greatSet(
+  clubId: string,
+  category: InsightShot['clubCategory'],
+): InsightShot[] {
   return WRIST_BASE.map((w, i) =>
     buildShot({
       clubId,
@@ -228,10 +297,20 @@ describe('detectFindings', () => {
     // great distribution exactly. Full set: d ~ 1.38, p ~ 0.048 — both gates
     // pass — but removing the first day leaves d = 0, so it must be killed.
     const badA = [18, 18.5, 19, 19.5, 20].map((w, i) =>
-      buildShot({ practiceDay: '2026-12-03', smash: 1.0, ts: 6000 + i, wristExtPeakDown: w }),
+      buildShot({
+        practiceDay: '2026-12-03',
+        smash: 1.0,
+        ts: 6000 + i,
+        wristExtPeakDown: w,
+      }),
     );
     const badB = [9, 9.5, 10, 10.5, 11].map((w, i) =>
-      buildShot({ practiceDay: '2026-12-04', smash: 1.0, ts: 7000 + i, wristExtPeakDown: w }),
+      buildShot({
+        practiceDay: '2026-12-04',
+        smash: 1.0,
+        ts: 7000 + i,
+        wristExtPeakDown: w,
+      }),
     );
     expect(detectFindings([...great, ...badA, ...badB], config)).toEqual([]);
   });
@@ -242,10 +321,9 @@ describe('detectFindings', () => {
   });
 
   it('untagged shots are quarantined even with extreme values', () => {
-    const shots = [
-      ...greatSet('pw', 'wedge'),
-      ...badSet('pw', 'wedge', 8),
-    ].map((s) => ({ ...s, intent: 'untagged' as const }));
+    const shots = [...greatSet('pw', 'wedge'), ...badSet('pw', 'wedge', 8)].map(
+      (s) => ({ ...s, intent: 'untagged' as const }),
+    );
     expect(detectFindings(shots, config)).toEqual([]);
   });
 

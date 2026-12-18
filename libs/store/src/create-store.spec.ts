@@ -5,13 +5,18 @@ import {
   ClipSync,
   Club,
   DataStore,
+  DayTag,
+  DEFAULT_SHOT_TAGS,
   DrillRep,
   FlightModel,
   FlightResult,
+  GuessDepth,
+  GuessSide,
   MeasuredShot,
   MonitorService,
   MonitorServiceEvents,
   Session,
+  ShotCaptureTags,
   ShotIntent,
   ShotRecord,
   WristService,
@@ -188,7 +193,7 @@ class FakeData implements DataStore {
     clubId: string,
     m: MeasuredShot,
     flight: FlightResult | null,
-    opts?: { intent?: ShotIntent; warmup?: boolean },
+    opts?: ShotCaptureTags,
   ): Promise<ShotRecord> {
     const record: ShotRecord = {
       id: `shot-${this.nextId++}`,
@@ -197,6 +202,8 @@ class FakeData implements DataStore {
       shotGuid: m.shotGuid,
       capturedAt: 3,
       discarded: false,
+      ...DEFAULT_SHOT_TAGS,
+      ...opts,
       intent: opts?.intent ?? 'untagged',
       warmup: opts?.warmup ?? false,
       measured: m,
@@ -220,6 +227,24 @@ class FakeData implements DataStore {
     const shot = this.shots.find((s) => s.id === shotId);
     if (!shot) throw new Error('missing');
     shot.warmup = warmup;
+  }
+  async setShotGuess(
+    shotId: string,
+    side: GuessSide | null,
+    depth: GuessDepth | null,
+  ): Promise<void> {
+    const shot = this.shots.find((s) => s.id === shotId);
+    if (!shot) throw new Error('missing');
+    shot.guessSide = side;
+    shot.guessDepth = depth;
+  }
+  dayTags = new Map<string, DayTag>();
+  async setPracticeDayTag(day: string, tag: DayTag | null): Promise<void> {
+    if (tag) this.dayTags.set(day, tag);
+    else this.dayTags.delete(day);
+  }
+  async getPracticeDayTag(day: string): Promise<DayTag | null> {
+    return this.dayTags.get(day) ?? null;
   }
   async listShots(): Promise<ShotRecord[]> {
     return this.shots;
@@ -487,7 +512,12 @@ describe('createFairwayStore', () => {
     await club('Driver', 'driver');
     const sevenIron = await club('7 Iron', 'iron');
     const env = { altitudeM: 1849, temperatureC: null, presetName: null };
-    await data.createSession({ name: null, notes: null, startedAt: 1, environment: env });
+    await data.createSession({
+      name: null,
+      notes: null,
+      startedAt: 1,
+      environment: env,
+    });
     await data.createSession({
       name: null,
       notes: null,
@@ -761,6 +791,51 @@ describe('createFairwayStore — intent & warmup', () => {
     expect(store.getState().sessionShots[0].intent).toBe('draw');
     expect(store.getState().sessionShots[0].warmup).toBe(true);
   });
+
+  it('stamps the full call, show-after and ball on each ball, and keeps the guess', async () => {
+    const { monitor, data, store } = build();
+    await withActiveIron(store);
+    store.getState().setActiveIntent('draw');
+    store.getState().setActiveCall({ height: 'high', targetM: 128 });
+    store.getState().setShowAfter('visit');
+    store.getState().setBall({ model: 'Pro V1', tempC: 8 });
+
+    monitor.emit('shot', measuredFixture('g-1'));
+    await flush();
+    expect(data.shots[0]).toMatchObject({
+      intent: 'draw',
+      callHeight: 'high',
+      callTargetM: 128,
+      showAfter: 'visit',
+      ballModel: 'Pro V1',
+      ballTempC: 8,
+    });
+
+    const shot = store.getState().sessionShots[0];
+    await store.getState().setShotGuess(shot.id, 'right', 'long');
+    expect(data.shots[0]).toMatchObject({
+      guessSide: 'right',
+      guessDepth: 'long',
+    });
+    expect(store.getState().sessionShots[0]).toMatchObject({
+      guessSide: 'right',
+      guessDepth: 'long',
+    });
+  });
+
+  it("tags today's practice day and reads the tag back at session start", async () => {
+    const { data, store } = build();
+    await store.getState().setDayTag('off');
+    expect(store.getState().dayTag).toBe('off');
+    expect([...data.dayTags.values()]).toEqual(['off']);
+
+    store.setState({ dayTag: null });
+    await withActiveIron(store);
+    await store
+      .getState()
+      .startSession({ altitudeM: 0, temperatureC: null, presetName: null });
+    expect(store.getState().dayTag).toBe('off');
+  });
 });
 
 describe('createFairwayStore — wrist slice', () => {
@@ -788,9 +863,19 @@ describe('createFairwayStore — wrist slice', () => {
     const wrist = new FakeWrist();
     const { store } = build({ wrist });
     wrist.emit('connection', 'connected');
-    wrist.emit('hold', { tMs: 1000, heldMs: 900, requiredMs: 1500, armed: false });
+    wrist.emit('hold', {
+      tMs: 1000,
+      heldMs: 900,
+      requiredMs: 1500,
+      armed: false,
+    });
     expect(store.getState().wristHold?.heldMs).toBe(900);
-    wrist.emit('hold', { tMs: 1700, heldMs: 1600, requiredMs: 1500, armed: true });
+    wrist.emit('hold', {
+      tMs: 1700,
+      heldMs: 1600,
+      requiredMs: 1500,
+      armed: true,
+    });
     expect(store.getState().wristHold?.armed).toBe(true);
     wrist.emit('connection', 'disconnected');
     expect(store.getState().wristHold).toBeNull();

@@ -31,10 +31,16 @@ export type WeeklyTestVerdict = 'passed' | 'flagged' | 'cant-tell' | 'running';
  * wobble of a visit and of a day, as in A.3 (wobble split evenly between
  * day and visit).
  */
-function weekVariance(task: readonly number[], plain: PlainVisits, wobble: number): number {
+function weekVariance(
+  task: readonly number[],
+  plain: PlainVisits,
+  wobble: number,
+): number {
   const half = wobble ** 2 / 2;
   const plainBalls = plain.reduce((n, v) => n + v.length, 0);
-  return 1 / task.length + 2 * half + 1 / plainBalls + (2 * half) / plain.length;
+  return (
+    1 / task.length + 2 * half + 1 / plainBalls + (2 * half) / plain.length
+  );
 }
 
 /** Task balls minus that week's plain balls. */
@@ -43,11 +49,44 @@ const loss = (task: readonly number[], plain: PlainVisits): number =>
 
 const LOOKS_SECOND_TASK = [4, 8, 12];
 const LOOKS_PRESSURE = [4, 8];
+const LOOKS_PRESSURE_RETEST = [4];
 
-function verdictAt(m: number, s: number, agreed: number): 'passed' | 'flagged' | null {
+function verdictAt(
+  m: number,
+  s: number,
+  agreed: number,
+): 'passed' | 'flagged' | null {
   if (normalCdf((m + agreed / 2) / s) >= 0.9) return 'passed';
   if (m / s < -1.645) return 'flagged';
   return null;
+}
+
+/** Changed-shot loss beyond owned-shot loss, pooled; judged at `looks`. */
+function judgeAgainstOwned(
+  weeks: readonly SecondTaskWeek[],
+  agreed: number,
+  wobble: number,
+  looks: readonly number[],
+): WeeklyTestVerdict {
+  const last = looks[looks.length - 1];
+  let sum = 0;
+  let varSum = 0;
+  for (let w = 0; w < weeks.length; w += 1) {
+    const week = weeks[w];
+    sum +=
+      loss(week.changedTask, week.changedPlain) -
+      loss(week.ownedTask, week.ownedPlain);
+    varSum +=
+      weekVariance(week.changedTask, week.changedPlain, wobble) +
+      weekVariance(week.ownedTask, week.ownedPlain, wobble);
+    const count = w + 1;
+    if (looks.includes(count)) {
+      const verdict = verdictAt(sum / count, Math.sqrt(varSum) / count, agreed);
+      if (verdict) return verdict;
+      if (count === last) return 'cant-tell';
+    }
+  }
+  return 'running';
 }
 
 /**
@@ -57,28 +96,26 @@ function verdictAt(m: number, s: number, agreed: number): 'passed' | 'flagged' |
  * shot. No verdict by week 12 is recorded as "can't tell" and stops.
  * `wobble` is the club's day-to-day wobble in spreads, from its baseline.
  */
-export function judgeSecondTask(
+export const judgeSecondTask = (
   weeks: readonly SecondTaskWeek[],
   agreed: number,
   wobble: number,
-): WeeklyTestVerdict {
-  let sum = 0;
-  let varSum = 0;
-  for (let w = 0; w < weeks.length; w += 1) {
-    const week = weeks[w];
-    sum += loss(week.changedTask, week.changedPlain) - loss(week.ownedTask, week.ownedPlain);
-    varSum +=
-      weekVariance(week.changedTask, week.changedPlain, wobble) +
-      weekVariance(week.ownedTask, week.ownedPlain, wobble);
-    const count = w + 1;
-    if (LOOKS_SECOND_TASK.includes(count)) {
-      const verdict = verdictAt(sum / count, Math.sqrt(varSum) / count, agreed);
-      if (verdict) return verdict;
-      if (count === 12) return 'cant-tell';
-    }
-  }
-  return 'running';
-}
+): WeeklyTestVerdict =>
+  judgeAgainstOwned(weeks, agreed, wobble, LOOKS_SECOND_TASK);
+
+/**
+ * A pressure flag is re-tested for 4 weeks: the changed shot's pressured
+ * balls against 5 owned-shot balls a week under the same pressure, judged by
+ * the second-task rule at week 4 (section 12). A flag that holds puts the
+ * change back in the ranking. Here `changedTask`/`ownedTask` are the
+ * pressured balls.
+ */
+export const judgePressureRetest = (
+  weeks: readonly SecondTaskWeek[],
+  agreed: number,
+  wobble: number,
+): WeeklyTestVerdict =>
+  judgeAgainstOwned(weeks, agreed, wobble, LOOKS_PRESSURE_RETEST);
 
 /** One week of the pressure test. `rating` is the golfer's 0 to 10. */
 export interface PressureWeek {

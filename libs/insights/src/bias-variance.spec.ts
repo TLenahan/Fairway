@@ -51,10 +51,10 @@ const config: InsightsConfig = {
 
 describe('classifyBiasVariance', () => {
   it('is quarantined for untagged buckets', () => {
-    const bucket = collectBucket(
-      [makeShot({ intent: 'untagged' })],
-      { clubId: 'club-1', intent: 'untagged' },
-    );
+    const bucket = collectBucket([makeShot({ intent: 'untagged' })], {
+      clubId: 'club-1',
+      intent: 'untagged',
+    });
     expect(classifyBiasVariance(bucket, config)).toEqual([]);
   });
 
@@ -63,7 +63,9 @@ describe('classifyBiasVariance', () => {
     const values = [3, 4, 5, 4, 3, 5];
     const shots = values.map((v) => makeShot({ launchDirDeg: v }));
     const bucket = collectBucket(shots, key);
-    const entry = classifyBiasVariance(bucket, config).find((e) => e.metric === 'launchDirDeg');
+    const entry = classifyBiasVariance(bucket, config).find(
+      (e) => e.metric === 'launchDirDeg',
+    );
     expect(entry?.classification).toBe('bias');
     expect(entry?.meanOffset).toBeCloseTo(4, 5);
     expect(entry?.sigma).toBeCloseTo(Math.sqrt(0.8), 5);
@@ -74,23 +76,34 @@ describe('classifyBiasVariance', () => {
     const values = [-2, 3, -1, 2, -3, 1]; // mean = 0
     const shots = values.map((v) => makeShot({ launchDirDeg: v }));
     const bucket = collectBucket(shots, key);
-    const entry = classifyBiasVariance(bucket, config).find((e) => e.metric === 'launchDirDeg');
+    const entry = classifyBiasVariance(bucket, config).find(
+      (e) => e.metric === 'launchDirDeg',
+    );
     expect(entry?.classification).toBe('neutral');
     expect(entry?.meanOffset).toBeNull();
     expect(entry?.sigma).toBeNull();
   });
 
   it('treats an under-minShots outcome metric as neutral even with a huge offset', () => {
-    const shots = [makeShot({ launchDirDeg: 30 }), makeShot({ launchDirDeg: 30 })]; // n=2 < minShots(5)
+    const shots = [
+      makeShot({ launchDirDeg: 30 }),
+      makeShot({ launchDirDeg: 30 }),
+    ]; // n=2 < minShots(5)
     const bucket = collectBucket(shots, key);
-    const entry = classifyBiasVariance(bucket, config).find((e) => e.metric === 'launchDirDeg');
+    const entry = classifyBiasVariance(bucket, config).find(
+      (e) => e.metric === 'launchDirDeg',
+    );
     expect(entry?.classification).toBe('neutral');
   });
 
   it('treats a zero-sd non-zero offset as maximal bias without dividing by zero', () => {
-    const shots = Array.from({ length: 5 }, () => makeShot({ launchDirDeg: 6 }));
+    const shots = Array.from({ length: 5 }, () =>
+      makeShot({ launchDirDeg: 6 }),
+    );
     const bucket = collectBucket(shots, key);
-    const entry = classifyBiasVariance(bucket, config).find((e) => e.metric === 'launchDirDeg');
+    const entry = classifyBiasVariance(bucket, config).find(
+      (e) => e.metric === 'launchDirDeg',
+    );
     expect(entry?.classification).toBe('bias');
     expect(entry?.meanOffset).toBe(6);
     expect(entry?.sigma).toBe(0);
@@ -100,9 +113,13 @@ describe('classifyBiasVariance', () => {
     // |clubSpeedMs - median| reproduces |offlineM - median| exactly -> pearson = 1
     const clubSpeed = [30, 32, 34, 36, 38, 40]; // median 35, sd sqrt(14)
     const offline = [-5, -3, -1, 1, 3, 5]; // median 0
-    const shots = clubSpeed.map((v, i) => makeShot({ clubSpeedMs: v, offlineM: offline[i] }));
+    const shots = clubSpeed.map((v, i) =>
+      makeShot({ clubSpeedMs: v, offlineM: offline[i] }),
+    );
     const bucket = collectBucket(shots, key);
-    const entry = classifyBiasVariance(bucket, config).find((e) => e.metric === 'clubSpeedMs');
+    const entry = classifyBiasVariance(bucket, config).find(
+      (e) => e.metric === 'clubSpeedMs',
+    );
     expect(entry?.classification).toBe('variance-driver');
     expect(entry?.outcomeCorrelation).toBeCloseTo(1, 5);
     expect(entry?.sigma).toBeCloseTo(Math.sqrt(14), 5);
@@ -111,9 +128,13 @@ describe('classifyBiasVariance', () => {
 
   it('classifies a constant delivery metric (zero correlation, undefined direction) as neutral', () => {
     const offline = [-5, -3, -1, 1, 3, 5];
-    const shots = offline.map((o) => makeShot({ backspinRpm: 6000, offlineM: o }));
+    const shots = offline.map((o) =>
+      makeShot({ backspinRpm: 6000, offlineM: o }),
+    );
     const bucket = collectBucket(shots, key);
-    const entry = classifyBiasVariance(bucket, config).find((e) => e.metric === 'backspinRpm');
+    const entry = classifyBiasVariance(bucket, config).find(
+      (e) => e.metric === 'backspinRpm',
+    );
     expect(entry?.classification).toBe('neutral');
     expect(entry?.outcomeCorrelation).toBeNull();
     expect(entry?.sigma).toBeNull();
@@ -122,10 +143,14 @@ describe('classifyBiasVariance', () => {
   it('drops pairs where offlineM is null before correlating a delivery metric', () => {
     const clubSpeed = [30, 32, 34, 36, 38, 40];
     const offline: (number | null)[] = [-5, -3, -1, 1, 3, null];
-    const shots = clubSpeed.map((v, i) => makeShot({ clubSpeedMs: v, offlineM: offline[i] }));
+    const shots = clubSpeed.map((v, i) =>
+      makeShot({ clubSpeedMs: v, offlineM: offline[i] }),
+    );
     const bucket = collectBucket(shots, key);
     // only 5 non-null pairs remain, still >= minShots(5)
-    const entry = classifyBiasVariance(bucket, config).find((e) => e.metric === 'clubSpeedMs');
+    const entry = classifyBiasVariance(bucket, config).find(
+      (e) => e.metric === 'clubSpeedMs',
+    );
     expect(entry?.classification).not.toBeUndefined();
   });
 

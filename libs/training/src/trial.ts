@@ -50,7 +50,9 @@ function chanceUnder(data: TrialData, from: number, to: number): number {
 function chanceWorse(data: TrialData, from: number, to: number): number {
   const window = data.missReadings.slice(from, to);
   const v = variance(data.baselineMissReadings);
-  const se = Math.sqrt(v / window.length + v / data.baselineMissReadings.length);
+  const se = Math.sqrt(
+    v / window.length + v / data.baselineMissReadings.length,
+  );
   return normalCdf((mean(window) - mean(data.baselineMissReadings)) / se);
 }
 
@@ -73,20 +75,23 @@ export function judgeTrial(data: TrialData): TrialVerdict {
     return {
       status: 'stopped',
       day: 20,
-      reason: 'more likely than not that less than 40% of the move is there on mornings 16 to 20',
+      reason:
+        'more likely than not that less than 40% of the move is there on mornings 16 to 20',
     };
   }
   if (chanceWorse(data, 15, 20) <= 0.8) return { status: 'kept' };
   if (day < 30) {
     return {
       status: 'extended',
-      reason: '80% sure your typical miss is worse than baseline on mornings 16 to 20',
+      reason:
+        '80% sure your typical miss is worse than baseline on mornings 16 to 20',
     };
   }
   if (chanceWorse(data, 20, 30) > 0.8) {
     return {
       status: 'sent-back',
-      reason: 'still 80% sure your typical miss is worse than baseline on mornings 21 to 30',
+      reason:
+        'still 80% sure your typical miss is worse than baseline on mornings 21 to 30',
     };
   }
   return { status: 'kept' };

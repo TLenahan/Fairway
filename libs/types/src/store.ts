@@ -3,7 +3,15 @@ import { z } from 'zod';
 import { Club } from './club';
 import { DiscoveredDevice } from './device';
 import { DrillPlan, DrillRepFeedback, DrillRung } from './drill';
-import { ConnectionState, ShotIntent } from './enums';
+import {
+  CallHeight,
+  ConnectionState,
+  DayTag,
+  GuessDepth,
+  GuessSide,
+  ShotIntent,
+  ShowAfter,
+} from './enums';
 import { Environment, Session } from './session';
 import { MeasuredShot, ShotRecord } from './shot';
 import { WristConnectionState, WristDevice, WristHold } from './wrist';
@@ -30,12 +38,32 @@ export interface StartSessionOptions {
   focusClubId?: string;
 }
 
+/** The rest of the call stamped on each incoming ball; `activeIntent` is its
+    shape. A target carry of null = no target called. */
+export interface ActiveCall {
+  height: CallHeight;
+  targetM: number | null;
+}
+
+/** The ball in use, stamped on each shot; null = not said. */
+export interface BallInUse {
+  model: string | null;
+  tempC: number | null;
+}
+
+/** The ball every shot is tagged with unless changed (decision 11). */
+export const DEFAULT_BALL_MODEL = 'Pro V1x Left Dash';
+
 export interface ActiveSessionSlice {
   session: Session | null;
   activeClub: Club | null;
   /** intent stamped onto every incoming shot (Insights §6.1); starts at the
       session's defaultIntent, changeable mid-session via setActiveIntent */
   activeIntent: ShotIntent;
+  activeCall: ActiveCall;
+  /** when each new ball's numbers show: straight away, or after its visit */
+  showAfter: ShowAfter;
+  ball: BallInUse;
   startSession(env: Environment, opts?: StartSessionOptions): Promise<void>;
   endSession(): Promise<void>;
   /**
@@ -52,6 +80,19 @@ export interface ActiveSessionSlice {
   /** per-shot override / warmup re-tag — persists, then patches sessionShots */
   setShotIntent(shotId: string, intent: ShotIntent): Promise<void>;
   setShotWarmup(shotId: string, warmup: boolean): Promise<void>;
+  setActiveCall(call: ActiveCall): void;
+  setShowAfter(showAfter: ShowAfter): void;
+  setBall(ball: BallInUse): void;
+  /** the golfer's guess for a ball, before its numbers show */
+  setShotGuess(
+    shotId: string,
+    side: GuessSide | null,
+    depth: GuessDepth | null,
+  ): Promise<void>;
+  /** tag today's practice day (local date) normal or off; null clears it */
+  setDayTag(tag: DayTag | null): Promise<void>;
+  /** today's tag, as last read or set */
+  dayTag: DayTag | null;
 }
 
 /** Wrist sensor connection, mirrored into the store like ConnectionSlice.

@@ -1,21 +1,29 @@
 import { classifyRep, computeDrillPlan, swingMetrics } from '@golf/drill';
 import {
+  ActiveCall,
   ActiveSessionSlice,
+  BallInUse,
   Club,
   ConnectionSlice,
   DataStore,
+  DayTag,
+  DEFAULT_BALL_MODEL,
   DrillRep,
   DrillRung,
   DrillSlice,
   DrillState,
   Environment,
   FlightModel,
+  GuessDepth,
+  GuessSide,
   LaunchConditions,
   LiveSlice,
   MeasuredShot,
   MonitorService,
+  practiceDayOf,
   ShotIntent,
   ShotRecord,
+  ShowAfter,
   StartSessionOptions,
   WristService,
   WristShot,
@@ -95,6 +103,10 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     session: null,
     activeClub: null,
     activeIntent: 'stock',
+    activeCall: { height: 'stock', targetM: null },
+    showAfter: 'ball',
+    ball: { model: DEFAULT_BALL_MODEL, tempC: null },
+    dayTag: null,
     async startSession(env: Environment, opts: StartSessionOptions = {}) {
       const defaultIntent = opts.defaultIntent ?? 'stock';
       // A declared focus is ACTIVATED here, so the session's subject and the
@@ -111,7 +123,10 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         defaultIntent,
         focusClubId: opts.focusClubId ? club.id : null,
       });
-      set({ session, sessionShots: [], activeIntent: defaultIntent });
+      const dayTag = await data.getPracticeDayTag(
+        practiceDayOf(session.startedAt),
+      );
+      set({ session, sessionShots: [], activeIntent: defaultIntent, dayTag });
     },
     async endSession() {
       const current = get().session;
@@ -141,6 +156,31 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     },
     setActiveIntent(intent: ShotIntent) {
       set({ activeIntent: intent });
+    },
+    setActiveCall(call: ActiveCall) {
+      set({ activeCall: call });
+    },
+    setShowAfter(showAfter: ShowAfter) {
+      set({ showAfter });
+    },
+    setBall(ball: BallInUse) {
+      set({ ball });
+    },
+    async setShotGuess(
+      shotId: string,
+      side: GuessSide | null,
+      depth: GuessDepth | null,
+    ) {
+      await data.setShotGuess(shotId, side, depth);
+      set({
+        sessionShots: get().sessionShots.map((s) =>
+          s.id === shotId ? { ...s, guessSide: side, guessDepth: depth } : s,
+        ),
+      });
+    },
+    async setDayTag(tag: DayTag | null) {
+      await data.setPracticeDayTag(practiceDayOf(Date.now()), tag);
+      set({ dayTag: tag });
     },
     async setShotIntent(shotId: string, intent: ShotIntent) {
       await data.setShotIntent(shotId, intent);
@@ -252,7 +292,10 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       environment: getDefaultEnvironment(),
       focusClubId: null,
     });
-    set({ session, sessionShots: [] });
+    const dayTag = await data.getPracticeDayTag(
+      practiceDayOf(session.startedAt),
+    );
+    set({ session, sessionShots: [], dayTag });
     return session;
   }
 
@@ -376,9 +419,21 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     // Stamp the active intent at capture (Insights §6.1). Nothing is tagged
     // warmup: a visit is five or six balls, and its first balls are the data
     // (training design, section 10 row 2). The tag stays re-taggable by hand.
-    const record = await data.insertShot(session.id, club.id, measured, flight, {
-      intent: get().activeIntent,
-    });
+    const { activeIntent, activeCall, showAfter, ball } = get();
+    const record = await data.insertShot(
+      session.id,
+      club.id,
+      measured,
+      flight,
+      {
+        intent: activeIntent,
+        callHeight: activeCall.height,
+        callTargetM: activeCall.targetM,
+        showAfter,
+        ballModel: ball.model,
+        ballTempC: ball.tempC,
+      },
+    );
     set({
       lastShot: measured,
       sessionShots: [record, ...get().sessionShots],
@@ -453,7 +508,10 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
 
   /** Log a validated swing for the coach export's coverage. Isolated
       failure: a DB hiccup here must not cost the drill rep or the join. */
-  async function logWristSwing(sessionId: string, swing: WristShot): Promise<void> {
+  async function logWristSwing(
+    sessionId: string,
+    swing: WristShot,
+  ): Promise<void> {
     await data
       .insertWristSwing({
         sessionId,
