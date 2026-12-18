@@ -33,6 +33,7 @@ import {
   WarmUpWire,
   WedgeGameWire,
 } from './shared/protocol';
+import { STRAP_ON_FROM, strapOnState } from './strap-on';
 
 const DAY_MS = 86_400_000;
 
@@ -131,6 +132,7 @@ export class TrainingDay {
   // balls on past days and each session's balls once it has ended don't change
   private readonly endedBalls = new Map<string, number>();
   private warmUpCache: { key: string; value: WarmUpWire[] } | null = null;
+  private readonly shotCache = new Map<string, ShotRecord[]>();
   private offMorningCache: { key: string; checks: OffMorningCheck[] } | null =
     null;
 
@@ -171,7 +173,14 @@ export class TrainingDay {
     const plannedDays = planned.map((s) => practiceDayOf(s.startedAt));
     const day = programDayOf(today, plannedDays);
     const clubs = resolvePlanClubs(this.clubs, settings);
-    const plan = planDay(day, clubs, settings, focus);
+    const strapOn = await strapOnState(
+      planned,
+      (id) => this.shotsOf(id),
+      await this.data.getChoice(STRAP_ON_FROM),
+      today,
+      Math.floor(settings.checkBalls / 2),
+    );
+    const plan = planDay(day, clubs, settings, focus, strapOn.restrapToday);
     // the wedge game sets its visits' balls: test balls only when there is
     // a target from the last practice day to test
     const wedgeNote = wedge
@@ -322,6 +331,7 @@ export class TrainingDay {
                   day: plannedDays.includes(today) ? focus.day + 1 : focus.day,
                 }
               : null,
+            strapOn.verdict.status === 'running',
           )
         : null;
 
@@ -334,6 +344,7 @@ export class TrainingDay {
       setupPhoto: plan.setupPhoto,
       nextFrom,
       visitStats: stats,
+      strapOn: strapOn.verdict,
       offMorning: offMornings.today,
       offMorningsInWindow: offMornings.inWindow,
       workVisits: settings.workVisits,
@@ -359,6 +370,16 @@ export class TrainingDay {
     };
     if (generation === this.generation) this.current = next;
     return next;
+  }
+
+  /** A session's shots, kept once it has ended. */
+  private async shotsOf(sessionId: string): Promise<ShotRecord[]> {
+    const kept = this.shotCache.get(sessionId);
+    if (kept) return kept;
+    const shots = await this.data.listShots(sessionId);
+    const ended = (await this.data.getSession(sessionId))?.endedAt ?? null;
+    if (ended !== null) this.shotCache.set(sessionId, shots);
+    return shots;
   }
 
   /**

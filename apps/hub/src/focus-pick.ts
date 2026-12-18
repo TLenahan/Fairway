@@ -22,6 +22,8 @@ import {
   RankedMiss,
   Rng,
   SkillKind,
+  STRAP_ON_DAYS,
+  StrapOnVerdict,
   TRAINING_DEFAULTS,
   TrainingSettings,
   whatIfLaunches,
@@ -39,7 +41,8 @@ import {
 } from '@golf/types';
 import { mean } from '@golf/insights';
 
-import { StrokesWire } from './shared/protocol';
+import { LessonWaiting, StrokesWire } from './shared/protocol';
+import { STRAP_ON_FROM, strapOnState } from './strap-on';
 import { resolvePlanClubs } from './training-day';
 
 /** A cue is a few words you can hum (§3). */
@@ -103,8 +106,10 @@ export class FocusPick {
   /** the open focus; it may still be waiting for its first day */
   private focus: Focus | null = null;
   private key = '';
-  /** a lesson pick waiting for mornings after the lesson, and how many */
-  private pending: { date: string; needed: number } | null = null;
+  /** a lesson pick waiting, for what, and how many days more */
+  private pending: LessonWaiting | null = null;
+  /** the strap-on test: wrist moves wait for it to pass (§12) */
+  private strapOn: StrapOnVerdict = { status: 'running', counted: 0 };
   private computing: Promise<void> = Promise.resolve();
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -173,6 +178,7 @@ export class FocusPick {
         return;
       }
       const { sessions, shots } = await this.visits();
+      this.strapOn = await this.strapOnOf(sessions, shots);
       this.daysPlayed = new Set(
         sessions.map((s) => practiceDayOf(s.startedAt)),
       ).size;
@@ -296,17 +302,51 @@ export class FocusPick {
     await this.create(pick);
   }
 
+  private async strapOnOf(
+    sessions: readonly Session[],
+    shots: ReadonlyMap<string, ShotRecord[]>,
+  ): Promise<StrapOnVerdict> {
+    const state = await strapOnState(
+      sessions,
+      async (id) => shots.get(id) ?? [],
+      await this.data.getChoice(STRAP_ON_FROM),
+      practiceDayOf(this.now()),
+    );
+    return state.verdict;
+  }
+
   private async create(pick: PendingLesson): Promise<string | null> {
     const { input } = pick;
     const { sessions, shots } = await this.visits();
-    const all = morningsOf(input.clubId, input.move, sessions, shots);
     const lesson = input.lesson;
+    // a wrist move waits for the strap-on test, and is out while it fails
+    if (input.move === 'leadWrist') {
+      this.strapOn = await this.strapOnOf(sessions, shots);
+      if (this.strapOn.status === 'failed')
+        return 'Your wrist reading jumps when the sensor goes back on, by a spread or more: a wrist move can’t be a focus yet.';
+      if (this.strapOn.status === 'running') {
+        if (!lesson)
+          return `A wrist move waits for the strap-on test: ${this.strapOn.counted} of ${STRAP_ON_DAYS} days so far.`;
+        await this.data.setChoice(PENDING_LESSON, JSON.stringify(pick));
+        this.pending = {
+          date: lesson.date,
+          needed: STRAP_ON_DAYS - this.strapOn.counted,
+          waitingFor: 'strap-on',
+        };
+        return null;
+      }
+    }
+    const all = morningsOf(input.clubId, input.move, sessions, shots);
     const window = lesson
       ? lessonWindow(all, lesson.date, true)
       : { side: 'usual' as const, mornings: all };
     if (window.side === 'wait') {
       await this.data.setChoice(PENDING_LESSON, JSON.stringify(pick));
-      this.pending = { date: lesson?.date ?? '', needed: window.needed };
+      this.pending = {
+        date: lesson?.date ?? '',
+        needed: window.needed,
+        waitingFor: 'mornings',
+      };
       return null;
     }
     const baseline = focusBaseline(
@@ -381,6 +421,8 @@ export class FocusPick {
 
   wire(): StrokesWire | null {
     if (this.focus && !this.waiting()) return null;
+    const wristAllowed = (o: { move: Move }): boolean =>
+      o.move !== 'leadWrist' || this.strapOn.status === 'passed';
     const name = (id: string): string =>
       this.clubs.find((c) => c.id === id)?.name ?? '';
     const misses = (this.ranked ?? []).map((m) => {
@@ -399,7 +441,8 @@ export class FocusPick {
         share: m.share,
         value: m.value,
         balls: m.balls,
-        moves: m.moves.map((o) => {
+        // a wrist move is offered once the strap-on test passes
+        moves: m.moves.filter(wristAllowed).map((o) => {
           const mv = MOVES[o.move];
           return {
             move: o.move,
@@ -426,11 +469,15 @@ export class FocusPick {
             startedDay: this.focus.startedDay,
           }
         : null,
-      allMoves: (Object.keys(MOVES) as Move[]).map((move) => ({
-        move,
-        label: MOVES[move].label,
-        unit: MOVES[move].unit,
-      })),
+      allMoves: (Object.keys(MOVES) as Move[])
+        .filter(
+          (move) => move !== 'leadWrist' || this.strapOn.status !== 'failed',
+        )
+        .map((move) => ({
+          move,
+          label: MOVES[move].label,
+          unit: MOVES[move].unit,
+        })),
       cueMaxChars: CUE_MAX_CHARS,
       lessonWaiting: this.pending,
     };

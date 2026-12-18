@@ -158,3 +158,23 @@ describe('visit length and count (§12, 18 December)', () => {
     );
   });
 });
+
+describe('the re-strap in the morning check (§12, Wrist sensor)', () => {
+  const clubs = { iron: 'i7', driver: 'dr', third: [] };
+  it('splits the morning check in the first baseline, and past it while the strap-on test runs', () => {
+    expect(planDay(3, clubs).visits[0].restrapAfterBall).toBe(5);
+    expect(planDay(12, clubs).visits[0].restrapAfterBall).toBeNull();
+    expect(
+      planDay(12, clubs, undefined, null, true).visits[0].restrapAfterBall,
+    ).toBe(5);
+  });
+
+  it('splits whichever club is the morning club once a focus runs', () => {
+    const focus = { clubId: 'dr', day: 4, otherClubId: 'i7' };
+    const plan = planDay(14, clubs, undefined, focus, true);
+    expect(plan.visits[0]).toMatchObject({ clubId: 'dr', restrapAfterBall: 5 });
+    expect(
+      planDay(14, clubs, undefined, focus, false).visits[0].restrapAfterBall,
+    ).toBeNull();
+  });
+});

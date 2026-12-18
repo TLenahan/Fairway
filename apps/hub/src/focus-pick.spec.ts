@@ -278,6 +278,7 @@ describe('choosing a focus in the hub (§3, §12)', () => {
     expect(s.pick.wire()?.lessonWaiting).toEqual({
       date: '2027-01-07',
       needed: 4,
+      waitingFor: 'mornings',
     });
     for (let d = 10; d < 14; d += 1) {
       s.at(START + d * DAY);

@@ -9,6 +9,7 @@ import type {
   DayPhase,
   FocusNeed,
   PlannedVisit,
+  StrapOnVerdict,
   Verdict,
   VisitStats,
 } from '@golf/training';
@@ -231,6 +232,8 @@ export interface TrainingDayWire {
   offMorning: OffMorningWire | null;
   /** off mornings over the last 10 practice days */
   offMorningsInWindow: number;
+  /** the wrist sensor's strap-on test (§12, Wrist sensor) */
+  strapOn: StrapOnVerdict;
   /** your usual visit length and visits a day, over the last 10 days */
   visitStats: VisitStats;
   /** work visits a day: 3, or 2 once you chose the shorter day */
@@ -350,8 +353,16 @@ export interface StrokesWire {
   /** every move a coach can set a target for */
   allMoves: { move: Move; label: string; unit: string }[];
   cueMaxChars: number;
-  /** a lesson pick waiting for 10 mornings after the lesson (§12) */
-  lessonWaiting: { date: string; needed: number } | null;
+  /** a lesson pick waiting (§12) */
+  lessonWaiting: LessonWaiting | null;
+}
+
+/** What a lesson's first focus waits for, and how many days more. */
+export interface LessonWaiting {
+  date: string;
+  needed: number;
+  /** 10 mornings after the lesson, or the wrist sensor's strap-on test */
+  waitingFor: 'mornings' | 'strap-on';
 }
 
 /** A coach's lesson as entered (§12): its amount in shown units. */
@@ -513,6 +524,8 @@ export type HubCommand =
   | { cmd: 'setActiveIntent'; intent: ShotIntent }
   | { cmd: 'setActiveCall'; call: ActiveCall }
   | { cmd: 'setWorkVisits'; count: 2 | 3 }
+  /** you changed how the sensor goes on: measure the strap-on again */
+  | { cmd: 'measureStrapOnAgain' }
   | { cmd: 'setShowAfter'; showAfter: ShowAfter }
   | { cmd: 'setBall'; ball: BallInUse }
   | {

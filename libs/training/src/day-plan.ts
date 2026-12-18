@@ -126,6 +126,12 @@ export function planDay(
   clubs: PlanClubs,
   settings: TrainingSettings = TRAINING_DEFAULTS,
   focus: PlanFocus | null = null,
+  /**
+   * The morning check is hit as two halves with a re-strap between them
+   * until 10 days count for the strap-on test, past the first baseline if
+   * need be, whichever club is the morning club (§12, Wrist sensor).
+   */
+  restrapMorning: boolean = day <= settings.baselineDays,
 ): DayPlan {
   const phase: DayPhase =
     day <= settings.baselineDays ? 'baseline' : focus ? 'focus' : 'plain';
@@ -146,8 +152,10 @@ export function planDay(
     restrapAfterBall: restrap,
   });
 
+  const half = Math.floor(settings.checkBalls / 2);
+  const restrap = restrapMorning ? half : null;
   if (phase === 'focus' && focus) {
-    add(check(focus.clubId, settings.checkBalls, null));
+    add(check(focus.clubId, settings.checkBalls, restrap));
     const otherDay =
       focus.otherClubId !== null && isOtherClubDay(focus.day, settings);
     for (let w = 1; w <= settings.workVisits; w += 1) {
@@ -166,14 +174,7 @@ export function planDay(
       });
     }
   } else if (clubs.iron !== null) {
-    const half = Math.floor(settings.checkBalls / 2);
-    add(
-      check(
-        clubs.iron,
-        settings.checkBalls,
-        phase === 'baseline' ? half : null,
-      ),
-    );
+    add(check(clubs.iron, settings.checkBalls, restrap));
   }
   if (phase !== 'focus') {
     if (clubs.driver !== null)

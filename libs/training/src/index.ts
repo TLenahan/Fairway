@@ -16,3 +16,4 @@ export * from './weekly-tests';
 export * from './wedge-game';
 export * from './off-morning';
 export * from './lesson';
+export * from './strap-on';

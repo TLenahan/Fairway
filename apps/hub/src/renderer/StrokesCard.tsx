@@ -55,11 +55,13 @@ export function StrokesCard({
   const [cueB, setCueB] = useState('');
 
   if (strokes.lessonWaiting) {
-    const { date, needed } = strokes.lessonWaiting;
+    const { date, needed, waitingFor } = strokes.lessonWaiting;
     return (
       <section className="card dim">
-        Your lesson&rsquo;s focus waits for 10 mornings after the lesson on{' '}
-        {date}: {needed} to go. It starts the day after the last.
+        {waitingFor === 'mornings'
+          ? `Your lesson’s focus waits for 10 mornings after the lesson on ${date}: ${needed} to go.`
+          : `Your lesson’s wrist move waits for the strap-on test: ${needed} more ${needed === 1 ? 'day' : 'days'} that count.`}{' '}
+        It starts the day after.
       </section>
     );
   }

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { flightModel } from '@golf/flight-model';
 import { TRAINING_DEFAULTS } from '@golf/training';
-import { Environment, WristDevice } from '@golf/types';
+import { Environment, practiceDayOf, WristDevice } from '@golf/types';
 import { WebSocket, WebSocketServer } from 'ws';
 
 import { sweepClips } from './capture/clip-sweep';
@@ -28,6 +28,7 @@ import { FocusPick } from './focus-pick';
 import { Ladder } from './ladder';
 import { FocusWork } from './focus-work';
 import { buildSnapshot } from './snapshot';
+import { STRAP_ON_FROM } from './strap-on';
 import { TrainingDay, WORK_VISITS_CHOICE } from './training-day';
 import { WedgeGame } from './wedge-game';
 import {
@@ -477,6 +478,10 @@ export async function startHubServer(config: HubServerConfig): Promise<{
           visit.clubId,
         );
       }
+      case 'measureStrapOnAgain':
+        await services.data.setChoice(STRAP_ON_FROM, practiceDayOf(Date.now()));
+        await focusPick.refresh();
+        return refreshPlan();
       case 'setWorkVisits':
         await services.data.setChoice(
           WORK_VISITS_CHOICE,
