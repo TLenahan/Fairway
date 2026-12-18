@@ -5,6 +5,7 @@
 // so this file stays a pure contract.
 import type { StrikeGuess } from '@golf/analytics';
 import type { InsightsWire } from '@golf/insights';
+import type { DayPhase, PlannedVisit } from '@golf/training';
 import type { CalibrationProgress } from '@golf/wrist';
 import {
   ActiveCall,
@@ -117,6 +118,63 @@ export interface ShotRowDto {
   showAfter: ShowAfter;
   ballModel: string | null;
   ballTempC: number | null;
+  visitBall: number | null;
+  testBall: boolean;
+}
+
+export type VisitStatus = 'done' | 'now' | 'next' | 'later' | 'not-built';
+
+export interface PlannedVisitWire extends PlannedVisit {
+  clubName: string | null;
+  status: VisitStatus;
+}
+
+export type WarmUpMeasure = 'clubSpeed' | 'ballSpeed' | 'smash' | 'startLine';
+
+/** How many balls it takes to warm up, for one number (Tim, 17 December). */
+export interface WarmUpWire {
+  measure: WarmUpMeasure;
+  label: string;
+  /** the 7-iron and driver checks together */
+  warmedBy: number | null;
+  enough: boolean;
+  /** each early ball's gap from warmed up, in spreads; positive = worse */
+  gaps: { ball: number; gap: number }[];
+  byClub: { clubName: string; warmedBy: number | null; enough: boolean }[];
+}
+
+/** The day plan as the UI shows it (training design §1). */
+export interface TrainingDayWire {
+  /** practice day number since the program started */
+  day: number;
+  phase: DayPhase;
+  baselineDays: number;
+  /** practice days with planned visits that are over */
+  baselineDaysDone: number;
+  visits: PlannedVisitWire[];
+  setupPhoto: boolean;
+  /** the next visit may start from here (half an hour after the last); null = any time */
+  nextFrom: number | null;
+  /** steady ball count: today's limit, null with no history */
+  ballLimit: number | null;
+  ballsToday: number;
+  /** tomorrow's plan, shown once today is ended */
+  tomorrow: { day: number; visits: PlannedVisitWire[] } | null;
+  /** from the end of the baseline on; null before */
+  warmUp: WarmUpWire[] | null;
+}
+
+/** The planned visit being hit, ball by ball. */
+export interface ActiveVisitWire {
+  index: number;
+  kind: PlannedVisit['kind'];
+  balls: number | null;
+  /** balls hit so far (discarded ones don't count) */
+  ballsHit: number;
+  /** the next ball is a test ball: stock call, no cue */
+  nextIsTest: boolean;
+  /** take the wrist sensor off, strap it on again and recalibrate now */
+  restrapNow: boolean;
 }
 
 export interface HubSnapshot {
@@ -141,6 +199,9 @@ export interface HubSnapshot {
   environment: Environment;
   /** null when the hub runs without a wrist sensor */
   wristCalibration: WristCalibrationWire | null;
+  /** null until the plan is first worked out */
+  trainingDay: TrainingDayWire | null;
+  activeVisit: ActiveVisitWire | null;
 }
 
 /** The wrist calibration as the UI shows it. */
@@ -157,6 +218,7 @@ export type HubCommand =
   | { cmd: 'disconnectMini' }
   | { cmd: 'startSession'; intent?: ShotIntent; focusClubId?: string }
   | { cmd: 'endSession' }
+  | { cmd: 'startVisit'; index: number }
   | { cmd: 'endPracticeDay' }
   | { cmd: 'selectClub'; clubId: string }
   | { cmd: 'setActiveIntent'; intent: ShotIntent }

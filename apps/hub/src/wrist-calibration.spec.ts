@@ -1,6 +1,7 @@
 import {
-  ActiveSessionSlice,
+  DEFAULT_SHOT_TAGS,
   Session,
+  ShotRecord,
   WristCalibration,
   WristConnectionState,
   WristSample,
@@ -21,7 +22,9 @@ import {
   clearCalibrationAfterEachVisit,
   HubWristCalibration,
   SessionSource,
+  VisitState,
 } from './wrist-calibration';
+import { measuredShot } from './testing/measured';
 
 type Handlers = { [K in keyof WristServiceEvents]: WristServiceEvents[K][] };
 
@@ -177,21 +180,27 @@ describe('clearCalibrationAfterEachVisit', () => {
     environment: { altitudeM: 1981, temperatureC: null, presetName: null },
     defaultIntent: 'stock',
     focusClubId: null,
+    visitKind: null,
+    visitIndex: null,
     createdAt: 1,
   };
   function fakeStore(): SessionSource & {
-    set(next: Session | null): void;
+    set(next: Session | null, patch?: Partial<VisitState>): void;
   } {
-    let state: Pick<ActiveSessionSlice, 'session'> = { session: null };
-    const listeners: ((s: Pick<ActiveSessionSlice, 'session'>) => void)[] = [];
+    let state: VisitState = {
+      session: null,
+      activeVisit: null,
+      sessionShots: [],
+    };
+    const listeners: ((s: VisitState) => void)[] = [];
     return {
       getState: () => state,
       subscribe(listener) {
         listeners.push(listener);
         return () => listeners.splice(listeners.indexOf(listener), 1);
       },
-      set(next) {
-        state = { session: next };
+      set(next, patch = {}) {
+        state = { ...state, session: next, ...patch };
         for (const l of [...listeners]) l(state);
       },
     };
@@ -217,4 +226,54 @@ describe('clearCalibrationAfterEachVisit', () => {
     expect(cal.state().calibratedAt).toBeNull();
     stop();
   });
+
+  it("clears it at the baseline 7-iron check's re-strap point, between its halves", () => {
+    const wrist = new FakeWrist();
+    const cal = new HubWristCalibration(
+      wrist,
+      () => undefined,
+      () => 1,
+    );
+    const store = fakeStore();
+    const stop = clearCalibrationAfterEachVisit(store, cal);
+    const activeVisit = {
+      kind: 'check' as const,
+      index: 1,
+      balls: 10,
+      testBalls: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      showAfter: 'visit' as const,
+      restrapAfterBall: 5,
+    };
+    calibrate(wrist, cal);
+    cal.closeCapture();
+    const ball = shotOf;
+    store.set(session, { activeVisit, sessionShots: [ball(1), ball(2)] });
+    expect(wrist.calibration).not.toBeNull();
+    store.set(session, {
+      sessionShots: [1, 2, 3, 4, 5].map(ball),
+    });
+    expect(wrist.calibration).toBeNull();
+    // recalibrated for the second half: ball 6 keeps it
+    calibrate(wrist, cal);
+    cal.closeCapture();
+    store.set(session, { sessionShots: [1, 2, 3, 4, 5, 6].map(ball) });
+    expect(wrist.calibration).not.toBeNull();
+    stop();
+  });
+
+  function shotOf(i: number): ShotRecord {
+    return {
+      id: `s-${i}`,
+      sessionId: 's-1',
+      clubId: '7i',
+      shotGuid: `g-${i}`,
+      capturedAt: i,
+      discarded: false,
+      intent: 'stock',
+      warmup: false,
+      ...DEFAULT_SHOT_TAGS,
+      measured: measuredShot(`g-${i}`),
+      flight: null,
+    };
+  }
 });

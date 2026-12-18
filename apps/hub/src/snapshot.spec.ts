@@ -77,6 +77,7 @@ describe('buildSnapshot', () => {
       clubs,
       wristCandidates: [],
       wristCalibration: null,
+      trainingDay: null,
       environment: ENVIRONMENT,
     }).shots;
 
@@ -108,6 +109,7 @@ describe('buildSnapshot', () => {
       clubs: await hub.services.data.listClubs(),
       wristCandidates: [],
       wristCalibration: null,
+      trainingDay: null,
       environment: ENVIRONMENT,
     });
     expect(count).toBeLessThan(MAX_SHOT_ROWS);

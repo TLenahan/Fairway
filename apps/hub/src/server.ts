@@ -16,6 +16,7 @@ import {
   SnapshotMessage,
 } from './shared/protocol';
 import { buildSnapshot } from './snapshot';
+import { TrainingDay } from './training-day';
 import {
   clearCalibrationAfterEachVisit,
   HubWristCalibration,
@@ -56,6 +57,7 @@ const CONTENT_TYPES: Record<string, string> = {
 const INSIGHTS_PATH = '/api/insights';
 const RECAPS_PATH = '/api/recaps';
 const RECAP_LIMIT = 5;
+const PLAN_REFRESH_MS = 5 * 60_000;
 
 export async function startHubServer(
   config: HubServerConfig,
@@ -72,6 +74,27 @@ export async function startHubServer(
   const unwatchVisits = wristCalibration
     ? clearCalibrationAfterEachVisit(services.store, wristCalibration)
     : () => undefined;
+
+  // The day plan: worked out again whenever a session starts or ends, the
+  // day is ended, and every few minutes so a new day turns over on its own.
+  const trainingDay = new TrainingDay(services.data, clubs);
+  const refreshPlan = (): void => {
+    trainingDay
+      .refresh(services.store.getState().dayEndedAt)
+      .then(() => pushSnapshots())
+      .catch((err: unknown) =>
+        console.error('[training] day plan failed', err),
+      );
+  };
+  await trainingDay.refresh(services.store.getState().dayEndedAt);
+  let planKey = '';
+  const unwatchPlan = services.store.subscribe((state) => {
+    const key = `${state.session?.id ?? ''}|${state.dayEndedAt ?? ''}`;
+    if (key === planKey) return;
+    planKey = key;
+    refreshPlan();
+  });
+  const planTimer = setInterval(refreshPlan, PLAN_REFRESH_MS);
 
   services.wrist?.on('device', (device) => {
     if (!wristCandidates.some((d) => d.id === device.id)) {
@@ -175,6 +198,7 @@ export async function startHubServer(
         wristCandidates,
         environment: config.environment,
         wristCalibration: wristCalibration?.state() ?? null,
+        trainingDay: trainingDay.wire(),
       }),
     };
     return JSON.stringify(message);
@@ -211,6 +235,22 @@ export async function startHubServer(
         });
       case 'endSession':
         return store.endSession();
+      case 'startVisit': {
+        const visit = trainingDay.visit(command.index);
+        if (!visit || !visit.available || visit.status === 'done') return;
+        return store.startVisit(
+          config.environment,
+          {
+            kind: visit.kind,
+            index: visit.index,
+            balls: visit.balls,
+            testBalls: visit.testBalls,
+            showAfter: visit.showAfter,
+            restrapAfterBall: visit.restrapAfterBall,
+          },
+          visit.clubId,
+        );
+      }
       case 'endPracticeDay': {
         const day = await store.endPracticeDay();
         if (day !== null) config.onPracticeDayEnd?.(day);
@@ -276,6 +316,8 @@ export async function startHubServer(
     async close(): Promise<void> {
       unsubscribe();
       unwatchVisits();
+      unwatchPlan();
+      clearInterval(planTimer);
       if (pushTimer) clearTimeout(pushTimer);
       wss.close();
       await new Promise<void>((resolve, reject) =>

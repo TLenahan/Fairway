@@ -3,8 +3,10 @@ import { FairwayState } from '@golf/store';
 import { Club, Environment, WristDevice } from '@golf/types';
 
 import {
+  ActiveVisitWire,
   HubSnapshot,
   ShotRowDto,
+  TrainingDayWire,
   WristCalibrationWire,
 } from './shared/protocol';
 
@@ -21,6 +23,23 @@ export interface SnapshotExtras {
   environment: Environment;
   /** null when the hub runs without a wrist sensor */
   wristCalibration: WristCalibrationWire | null;
+  trainingDay: TrainingDayWire | null;
+}
+
+/** The visit in progress: how far along, and what the next ball is. */
+export function activeVisitWire(state: FairwayState): ActiveVisitWire | null {
+  const visit = state.activeVisit;
+  if (!visit) return null;
+  const ballsHit = state.sessionShots.filter((s) => !s.discarded).length;
+  return {
+    index: visit.index,
+    kind: visit.kind,
+    balls: visit.balls,
+    ballsHit,
+    nextIsTest: visit.testBalls.includes(ballsHit + 1),
+    restrapNow:
+      visit.restrapAfterBall !== null && ballsHit === visit.restrapAfterBall,
+  };
 }
 
 export function buildSnapshot(
@@ -75,6 +94,8 @@ export function buildSnapshot(
         showAfter: shot.showAfter,
         ballModel: shot.ballModel,
         ballTempC: shot.ballTempC,
+        visitBall: shot.visitBall,
+        testBall: shot.testBall,
       };
     });
 
@@ -99,5 +120,7 @@ export function buildSnapshot(
     wristCandidates: extras.wristCandidates,
     environment: extras.environment,
     wristCalibration: extras.wristCalibration,
+    trainingDay: extras.trainingDay,
+    activeVisit: activeVisitWire(state),
   };
 }

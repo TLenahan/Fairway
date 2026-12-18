@@ -8,6 +8,7 @@ import {
   GuessDepth,
   GuessSide,
   ShotIntent,
+  VisitKind,
   ShowAfter,
 } from './enums';
 import { FlightResult } from './flight';
@@ -32,6 +33,8 @@ export interface ShotCaptureTags {
   showAfter?: ShowAfter;
   ballModel?: string | null;
   ballTempC?: number | null;
+  visitBall?: number | null;
+  testBall?: boolean;
 }
 
 /* ───────────────────────── persistence — WP2 public API ───────────────────────── */
@@ -48,10 +51,18 @@ export interface DataStore {
   createSession(
     input: Omit<
       Session,
-      'id' | 'createdAt' | 'endedAt' | 'defaultIntent' | 'focusClubId'
+      | 'id'
+      | 'createdAt'
+      | 'endedAt'
+      | 'defaultIntent'
+      | 'focusClubId'
+      | 'visitKind'
+      | 'visitIndex'
     > & {
       defaultIntent?: ShotIntent;
       focusClubId?: string | null;
+      visitKind?: VisitKind | null;
+      visitIndex?: number | null;
     },
   ): Promise<Session>;
   endSession(id: string): Promise<Session>;

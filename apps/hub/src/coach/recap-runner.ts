@@ -48,6 +48,9 @@ export async function runPracticeDayRecap(
     focusClubId: sessions.every((s) => s.focusClubId === last.focusClubId)
       ? last.focusClubId
       : null,
+    // the whole day, not one of its visits
+    visitKind: null,
+    visitIndex: null,
   };
   const sessionId = last.id;
 

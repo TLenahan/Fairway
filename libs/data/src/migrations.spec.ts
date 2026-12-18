@@ -5,7 +5,7 @@ describe('migration harness', () => {
   it('migrates a fresh database to the latest version', async () => {
     const db = openTestDatabase();
     const version = await runMigrations(db);
-    expect(version).toBe(16);
+    expect(version).toBe(17);
 
     const tables = await db.getAllAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
@@ -29,7 +29,7 @@ describe('migration harness', () => {
   it('is idempotent — re-running applies nothing', async () => {
     const db = openTestDatabase();
     await runMigrations(db);
-    await expect(runMigrations(db)).resolves.toBe(16);
+    await expect(runMigrations(db)).resolves.toBe(17);
     db.close();
   });
 
@@ -68,7 +68,7 @@ describe('migration harness', () => {
          '{}'
        )`,
     );
-    await expect(runMigrations(db)).resolves.toBe(16);
+    await expect(runMigrations(db)).resolves.toBe(17);
     const row = await db.getFirstAsync<{ curve_m: number | null }>(
       "SELECT curve_m FROM shots WHERE id = 'x1'",
     );
@@ -150,7 +150,7 @@ describe('migration harness', () => {
          97, 95, 95, 0, 95, 0, 0, 0, 0, '{}'
        )`,
     );
-    await expect(runMigrations(db)).resolves.toBe(16);
+    await expect(runMigrations(db)).resolves.toBe(17);
     const session = await db.getFirstAsync<{ default_intent: string }>(
       "SELECT default_intent FROM sessions WHERE id = 's1'",
     );
@@ -186,6 +186,17 @@ describe('migration harness', () => {
       ball_model: null,
       ball_temp_c: null,
     });
+    // v17: an older session is no planned visit; an older shot no test ball.
+    const visit = await db.getFirstAsync<{
+      visit_kind: string | null;
+      visit_index: number | null;
+    }>("SELECT visit_kind, visit_index FROM sessions WHERE id = 's1'");
+    expect(visit).toEqual({ visit_kind: null, visit_index: null });
+    const ball = await db.getFirstAsync<{
+      visit_ball: number | null;
+      test_ball: number;
+    }>("SELECT visit_ball, test_ball FROM shots WHERE id = 'x1'");
+    expect(ball).toEqual({ visit_ball: null, test_ball: 0 });
     db.close();
   });
 
@@ -220,7 +231,7 @@ describe('migration harness', () => {
          97, 95, 95, 0, 95, 0, 0, 0, 0, '{}', 1
        )`,
     );
-    await expect(runMigrations(db)).resolves.toBe(16);
+    await expect(runMigrations(db)).resolves.toBe(17);
     const shot = await db.getFirstAsync<{ warmup: number }>(
       "SELECT warmup FROM shots WHERE id = 'x1'",
     );
@@ -233,7 +244,10 @@ describe('migration harness', () => {
     await runMigrations(db);
     // as if v16 had added its columns and then died before the version bump
     await db.execAsync('PRAGMA user_version = 15');
-    await expect(runMigrations(db)).resolves.toBe(16);
+    await expect(runMigrations(db)).resolves.toBe(17);
+    // and v17 the same way
+    await db.execAsync('PRAGMA user_version = 16');
+    await expect(runMigrations(db)).resolves.toBe(17);
     db.close();
   });
 
@@ -396,7 +410,7 @@ describe('migration harness', () => {
     );
     expect(before).toEqual([]);
 
-    await expect(runMigrations(db)).resolves.toBe(16);
+    await expect(runMigrations(db)).resolves.toBe(17);
 
     const columns = await db.getAllAsync<{ name: string }>(
       'PRAGMA table_info(training_blocks)',
@@ -439,7 +453,7 @@ describe('migration harness', () => {
        VALUES ('s1', NULL, NULL, 100, 0, 'stock', 100)`,
     );
 
-    await expect(runMigrations(db)).resolves.toBe(16);
+    await expect(runMigrations(db)).resolves.toBe(17);
 
     // sessions that predate focus stay unfocused rather than being backfilled
     // with a guess — null is the honest value, and the coach is told so
@@ -472,7 +486,7 @@ describe('migration harness', () => {
     );
     expect(before).toEqual([]);
 
-    await expect(runMigrations(db)).resolves.toBe(16);
+    await expect(runMigrations(db)).resolves.toBe(17);
 
     const columns = await db.getAllAsync<{
       name: string;

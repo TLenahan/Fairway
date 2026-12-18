@@ -477,6 +477,40 @@ describe('createDataStore', () => {
     });
   });
 
+  it('keeps a planned visit on its session, and each ball its number and test flag', async () => {
+    const { store } = await build();
+    await seedDefaultClubs(store);
+    const [club] = await store.listClubs();
+    const visit = await store.createSession({
+      name: null,
+      notes: null,
+      startedAt: 1,
+      environment: env,
+      visitKind: 'check',
+      visitIndex: 2,
+    });
+    await store.insertShot(visit.id, club.id, measured('g-1'), null, {
+      visitBall: 1,
+      testBall: true,
+    });
+    const plain = await store.createSession({
+      name: null,
+      notes: null,
+      startedAt: 2,
+      environment: env,
+    });
+    expect(await store.getSession(visit.id)).toMatchObject({
+      visitKind: 'check',
+      visitIndex: 2,
+    });
+    expect(await store.getSession(plain.id)).toMatchObject({
+      visitKind: null,
+      visitIndex: null,
+    });
+    const [shot] = await store.listShots(visit.id);
+    expect(shot).toMatchObject({ visitBall: 1, testBall: true });
+  });
+
   it('tags a practice day normal or off and ends it, each without touching the other', async () => {
     const { store } = await build();
     expect(await store.getPracticeDay('2026-12-17')).toBeNull();

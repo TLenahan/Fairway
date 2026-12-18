@@ -134,6 +134,11 @@ export const ShotRecordSchema = z.object({
   // A null model is "unknown": every shot stored before the tag existed.
   ballModel: z.string().nullable().default(null),
   ballTempC: z.number().nullable().default(null),
+  // Its place in a planned visit (1-based), and whether it was a test ball:
+  // stock call, no cue, every one counts (§1). Null / false outside a
+  // planned visit.
+  visitBall: z.number().int().nullable().default(null),
+  testBall: z.boolean().default(false),
   measured: MeasuredShotSchema,
   flight: FlightResultSchema.nullable(), // null until flight-model runs
   // Wrist mechanics joined from @golf/wrist by impact-arrival time. Absent when
@@ -153,6 +158,8 @@ export const DEFAULT_SHOT_TAGS = {
   showAfter: 'ball',
   ballModel: null,
   ballTempC: null,
+  visitBall: null,
+  testBall: false,
 } satisfies Pick<
   ShotRecord,
   | 'callHeight'
@@ -162,4 +169,6 @@ export const DEFAULT_SHOT_TAGS = {
   | 'showAfter'
   | 'ballModel'
   | 'ballTempC'
+  | 'visitBall'
+  | 'testBall'
 >;

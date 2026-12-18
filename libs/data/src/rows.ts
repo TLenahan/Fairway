@@ -65,6 +65,8 @@ export interface SessionRow {
   env_preset: string | null;
   default_intent: string;
   focus_club_id: string | null;
+  visit_kind: string | null;
+  visit_index: number | null;
   created_at: number;
 }
 
@@ -82,6 +84,8 @@ export function mapSessionRow(row: SessionRow): Session {
     },
     defaultIntent: row.default_intent,
     focusClubId: row.focus_club_id,
+    visitKind: row.visit_kind,
+    visitIndex: row.visit_index,
     createdAt: row.created_at,
   });
 }
@@ -103,6 +107,8 @@ export interface ShotRow {
   show_after: string;
   ball_model: string | null;
   ball_temp_c: number | null;
+  visit_ball: number | null;
+  test_ball: number;
   handedness: string;
   // MEASURED (SI; NULL = not measured, never 0)
   ball_speed_ms: number;
@@ -170,6 +176,8 @@ export function mapShotRow(row: ShotRow): ShotRecord {
     showAfter: row.show_after,
     ballModel: row.ball_model,
     ballTempC: row.ball_temp_c,
+    visitBall: row.visit_ball,
+    testBall: row.test_ball === 1,
     measured: {
       shotGuid: row.shot_guid,
       handedness: row.handedness,

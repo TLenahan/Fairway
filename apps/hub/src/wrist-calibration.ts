@@ -1,4 +1,9 @@
-import { ActiveSessionSlice, WristSample, WristService } from '@golf/types';
+import {
+  ActiveSessionSlice,
+  LiveSlice,
+  WristSample,
+  WristService,
+} from '@golf/types';
 import { FlatRaiseCalibrator } from '@golf/wrist';
 
 import { WristCalibrationWire } from './shared/protocol';
@@ -99,26 +104,40 @@ export class HubWristCalibration {
 }
 
 /** The part of the store the visit watch needs. */
+export type VisitState = Pick<ActiveSessionSlice, 'session' | 'activeVisit'> &
+  Pick<LiveSlice, 'sessionShots'>;
+
 export interface SessionSource {
-  getState(): Pick<ActiveSessionSlice, 'session'>;
-  subscribe(
-    listener: (state: Pick<ActiveSessionSlice, 'session'>) => void,
-  ): () => void;
+  getState(): VisitState;
+  subscribe(listener: (state: VisitState) => void): () => void;
 }
+
+/** A planned visit's balls hit so far reached its re-strap point. */
+const atRestrap = (state: VisitState): boolean => {
+  const after = state.activeVisit?.restrapAfterBall ?? null;
+  return (
+    after !== null &&
+    state.sessionShots.filter((s) => !s.discarded).length === after
+  );
+};
 
 /**
  * Clear the calibration whenever a visit (a session) ends, so the next
- * visit starts uncalibrated (section 12: calibrate at every visit).
- * Returns the unsubscribe.
+ * visit starts uncalibrated (section 12: calibrate at every visit), and at a
+ * planned visit's re-strap point (the baseline's 7-iron check, between its
+ * two halves). Returns the unsubscribe.
  */
 export function clearCalibrationAfterEachVisit(
   store: SessionSource,
   calibration: Pick<HubWristCalibration, 'newVisit'>,
 ): () => void {
   let open = store.getState().session !== null;
+  let restrap = atRestrap(store.getState());
   return store.subscribe((state) => {
     const now = state.session !== null;
-    if (open && !now) calibration.newVisit();
+    const restrapNow = atRestrap(state);
+    if ((open && !now) || (restrapNow && !restrap)) calibration.newVisit();
     open = now;
+    restrap = restrapNow;
   });
 }

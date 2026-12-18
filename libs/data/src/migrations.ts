@@ -438,6 +438,41 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 17,
+    async up(db) {
+      // The day plan (training design §1): a session can be one of the day's
+      // planned visits, and each ball keeps its number in the visit and
+      // whether it was a test ball. Older sessions are no planned visit.
+      // Each column only if missing, so a crash part way through re-runs.
+      const has = async (table: string): Promise<Set<string>> =>
+        new Set(
+          (
+            await db.getAllAsync<{ name: string }>(
+              `SELECT name FROM pragma_table_info('${table}')`,
+            )
+          ).map((c) => c.name),
+        );
+      const sessions = await has('sessions');
+      if (!sessions.has('visit_kind')) {
+        await db.execAsync('ALTER TABLE sessions ADD COLUMN visit_kind TEXT;');
+      }
+      if (!sessions.has('visit_index')) {
+        await db.execAsync(
+          'ALTER TABLE sessions ADD COLUMN visit_index INTEGER;',
+        );
+      }
+      const shots = await has('shots');
+      if (!shots.has('visit_ball')) {
+        await db.execAsync('ALTER TABLE shots ADD COLUMN visit_ball INTEGER;');
+      }
+      if (!shots.has('test_ball')) {
+        await db.execAsync(
+          'ALTER TABLE shots ADD COLUMN test_ball INTEGER NOT NULL DEFAULT 0;',
+        );
+      }
+    },
+  },
 ];
 
 export async function runMigrations(db: SqlDatabase): Promise<number> {

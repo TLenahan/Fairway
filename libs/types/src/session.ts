@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { ShotIntentSchema } from './enums';
+import { ShotIntentSchema, VisitKindSchema } from './enums';
 
 export const EnvironmentSchema = z.object({
   altitudeM: z.number(),
@@ -29,6 +29,13 @@ export const SessionSchema = z.object({
    * sessions persisted before v10, and anything imported from the phone.
    */
   focusClubId: z.string().nullable().default(null),
+  /**
+   * The day plan's visit this session is (training design §1): its kind and
+   * its place in the day. Null for a session started by hand or by the first
+   * ball, and for every session before v17.
+   */
+  visitKind: VisitKindSchema.nullable().default(null),
+  visitIndex: z.number().int().nullable().default(null),
   createdAt: z.number(),
 });
 export type Session = z.infer<typeof SessionSchema>;

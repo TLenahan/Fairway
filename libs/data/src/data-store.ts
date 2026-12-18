@@ -144,13 +144,15 @@ export function createDataStore(
         ...input,
         defaultIntent: input.defaultIntent ?? 'stock',
         focusClubId: input.focusClubId ?? null,
+        visitKind: input.visitKind ?? null,
+        visitIndex: input.visitIndex ?? null,
         id: newId(),
         createdAt: now(),
         endedAt: null,
       };
       await db.runAsync(
-        `INSERT INTO sessions (id, name, notes, started_at, ended_at, altitude_m, temperature_c, env_preset, default_intent, focus_club_id, created_at)
-         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO sessions (id, name, notes, started_at, ended_at, altitude_m, temperature_c, env_preset, default_intent, focus_club_id, visit_kind, visit_index, created_at)
+         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           session.id,
           session.name,
@@ -161,6 +163,8 @@ export function createDataStore(
           session.environment.presetName,
           session.defaultIntent,
           session.focusClubId,
+          session.visitKind,
+          session.visitIndex,
           session.createdAt,
         ],
       );
@@ -238,6 +242,8 @@ export function createDataStore(
         showAfter: insertOpts?.showAfter ?? 'ball',
         ballModel: insertOpts?.ballModel ?? null,
         ballTempC: insertOpts?.ballTempC ?? null,
+        visitBall: insertOpts?.visitBall ?? null,
+        testBall: insertOpts?.testBall ?? false,
         measured: m,
         flight,
       };
@@ -255,6 +261,8 @@ export function createDataStore(
         record.showAfter,
         record.ballModel,
         record.ballTempC,
+        record.visitBall,
+        record.testBall ? 1 : 0,
         m.handedness,
         m.ball.speedMs,
         m.ball.launchAngleDeg,
@@ -301,6 +309,7 @@ export function createDataStore(
              id, session_id, club_id, shot_guid, captured_at, impact_timestamp,
              intent, warmup,
              call_height, call_target_m, show_after, ball_model, ball_temp_c,
+             visit_ball, test_ball,
              discarded, handedness,
              ball_speed_ms, launch_angle_deg, launch_direction_deg,
              backspin_rpm, sidespin_rpm, rollspin_rpm,
@@ -314,7 +323,7 @@ export function createDataStore(
              carry_m, total_m, apex_m, descent_deg, flight_time_s, offline_m,
              curve_m, rollout_m, landing_x_m, landing_z_m, flight_path_json,
              raw_json
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           params,
         );
       } catch (err) {

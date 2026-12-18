@@ -11,10 +11,10 @@ import { mean } from '@golf/insights';
  * oriented so a positive gap is worse. Comparing within a visit takes out
  * day-to-day wobble. The range is 90% either side.
  *
- * One curve is fitted through those gaps, the cold gap halving every so many
- * balls (least squares, weighted by visits), because single balls are too
- * noisy on 20 visits. "Warmed up by ball N" is the first ball whose fitted
- * gap is under a quarter of a spread. It is a report only: every check ball
+ * Single balls are too noisy on 20 visits, so the gaps are fitted together
+ * on the one thing known about warming up: a ball is never worse than the
+ * ball before it (least squares, weighted by visits). "Warmed up by ball N"
+ * is the first ball whose fitted gap is under a quarter of a spread. It is a report only: every check ball
  * still counts (section 10, rows 2 and 3). Not simulated in the design; the
  * quarter-spread line is a setting.
  */
@@ -35,18 +35,12 @@ export interface WarmUpBall {
   high: number;
   /** visits with a reading for this ball and enough warmed-up balls */
   visits: number;
-}
-
-export interface WarmUpCurveFit {
-  /** fitted gap at ball 1, spreads */
-  first: number;
-  /** balls for the gap to halve */
-  halfway: number;
+  /** the gap the warm-up fit gives this ball (never more than the ball before) */
+  fitted: number;
 }
 
 export interface WarmUpResult {
   balls: WarmUpBall[];
-  fit: WarmUpCurveFit | null;
   /**
    * First ball from which you are warmed up; null when the fitted gap is
    * still a quarter spread or more at the last ball before `settledFrom`, or
@@ -100,7 +94,7 @@ export function warmUpCurve(
   const enough =
     usableCount >= WARM_UP_MIN_VISITS &&
     [...spreads.values()].every((x) => x > 0);
-  if (!enough) return { balls: [], fit: null, warmedBy: null, enough: false };
+  if (!enough) return { balls: [], warmedBy: null, enough: false };
 
   const balls: WarmUpBall[] = [];
   for (let ball = 1; ball < settledFrom; ball += 1) {
@@ -120,45 +114,44 @@ export function warmUpCurve(
       low: gap - Z90 * se,
       high: gap + Z90 * se,
       visits: gaps.length,
+      fitted: gap,
     });
   }
 
-  const fit = fitHalving(balls);
-  let warmedBy: number | null = null;
-  for (let ball = 1; ball < settledFrom; ball += 1) {
-    if (fit.first * 0.5 ** ((ball - 1) / fit.halfway) < closeEnough) {
-      warmedBy = ball;
-      break;
-    }
-  }
-  return { balls, fit, warmedBy, enough: true };
+  const fit = nonIncreasingFit(balls);
+  const at = fit.findIndex((gap) => gap < closeEnough);
+  const warmedBy = at >= 0 ? balls[at].ball : balls.length === 0 ? 1 : null;
+  return {
+    balls: balls.map((b, i) => ({ ...b, fitted: fit[i] })),
+    warmedBy,
+    enough: true,
+  };
 }
 
-/** Halfway times tried, in balls. */
-const HALFWAYS = Array.from({ length: 200 }, (_, i) => 0.1 + i * 0.05);
-
-/** gap(ball) = first · 0.5^((ball − 1)/halfway), weighted least squares. */
-function fitHalving(balls: readonly WarmUpBall[]): WarmUpCurveFit {
-  let best: WarmUpCurveFit = { first: 0, halfway: 1 };
-  let bestError = Infinity;
-  for (const halfway of HALFWAYS) {
-    let gw = 0;
-    let ww = 0;
-    for (const b of balls) {
-      const w = 0.5 ** ((b.ball - 1) / halfway);
-      gw += b.visits * b.gap * w;
-      ww += b.visits * w * w;
-    }
-    const first = ww > 0 ? gw / ww : 0;
-    const error = balls.reduce(
-      (acc, b) =>
-        acc + b.visits * (b.gap - first * 0.5 ** ((b.ball - 1) / halfway)) ** 2,
-      0,
-    );
-    if (error < bestError) {
-      bestError = error;
-      best = { first, halfway };
+/**
+ * Weighted least-squares fit of a gap that never grows from one ball to the
+ * next (pool adjacent violators): warming up only ever helps. Unlike a
+ * smooth curve, it follows a sharp warm-up (two slow balls, then normal) as
+ * well as a slow one.
+ */
+function nonIncreasingFit(balls: readonly WarmUpBall[]): number[] {
+  const blocks: { value: number; weight: number; count: number }[] = [];
+  for (const b of balls) {
+    blocks.push({ value: b.gap, weight: b.visits, count: 1 });
+    while (
+      blocks.length > 1 &&
+      blocks[blocks.length - 2].value < blocks[blocks.length - 1].value
+    ) {
+      const last = blocks.pop();
+      const prev = blocks.pop();
+      if (!last || !prev) break;
+      const weight = prev.weight + last.weight;
+      blocks.push({
+        value: (prev.value * prev.weight + last.value * last.weight) / weight,
+        weight,
+        count: prev.count + last.count,
+      });
     }
   }
-  return best;
+  return blocks.flatMap((b) => Array<number>(b.count).fill(b.value));
 }

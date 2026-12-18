@@ -155,18 +155,14 @@ class FakeData implements DataStore {
   }
   async archiveClub(): Promise<void> {}
   async createSession(
-    input: Omit<
-      Session,
-      'id' | 'createdAt' | 'endedAt' | 'defaultIntent' | 'focusClubId'
-    > & {
-      defaultIntent?: ShotIntent;
-      focusClubId?: string | null;
-    },
+    input: Parameters<DataStore['createSession']>[0],
   ): Promise<Session> {
     const created: Session = {
       ...input,
       defaultIntent: input.defaultIntent ?? 'stock',
       focusClubId: input.focusClubId ?? null,
+      visitKind: input.visitKind ?? null,
+      visitIndex: input.visitIndex ?? null,
       id: `session-${this.nextId++}`,
       createdAt: 1,
       endedAt: null,
@@ -1250,5 +1246,113 @@ describe('createFairwayStore — session focus', () => {
 
     expect(data.sessions[0].focusClubId).toBeNull();
     expect(store.getState().sessionShots[0].clubId).toBe(iron?.id);
+  });
+});
+
+describe('createFairwayStore — planned visits (training design §1)', () => {
+  const env = { altitudeM: 1981, temperatureC: null, presetName: null };
+  const check = {
+    kind: 'check' as const,
+    index: 1,
+    balls: 3,
+    testBalls: [1, 2, 3],
+    showAfter: 'visit' as const,
+    restrapAfterBall: null,
+  };
+
+  it('numbers each ball, stamps test balls as a stock call, and ends itself after the last ball', async () => {
+    const { monitor, store } = build();
+    await withActiveIron(store);
+    const iron = store.getState().activeClub;
+    if (!iron) throw new Error('no club');
+    await store.getState().startVisit(env, check, iron.id);
+    store.getState().setActiveIntent('draw');
+    store.getState().setActiveCall({ height: 'high', targetM: 150 });
+    const session = store.getState().session;
+    expect(session).toMatchObject({ visitKind: 'check', visitIndex: 1 });
+
+    for (const g of ['v-1', 'v-2', 'v-3']) {
+      monitor.emit('shot', measuredFixture(g));
+      await flush();
+    }
+    const shots = [...store.getState().sessionShots].reverse();
+    expect(
+      shots.map((s) => [
+        s.visitBall,
+        s.testBall,
+        s.intent,
+        s.callHeight,
+        s.callTargetM,
+        s.showAfter,
+      ]),
+    ).toEqual([
+      [1, true, 'stock', 'stock', 150, 'visit'],
+      [2, true, 'stock', 'stock', 150, 'visit'],
+      [3, true, 'stock', 'stock', 150, 'visit'],
+    ]);
+    // ended by its last ball, its balls still on screen
+    expect(store.getState().session).toBeNull();
+    expect(store.getState().activeVisit).toBeNull();
+    expect(store.getState().sessionShots).toHaveLength(3);
+  });
+
+  it('balls past the test balls keep the call; a discarded ball does not take a number', async () => {
+    const { monitor, store } = build();
+    await withActiveIron(store);
+    await store
+      .getState()
+      .startVisit(
+        env,
+        { ...check, kind: 'wedge-game', balls: 4, testBalls: [1] },
+        null,
+      );
+    store.getState().setActiveIntent('fade');
+    monitor.emit('shot', measuredFixture('w-1'));
+    await flush();
+    // the first ball is thrown out (a misread)
+    store.setState({
+      sessionShots: store
+        .getState()
+        .sessionShots.map((s) => ({ ...s, discarded: true })),
+    });
+    monitor.emit('shot', measuredFixture('w-2'));
+    await flush();
+    monitor.emit('shot', measuredFixture('w-3'));
+    await flush();
+    const [third, second] = store.getState().sessionShots;
+    expect([second.visitBall, second.testBall, second.intent]).toEqual([
+      1,
+      true,
+      'stock',
+    ]);
+    expect([third.visitBall, third.testBall, third.intent]).toEqual([
+      2,
+      false,
+      'fade',
+    ]);
+    expect(store.getState().session).not.toBeNull();
+  });
+
+  it('a session started by the first ball is no planned visit', async () => {
+    const { monitor, store } = build();
+    await withActiveIron(store);
+    monitor.emit('shot', measuredFixture('q-1'));
+    await flush();
+    expect(store.getState().session?.visitKind).toBeNull();
+    expect(store.getState().sessionShots[0]).toMatchObject({
+      visitBall: null,
+      testBall: false,
+    });
+  });
+
+  it('starting the next session clears the last visit off the screen', async () => {
+    const { monitor, store } = build();
+    await withActiveIron(store);
+    await store.getState().startVisit(env, { ...check, balls: 1 }, null);
+    monitor.emit('shot', measuredFixture('a-1'));
+    await flush();
+    expect(store.getState().sessionShots).toHaveLength(1);
+    await store.getState().startVisit(env, { ...check, index: 2 }, null);
+    expect(store.getState().sessionShots).toHaveLength(0);
   });
 });

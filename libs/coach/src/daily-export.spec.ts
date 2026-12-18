@@ -97,6 +97,8 @@ const session: Session = {
   environment: { altitudeM: 1800, temperatureC: 22, presetName: null },
   defaultIntent: 'stock',
   focusClubId: 'club-1',
+  visitKind: null,
+  visitIndex: null,
   createdAt: 1_000_000,
 };
 

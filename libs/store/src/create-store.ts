@@ -1,6 +1,7 @@
 import { classifyRep, computeDrillPlan, swingMetrics } from '@golf/drill';
 import {
   ActiveCall,
+  ActiveVisit,
   ActiveSessionSlice,
   BallInUse,
   Club,
@@ -109,6 +110,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     ball: { model: DEFAULT_BALL_MODEL, tempC: null },
     dayTag: null,
     dayEndedAt: null,
+    activeVisit: null,
     async startSession(env: Environment, opts: StartSessionOptions = {}) {
       const defaultIntent = opts.defaultIntent ?? 'stock';
       // A declared focus is ACTIVATED here, so the session's subject and the
@@ -117,6 +119,8 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         ? await clubById(opts.focusClubId)
         : await ensureClub();
       await activateClub(club);
+      // a session still open (a visit started over another) is ended first
+      await get().endSession();
       const session = await data.createSession({
         name: null,
         notes: null,
@@ -124,15 +128,47 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         environment: env,
         defaultIntent,
         focusClubId: opts.focusClubId ? club.id : null,
+        visitKind: opts.visit?.kind ?? null,
+        visitIndex: opts.visit?.index ?? null,
       });
       const dayTag = await openPracticeDay(session.startedAt);
-      set({ session, sessionShots: [], activeIntent: defaultIntent, dayTag });
+      set({
+        session,
+        sessionShots: [],
+        lastShot: null,
+        activeVisit: null,
+        activeIntent: defaultIntent,
+        dayTag,
+      });
+    },
+    async startVisit(
+      env: Environment,
+      visit: ActiveVisit,
+      clubId: string | null,
+    ) {
+      await get().startSession(env, {
+        defaultIntent: 'stock',
+        ...(clubId ? { focusClubId: clubId } : {}),
+        visit: { kind: visit.kind, index: visit.index },
+      });
+      set({ activeVisit: visit });
     },
     async endSession() {
       const current = get().session;
       if (!current) return;
       await data.endSession(current.id);
-      set({ session: null, sessionShots: [], lastShot: null });
+      // A planned visit's balls stay on screen until the next session
+      // starts: their numbers may only show now that it has ended.
+      if (current.visitKind !== null) {
+        set({ session: null, activeVisit: null });
+      } else {
+        set({
+          session: null,
+          activeVisit: null,
+          sessionShots: [],
+          lastShot: null,
+        });
+      }
     },
     async selectClub(clubId: string) {
       const club = await clubById(clubId);
@@ -467,19 +503,30 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     // Stamp the active intent at capture (Insights §6.1). Nothing is tagged
     // warmup: a visit is five or six balls, and its first balls are the data
     // (training design, section 10 row 2). The tag stays re-taggable by hand.
-    const { activeIntent, activeCall, showAfter, ball } = get();
+    const { activeIntent, activeCall, showAfter, ball, activeVisit } = get();
+    // In a planned visit: the ball's number, and a test ball's stock call
+    // (training design §1: on test balls the call is always your stock shot).
+    const visitBall = activeVisit
+      ? get().sessionShots.filter((s) => !s.discarded).length + 1
+      : null;
+    const testBall =
+      activeVisit !== null &&
+      visitBall !== null &&
+      activeVisit.testBalls.includes(visitBall);
     const record = await data.insertShot(
       session.id,
       club.id,
       measured,
       flight,
       {
-        intent: activeIntent,
-        callHeight: activeCall.height,
+        intent: testBall ? 'stock' : activeIntent,
+        callHeight: testBall ? 'stock' : activeCall.height,
         callTargetM: activeCall.targetM,
-        showAfter,
+        showAfter: activeVisit?.showAfter ?? showAfter,
         ballModel: ball.model,
         ballTempC: ball.tempC,
+        visitBall,
+        testBall,
       },
     );
     set({
@@ -487,15 +534,25 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       sessionShots: [record, ...get().sessionShots],
     });
 
-    if (!wrist) return;
-    const arrivalAt = Date.now();
-    prune(arrivalAt);
-    const idx = nearestWithin(pendingSwings, arrivalAt);
-    if (idx >= 0) {
-      const [{ swing }] = pendingSwings.splice(idx, 1);
-      await attachWrist(record, swing);
-    } else {
-      pendingShots.push({ record, at: arrivalAt });
+    if (wrist) {
+      const arrivalAt = Date.now();
+      prune(arrivalAt);
+      const idx = nearestWithin(pendingSwings, arrivalAt);
+      if (idx >= 0) {
+        const [{ swing }] = pendingSwings.splice(idx, 1);
+        await attachWrist(record, swing);
+      } else {
+        pendingShots.push({ record, at: arrivalAt });
+      }
+    }
+
+    // The visit's last ball ends it.
+    if (
+      activeVisit?.balls != null &&
+      visitBall !== null &&
+      visitBall >= activeVisit.balls
+    ) {
+      await get().endSession();
     }
   }
 

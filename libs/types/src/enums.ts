@@ -55,6 +55,10 @@ export type ShowAfter = z.infer<typeof ShowAfterSchema>;
 export const DayTagSchema = z.enum(['normal', 'off']);
 export type DayTag = z.infer<typeof DayTagSchema>;
 
+/** A planned visit of the practice day (training design §1). */
+export const VisitKindSchema = z.enum(['check', 'wedge-game', 'free']);
+export type VisitKind = z.infer<typeof VisitKindSchema>;
+
 /* map category → sensor mode (single source of truth; used by monitor + store) */
 export const categoryToSensorMode: Record<
   z.infer<typeof ClubCategory>,

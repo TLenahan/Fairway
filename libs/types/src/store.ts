@@ -11,6 +11,7 @@ import {
   GuessSide,
   ShotIntent,
   ShowAfter,
+  VisitKind,
 } from './enums';
 import { Environment, Session } from './session';
 import { MeasuredShot, ShotRecord } from './shot';
@@ -31,6 +32,8 @@ export interface LiveSlice {
 }
 export interface StartSessionOptions {
   defaultIntent?: ShotIntent;
+  /** the day plan's visit this session is */
+  visit?: { kind: VisitKind; index: number };
   /**
    * Declares the session a focused block on this club, and activates it.
    * Omitted = a mixed session on whatever club is in hand.
@@ -51,6 +54,21 @@ export interface BallInUse {
   tempC: number | null;
 }
 
+/** A planned visit being hit (training design §1). */
+export interface ActiveVisit {
+  kind: VisitKind;
+  /** its place in the day */
+  index: number;
+  /** the visit ends itself after this many balls; null = any number */
+  balls: number | null;
+  /** ball numbers that are test balls: stamped as a stock call */
+  testBalls: readonly number[];
+  /** when its balls' numbers show */
+  showAfter: ShowAfter;
+  /** after this ball the wrist sensor is re-strapped and recalibrated */
+  restrapAfterBall: number | null;
+}
+
 /** The ball every shot is tagged with unless changed (decision 11). */
 export const DEFAULT_BALL_MODEL = 'Pro V1x Left Dash';
 
@@ -65,6 +83,20 @@ export interface ActiveSessionSlice {
   showAfter: ShowAfter;
   ball: BallInUse;
   startSession(env: Environment, opts?: StartSessionOptions): Promise<void>;
+  /**
+   * Start one of the day's planned visits: a session on `clubId` (the club
+   * in hand when null), tagged with the visit. Each ball gets its number in
+   * the visit; test balls are stamped as a stock call; the visit's own
+   * show-after applies; after its last ball the visit ends itself, leaving
+   * its balls on screen until the next session starts.
+   */
+  startVisit(
+    env: Environment,
+    visit: ActiveVisit,
+    clubId: string | null,
+  ): Promise<void>;
+  /** the planned visit being hit; null outside one */
+  activeVisit: ActiveVisit | null;
   endSession(): Promise<void>;
   /**
    * Re-tags; reconfigures the sensor only if the mode changes. Allowed at any
