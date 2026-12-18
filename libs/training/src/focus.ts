@@ -165,18 +165,23 @@ export function morningsOf(
       (s) => s.visitKind === 'check' && s.focusClubId === clubId,
     );
     if (!check) continue;
-    const balls = playable(shots.get(check.id) ?? []).filter(
-      (s) => s.clubId === clubId,
-    );
-    const first = firstHit(
-      list
-        .filter((s) => s.visitKind === 'work')
-        .flatMap((s) => shots.get(s.id) ?? []),
-    );
-    // work before the check: the day has no cold morning to read
+    const work = list.filter((s) => s.visitKind === 'work');
+    const first = firstHit(work.flatMap((s) => shots.get(s.id) ?? []));
+    // work begun before the check's first ball: no cold morning to read
     const checkFirst = firstHit(shots.get(check.id) ?? []);
-    if (first && (!checkFirst || first.capturedAt < checkFirst.capturedAt))
+    if (
+      work.length > 0 &&
+      (!checkFirst ||
+        work.some((s) => s.startedAt < checkFirst.capturedAt) ||
+        (first !== null && first.capturedAt < checkFirst.capturedAt))
+    )
       continue;
+    // check balls hit once the work has begun aren't the morning's
+    const balls = playable(shots.get(check.id) ?? []).filter(
+      (s) =>
+        s.clubId === clubId &&
+        (first === null || s.capturedAt < first.capturedAt),
+    );
     const ballOne =
       first && !first.discarded && first.clubId === clubId ? [first] : [];
     const all = [...balls, ...ballOne];

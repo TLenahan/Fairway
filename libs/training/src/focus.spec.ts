@@ -586,7 +586,8 @@ const shot = (
     sessionId,
     clubId: 'iron',
     shotGuid: `g${n}`,
-    capturedAt: n,
+    // a second apart from 9:00 on the focus's first day
+    capturedAt: new Date(2027, 0, 1, 9).getTime() + n * 1000,
     discarded: false,
     intent: 'stock',
     warmup: false,
@@ -712,7 +713,9 @@ describe('a short morning (§12: at least 7 readings of 10 or 11)', () => {
     const lateShots = new Map(shots);
     lateShots.set(
       'check-late',
-      Array.from({ length: 10 }, (_, k) => shot('check-late', k + 1, 2)),
+      Array.from({ length: 10 }, (_, k) =>
+        shot('check-late', k + 1, 2, { capturedAt: t + 9_100_000 + k }),
+      ),
     );
     expect(focusDays(focus, late, lateShots)[0].morning).toBeNull();
     // a first ball with another club: closed at 10
@@ -730,6 +733,18 @@ describe('a short morning (§12: at least 7 readings of 10 or 11)', () => {
     expect(
       focusDays(focus, sessions, discarded)[0].work[0].firstBall,
     ).toBeNull();
+    // an empty work visit opened before the check: no morning that day
+    const emptyFirst = [
+      session('empty', t - 60_000, 'work', 2, 'hum-a'),
+      ...sessions,
+    ];
+    const emptyShots = new Map(shots);
+    emptyShots.set('empty', []);
+    expect(focusDays(focus, emptyFirst, emptyShots)[0].morning).toBeNull();
+    // a check with no ball yet and a work visit under way: no morning
+    const noBall = new Map(shots);
+    noBall.set('check', []);
+    expect(focusDays(focus, sessions, noBall)[0].morning).toBeNull();
     // a first work visit abandoned with no ball: the next one's first ball
     // ends the morning
     const abandoned = [
