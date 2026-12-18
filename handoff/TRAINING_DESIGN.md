@@ -4,7 +4,7 @@ The whole plan, kept short. You approved it on 17 December, and the build has st
 
 ## Your day
 
-Six short visits, five days a week. About 37 balls and 35 minutes in all. Half an hour between visits.
+Six short visits, five days a week. About 37 balls and 35 minutes in all. Half an hour between visits. The hub times each visit, and if the planned visits often don't fit your day, it offers five a day instead of six.
 
 | Visit | Balls | What you do |
 |---|---|---|
@@ -25,12 +25,12 @@ Six short visits, five days a week. About 37 balls and 35 minutes in all. Half a
 
 **One kind of ball:** your Pro V1x Left Dash, white, kept at room temperature.
 
-**Your body:** hitting cold several times a day is unstudied. Build up over the first swings, and stop if anything hurts.
+**Your body:** hitting cold several times a day is unstudied. Build up over the first swings, and stop if anything hurts. Gym work and stretching are fine. Whatever you do before your first visit, do it the same way every day, so mornings compare fairly.
 
 ## What you work on
 
 - **One swing change at a time.** Fairway picks the miss where two weeks of work should save the most strokes. A small miss that fixes fast can beat a big one that fixes slowly.
-- You choose the swing change for it. Fairway reviews every two weeks and shows its reasons.
+- You choose the swing change for it, with a coach for the first one. Fairway reviews every two weeks and shows its reasons.
 - The numbers you aim for come from your own best swings, never tour numbers.
 
 ## How you'll know it worked
@@ -41,7 +41,7 @@ Six short visits, five days a week. About 37 balls and 35 minutes in all. Half a
 
 ## What to expect
 
-- **Weeks 1 and 2:** no swing change. Five visits a day, 37 balls. Fairway learns your normal and films your best swings. Today's shot history is too thin to pick from.
+- **Weeks 1 and 2:** no swing change. Five visits a day, 37 balls. Fairway learns your normal and films your best swings. Today's shot history is too thin to pick from. A coach lesson just after week 2 picks the first change. Until it does, this routine carries on.
 - **A big change in swing path:** 2 to 4 weeks before Fairway can call it real, if it comes quickly. It may take months.
 - **Wrist angle:** not known until weeks 1 and 2 show whether the sensor reads the same each time it's strapped on.
 - **A tighter shot pattern:** 2 to 3 months, often longer.
@@ -56,22 +56,26 @@ One small test at a time on your wedge distances, four weeks each. First: number
 
 - See putting, chipping, sand or the course. With every shot inside 100 yards, that's about 40% of the gap to scratch. The wedge visits cover part.
 - Measure club face or strike point. Those are guesses and never decide anything.
-- See your whole swing. A lesson with a coach is a good way to choose the swing change.
+- See your whole swing. That's what the coach lesson is for.
 - Promise scratch. From 15.5 that takes years. This is about 145 hours of practice a year, and nobody knows if that's enough.
 
 ## What top coaches do
 
 - **Same as this plan:** call every shot, one change at a time, fit the swing you have, judge by ball flight.
 - **Taken from them:** a weekly setup check, no new change before a round that matters, no dropping a change at the first slow check.
-- **Different here:** no coach's eye, far fewer balls, and a much stricter test of whether a change stuck.
+- **Different here:** a coach only to pick the first change, far fewer balls, and a much stricter test of whether a change stuck.
 
 ## Decided on 17 December
 
 Go ahead. A 10-ball check, so 37 balls a day. The 7-iron and driver as the main clubs. The Pro V1x Left Dash. A phone app that films every shot by itself. The wedge ladder built into the hub. Until this is built, carry on with the four-week sticker plan.
 
-## Still to decide
+## Decided on 18 December
 
-1. Two weekly tests, pressure and "mind elsewhere": which kind of each? Needed once your first change passes. (Options in the detail file, section 11.)
-2. Will you log rounds? Two minutes a round.
-3. A lesson with a coach to choose the first swing change?
-4. Do six breaks a day cost you focus at work?
+- **A coach lesson** picks the first swing change. Best booked just after week 2.
+- **Visits** can run longer than 5 minutes, but the longer they are, the fewer you fit. The hub times them, and if the planned visits often don't fit, it offers five a day instead of six.
+- **Off days:** Fairway spots them itself. You don't tag anything.
+- **Rounds:** you'll log them from the summer. This is winter training.
+- **Speed work:** you're not sure you need it, so none is planned. Gym work and stretching are fine. Keep whatever you do before your first visit the same every day.
+- **The weekly tests,** once your first change passes. Mind elsewhere: tones play while you hit, and you say a word when the target one sounds, or you count back in sevens if you'd rather. Pressure: a streak in the hub that resets when you miss. You rate the pressure before the balls, and you can switch to another kind any week.
+
+Nothing is left to decide.

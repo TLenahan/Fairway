@@ -1,12 +1,12 @@
 # Fairway training design: the detail
 
-**Written 17 December 2026. Nothing here is built, and no app code has been written.**
+**Written 17 December 2026. Your last answers were added on 18 December (section 11). The build started on 17 December.**
 
 The one-page plan is `TRAINING_DESIGN.md`. This file is the detail behind it: the rules, the numbers and the reasons. Tim, you don't need to read this. It's for whoever builds it, and for checking any claim in the plan. The studies are listed in `TRAINING_DESIGN_STUDIES.md`.
 
-If the plan is approved, it replaces the four-week plan in `handoff/TRAINING_PROGRAM.md` (on the impact-images branch) once it's built. Until then, carry on with that plan. The sticker setup in that file still applies.
+It replaces the four-week plan in `handoff/TRAINING_PROGRAM.md` (on the impact-images branch) once it's built. Until then, carry on with that plan. The sticker setup in that file still applies.
 
-**How it's laid out.** Sections 1 to 6 say what you do and what Fairway does. Sections 7 to 9 say what the research and the sensors can and can't support. Section 10 lists what has to be fixed first. Section 11 lists the decisions you need to make. Appendix A holds the maths, appendix B the gaps, and appendix C what top coaches do.
+**How it's laid out.** Sections 1 to 6 say what you do and what Fairway does. Sections 7 to 9 say what the research and the sensors can and can't support. Section 10 lists what has to be fixed first. Section 11 lists your decisions. Appendix A holds the maths, appendix B the gaps, and appendix C what top coaches do.
 
 **Words used throughout**
 
@@ -27,7 +27,7 @@ If the plan is approved, it replaces the four-week plan in `handoff/TRAINING_PRO
 1. **A day is six short visits, about 37 balls.** One check, three work visits on one swing change, and two wedge-game visits. Five days a week.
 2. **Every ball is a called shot.** The ball is judged against what you called, so a planned fade is never a miss. "No swing thought" means no thought about your body. Picturing the shot stays.
 3. **You copy your own best swings.** Watch one twice with one thing to look for, copy it without a ball, then hit. One side-by-side clip comes after the visit, once that view is built. No live mirroring.
-4. **One swing change at a time.** Fairway picks the miss to work on by multiplying what it costs you in strokes by how fast that kind of thing can improve. You choose the move that fixes it. Fairway reviews the choice every 10 practice days and shows its reasoning each time.
+4. **One swing change at a time.** Fairway picks the miss to work on by multiplying what it costs you in strokes by how fast that kind of thing can improve. You choose the move that fixes it, with a coach for the first one. Fairway reviews the choice every 10 practice days and shows its reasoning each time.
 5. **A change counts when it's there in your first balls of the day without the cue**, over one to two weeks of practice days, and again 4 weeks after the work stops, then monthly. A good drill session proves nothing.
 6. **Every number has its own level and its own learning speed.** Fairway tracks them separately and says "can't tell yet" until your data supports more.
 7. **We test how you learn,** on wedge targets, one question every four weeks. The first question is when to show you the numbers.
@@ -58,13 +58,13 @@ If the plan is approved, it replaces the four-week plan in `handoff/TRAINING_PRO
 | Once a week, once a change has passed step 3 | 10 and 5 | The second-task test and the pressure test (section 6) | After the last ball. They replace work visits 2 and 3 on one day and work visit 3 on another, never on an other-club day |
 
 - **Do the check first**, before any other swings that day.
-- **Leave at least half an hour between visits.** The half hour is my choice, not a research finding. In the one lab study on the gap, repeating the same practice 2 minutes later was kept worse, and an hour later was not. Nothing in between has been tested, so an hour is the safer gap if your day allows it.
+- **Leave at least half an hour between visits.** The half hour is my choice, not a research finding. In the one lab study on the gap, repeating the same practice 2 minutes later was kept worse, and an hour later was not. Nothing in between has been tested, so an hour is the safer gap if your day allows it. Yours runs from about 5 am to 4:30 pm, which fits six visits an hour or more apart.
 - **On two practice days a week (you pick them),** the last work visit becomes a five-ball check with your other main club. That is how skills on other clubs get watched.
 - **In the free visit, don't hit balls the old way on purpose with the focus club** while you're working on a change. Lab studies disagree on whether hours between two versions of one movement stop one undoing the other.
 - **Once a week, a setup photo.** One address photo from the tripod beside your baseline photo: ball position, distance from the ball, aim. A stick stays on the mat for aim on every visit. The simulator can't see where you're aimed. Several top coaches start there (Randy Smith with Scottie Scheffler, for one). No study tests the habit, but it costs ten seconds.
 - **The plan for tomorrow is shown today.** Nothing changes without notice.
 
-That is 37 balls a day and 185 a week, and about 35 minutes of hitting a day: about 8 minutes for the check, 6 to 7 for each work visit and 4 for each wedge visit. The minutes are my estimate, not a measurement. You first said 25 to 30 balls and 15 to 20 minutes, then that you'd take what makes the most sense.
+That is 37 balls a day and 185 a week, and about 35 minutes of hitting a day: about 8 minutes for the check, 6 to 7 for each work visit and 4 for each wedge visit. The minutes are my estimate, not a measurement. Longer visits are fine with you, but the longer they are, the fewer you can fit, so the hub times every visit and counts them, and offers the day with two work visits if the planned ones don't fit (section 12). You first said 25 to 30 balls and 15 to 20 minutes, then that you'd take what makes the most sense.
 
 - **Why 10 check balls, not 5:** it's the surest gain from more balls. In simulation it confirms a tighter pattern weeks sooner: a pattern 40% tighter is confirmed by day 40 in 74% of cases instead of 54%. It makes almost no difference to confirming a swing change, which is held back by day-to-day wobble, not by ball count.
 - **The weekly tests** in section 6 take 15 balls a week while a change is being tested. They take the place of work visits, so the new swing change gets a fifth fewer balls those weeks. Whether more work balls would teach faster isn't known. Learning per repetition does fall off within a day (an aiming game, a finger-sequence task, surgical simulators), but nobody has found where that starts for golf, and 37 balls may be well under it.
@@ -128,7 +128,7 @@ What it gives:
 - **Sensor checks:** how often the stickers read, how noisy club speed is, how much the HackMotion reading shifts each time it's strapped on, and whether the Mini is aimed straight for each club.
 - **The first 10 days of experiment 1.**
 
-That is 37 balls a day, like the plan after it. The baseline runs a fixed 10 practice days. It doesn't stop early because the numbers look steady, and it doesn't run on because they don't.
+That is 37 balls a day, like the plan after it. The baseline runs a fixed 10 practice days. It doesn't stop early because the numbers look steady, and it doesn't run on because they don't. It runs on only while the first focus waits for your coach lesson (section 12).
 
 A hundred balls each for the 7-iron and driver, and about 17 for each third club, is still a small sample. The first focus pick will be rough, and Fairway will show how rough.
 
@@ -267,7 +267,7 @@ Fairway ranks the misses. It suggests moves from the drill list, and you choose 
 
 - **A move is offered only if your own shots back it.** In your baseline, the move's number has to differ between your good balls and your bad balls for that miss (the exact test is in section 12). The target for the move is where it sits on your good ones. Nothing is taken from a tour model.
 - **That is a rough guide.** Sixty balls a club is a small sample, so the "wrong move" rule in section 4 covers a bad pick.
-- **It can't find a fault that is in every swing.** If your good and bad balls share it, your data won't show it. That is what a coach's eye is for (open question 4 in section 11).
+- **It can't find a fault that is in every swing.** If your good and bad balls share it, your data won't show it. That is what a coach's eye is for, and why a coach lesson picks the first move (section 12).
 
 ### How a focus is valued
 
@@ -335,7 +335,7 @@ Shown the day before the change. The numbers below are invented to show the layo
 - **Wrong target or wrong club.** Strokes lost to choices can't be seen here at all. Several tour analysts look there first, because fixing a choice costs no practice. Logged rounds would show them.
 - **Never checked against real scores.** No study was found that compares simulator strokes gained with course scoring for the same golfers. The search was cut short, so one may exist. The R&A and USGA are planning a separate simulator handicap that, at first, won't transfer to the course.
 
-The ranking doesn't need to be exact. In simulation, with every miss's cost misjudged by 30% the rule still got 89% of what a perfect picker gets, and 85% with every cost misjudged by 60%. Logged rounds are the best fix (open question 3 in section 11).
+The ranking doesn't need to be exact. In simulation, with every miss's cost misjudged by 30% the rule still got 89% of what a perfect picker gets, and 85% with every cost misjudged by 60%. Logged rounds are the best fix. You'll log them from the summer (section 11).
 
 ### One focus or several
 
@@ -398,7 +398,7 @@ These are limits on what can be a focus. They aren't a curriculum.
 - **Curve waits for path and for contact.** Path sets the curve, and with the driver and woods an off-centre hit bends the ball on its own. While either is being moved, curve isn't judged and can't become the focus. Coaches read a shot in the same order: contact, then start line, then curve.
 - **The move serves the miss.** Wrist angle, path and attack angle are moves. One becomes a focus only as the move for a measured miss.
 - **Low point can't be confirmed yet.** Attack angle stands in for it until there's a way to see where the club meets the ground.
-- **Speed is separate.** It's physical training over months. After a speed block, Fairway re-measures your baseline, because speed changes timing.
+- **Speed is separate.** It's physical training over months. After a speed block, Fairway re-measures your baseline, because speed changes timing. You're not sure you need speed work, so no speed block is planned, and this isn't built for now.
 - **No new focus before a round that matters.** Tell Fairway the date. In the 7 days before it, no new focus starts, and no big change starts in the 30 practice days before it. Shots often get worse early in a change, and tour coaches keep technical work away from events. The 7 days is my choice.
 - **No sudden jumps in ball count.** In one five-month study of 910 amateur golfers, the injury signals were previous injury, age and osteoarthritis. Days played per week made no difference there, and ball counts weren't tested. A one-year study of 588 amateurs found the opposite: more play meant more injury, and age made no difference. No study gives a safe ball count. In runners, one session more than 10% longer than the longest of the past month raised overuse injuries. The plan borrows that and holds the daily count steady.
 
@@ -540,15 +540,15 @@ So Fairway tests for it:
 | **Mind elsewhere** | Once a week: 5 balls of the changed shot and 5 of a shot you've owned for years, all with a second task | Fairway is 90% sure the changed shot loses less than half the change beyond what the owned shot loses. Judged at 4, 8 and 12 weeks |
 | **Pressure** | Once a week, 5 balls with something riding on them | Fairway is 90% sure it loses less than half the change, against that week's plain balls of that club. Weeks you rate under 5 out of 10 don't count. Judged at 4 and 8 weeks |
 
-- **The second task** is the one from the golf study: a tone sounds about every 2 seconds, and you say a word when you hear the target tone. Counting back in sevens out loud is the alternative. You pick (open question 2 in section 11). The tone isn't timed to your swing. Experienced golfers putted worse when a tone came at the start of the backswing.
+- **The second task** is the one from the golf study: a tone sounds about every 2 seconds, and you say a word when you hear the target tone. Counting back in sevens out loud is the alternative. It starts with the tones, since tones are fine with you, and you can switch to counting (section 12). The tone isn't timed to your swing. Experienced golfers putted worse when a tone came at the start of the backswing.
 - **Why an owned shot.** Most athletes lose something with a second task (12 of 13 studies in other sports), and some people lose more than others for reasons that have nothing to do with skill. So each shot is compared with its own plain balls that week, and then the two are compared. A drop on both says nothing about the change. Which balls count as plain, and what happens when the owned shot's club becomes the focus, is in section 12.
 - **Three verdicts.** Pass: Fairway is 90% sure the changed shot loses less than half the change beyond what the owned shot loses. Flag: 95% sure it loses more than the owned shot. Otherwise "can't tell yet", and the test runs on. Nothing is called automatic before the 4-week look.
-- **Pressure** needs a consequence or being judged. In two small studies of elite athletes, harder drills alone did not clearly raise it. Options: the balls are filmed and sent to someone, a score is posted where others see it, a forfeit you choose, or a streak that starts again on a miss (the solo version coaches use). You rate how much pressure you felt from 0 to 10 each time, because being watched doesn't register the same for everyone. The one study that checked whether such setups feel like pressure used a 1-to-7 scale. A flag on the pressure test could be nerves on every shot, so a flagged change is re-tested beside an owned shot before anything is decided.
+- **Pressure** needs a consequence or being judged. In two small studies of elite athletes, harder drills alone did not clearly raise it. Options: the balls are filmed and sent to someone, a score is posted where others see it, a forfeit you choose, or a streak that starts again on a miss (the solo version coaches use). It starts as the streak, because it needs nobody else, though no study has tested pressure a golfer creates alone (below). You can switch any week outside a re-test, and if you rate it under 5 four weeks in a row, the hub asks you to, ideally to one with someone watching. Before the first ball each week, you rate how much pressure you feel from 0 to 10, because being watched doesn't register the same for everyone. The one study that checked whether such setups feel like pressure used a 1-to-7 scale. A flag on the pressure test could be nerves on every shot, so a flagged change is re-tested beside an owned shot before anything is decided.
 - **How well the second-task test works,** from simulation, for a change of two spreads with middling wobble. If the change loses nothing extra, it passes by week 4 in 64% of cases, by week 8 in 86% and by week 12 in 91%, and is wrongly flagged in 8%. If half of it disappears with the task, it's flagged by week 4 in 50% and by week 12 in 83%, and wrongly passed in 17%. If all of it disappears, it's flagged by week 4 in 95%. For a change of one spread the test is weaker: 64% of sound changes pass by week 12 and 10% are wrongly flagged.
 - **How well the pressure test works,** from the same kind of simulation. If nothing is lost, the change passes at 4 weeks in 88% of cases and is wrongly flagged in 5%. If half is lost, it's flagged at 4 weeks in 80%.
 - **Limits.** The second-task golf studies are on putting, not the full swing. No study tests pressure a golfer creates alone. Practising under pressure helped on a pressure test given soon after (14 small studies pooled; the golf ones were beginners putting). Only one tested later: in 27 police officers the untrained group had caught up 4 months on. So these are checks, not training methods.
-- **The cost is 15 balls a week** while a change is being tested: 10 for the second task and 5 for pressure. They replace work visits 2 and 3 on one day and work visit 3 on another, never on an other-club day.
-- **Nothing here tests the course.** If you log rounds, the form has one more question: did your last change hold up out there? It's only your own report, and it's the only course signal there is.
+- **The cost is 15 balls a week** while a change is being tested: 10 for the second task and 5 for pressure. They replace work visits 2 and 3 on one day and work visit 3 on another, never on an other-club day. A pressure re-test week adds 5 more, in place of another work visit (section 12).
+- **Nothing here tests the course.** When you log rounds (from the summer), the form has one more question: did your last change hold up out there? It's only your own report, and it's the only course signal there is.
 
 ---
 
@@ -629,7 +629,7 @@ Most of these studies compared particular groups of learners with others, on lab
 
 **What I asked and used:** your goal, schedule and visit length, how you copy, whose swing to copy, when to see numbers, what ends good practice, your sensors, where you can practise, and that nothing hurts right now.
 
-**What I still need to ask** is in section 11.
+**Your answers** are in section 11.
 
 ---
 
@@ -704,7 +704,7 @@ These are things in the code today that would break this plan. Fix them first.
 | 7 | "Great shot" limits are fixed numbers | Targets must come from your data | Use your baseline |
 | 8 | The engine almost never prescribes | In simulation, groups of 180 golfers who never changed got 0 to 13 drills per group over 40 sessions, all by chance in their first 11 sessions. Drills came readily only when one swing number explained 40% or more of the left-right miss (appendix A.8) | Replace with the focus rules |
 | 9 | The graduation check is a weak test | It counts misses over 27 to 40 balls and never compares spread. In simulation it passed 34 to 49% of golfers who had changed nothing, and 53 to 89% of those whose spread had really fallen 30% (appendix A.8) | Replace with the four proof steps |
-| 10 | The ball isn't stored and temperature is a fixed 20 °C. Time of day is already on every shot | Can't separate ball or temperature from learning | Add ball and temperature tags, plus a "normal day or off day" tag. Keep the temperature tag out of the flight model: its 20 °C is the sea-level temperature of the air column, about 7 °C at 1,981 m |
+| 10 | The ball isn't stored and temperature is a fixed 20 °C. Time of day is already on every shot | Can't separate ball or temperature from learning | Add ball and temperature tags. No day tag: Fairway marks off mornings itself (section 12). Keep the temperature tag out of the flight model: its 20 °C is the sea-level temperature of the air column, about 7 °C at 1,981 m |
 | 11 | The coach recap and the Insights panel run after every session | They'd show hidden numbers and other advice six times a day | Hold them to the last visit of the day and to the current focus |
 | 12 | Baselines fade by sessions (half as much weight every 5 sessions) | Six visits would age them in a day | Fade by practice days |
 | 13 | The hub has never run with the HackMotion, and it can't calibrate it. Without a calibration the wrist angles are stored empty. Only the top-of-backswing rotation and the tempo, which need no calibration, are kept. The only calibration screen is in the phone app, which has no build | No calibrated wrist numbers | Give FairwayHub.app Full Disk Access (or move the repo out of Documents) and run it with the sensor. Add the phone app's calibration to the hub, and calibrate at every strap-on |
@@ -712,7 +712,7 @@ These are things in the code today that would break this plan. Fix them first.
 | 15 | The four-week sticker plan from 17 December is what runs today: three or four sessions a week of 45 to 55 balls on one club | This plan is six short visits a day with its own rules | This plan replaces it once it's built. Until then, carry on with that one |
 | 16 | On the impact-images branch the live screen grades every number against PGA Tour averages ("on tour", "a bit low") | Targets come from your own best swings, never from tour | Remove the tour grading. Compare with your own baseline once it exists |
 
-**New pieces to build, in order:** visits with calls, guesses and test-ball flags. The coin flip and hidden results for experiments. The learning estimate and proof steps. The strokes ranking and the focus card. The wedge ladder in the hub (section 12). Video helpers last, starting with the phone camera app (section 12).
+**New pieces to build, in order:** visits with calls, guesses, test-ball flags and timing. The coin flip and hidden results for experiments. The learning estimate and proof steps. The strokes ranking and the focus card. The wedge ladder in the hub (section 12). Video helpers after that, starting with the phone camera app (section 12). Round logging last, in time for the summer.
 
 ---
 
@@ -728,20 +728,20 @@ These are things in the code today that would break this plan. Fix them first.
 - **Wedge ladder:** built into the hub, and the wedge game uses it (section 12).
 - **These files:** you don't mind them in the public repo.
 
-**Still open:**
+**Answered on 18 December:**
 
-1. **Pressure test,** needed once a change passes step 3: filmed and sent to someone, a score posted where others see it, a forfeit you pick, a streak that starts again on a miss, or no pressure tests?
-2. **Second-task test,** needed then too: saying a word on a target tone, or counting back in sevens?
-3. **Will you log rounds?** Fairways hit, penalties, greens hit, putts, and whether your last change held up. It's the best check on the ranking.
-4. **A lesson with a coach to help pick the first move,** before the baseline ends, and two clips sent to a coach a few times a year? Fairway can rank misses. It can't see your whole swing, and it can't find a fault that is in every swing.
-5. **A few things only you know:**
-    - Are tones or a metronome comfortable, or irritating?
-    - What time of day do you usually hit?
-    - Would you tag a day "normal" or "off"? No reasons asked.
-    - Do six breaks a day cost you focus at work? If so, say, and I'll write a three-visit day for you to approve before anything changes.
-    - How did you learn the swing you have now?
-    - Any injuries or sore spots, now or in the past? You said nothing right now. Past ones matter for hitting cold several times a day.
-6. **A speed block?** Gym work for club speed takes weeks to months and sits outside this plan. Say if you want one planned around it.
+- **Coach lesson:** yes, to pick the first move. Best booked just after the 10 baseline days, so the coach sees Fairway's first ranking and your baseline is all from before the lesson. The first focus waits for it (section 12).
+- **Pressure test:** you weren't sure what it is. Once a week, 5 balls where a miss costs you something, to see whether the change holds when a shot counts. It starts as a streak in the hub that resets on a miss, and you can switch to another kind (section 6).
+- **Second-task test:** you weren't sure what this is either. Once a week, 10 balls while tones play, saying a word when the target tone sounds, to see whether the change happens with your mind elsewhere. It starts with the tones, since tones are fine with you. You can switch to counting back in sevens.
+- **Logged rounds:** from the summer: fairways hit, penalties, greens hit, putts, and whether your last change held up. This is winter training, so the ranking runs on the simulator alone until then, and round logging is built last.
+- **Speed work and gym:** you're not sure you need speed work, so none is planned. Gym work and stretching are fine to include. What the plan includes: whatever warm-up or stretching you do before your first visit, do it the same way every day, so mornings compare fairly. Fairway doesn't schedule gym sessions, because it can't see them and when you go is your call. A gym programme aimed at club speed would count as a speed block (section 4).
+- **Your day:** in by about 5 am, done around 4:30 pm.
+- **Breaks:** six a day are fine, and so are visits longer than 5 minutes, but the longer they are, the fewer you can fit. The hub times them (section 12).
+- **Off days:** Fairway spots them itself. You don't tag days (section 12).
+- **Your swing:** learned naturally, growing up.
+- **Injuries:** none.
+
+**Still open:** nothing.
 
 ## 12. Exact rules for the builder
 
@@ -756,7 +756,18 @@ Where this section and the text above differ, this section wins. "Not simulated"
 - A day without the wrist sensor is a missed day for wrist numbers only.
 - A wedge-game pair counts only if both targets were practised and tested. Otherwise it is dropped, and that question runs a day longer.
 - A work visit whose after-visit tap says the cue wasn't in your head is left out of the cue pick and step 1.
-- Steady ball count: no day, free visit included, goes more than 10% over your largest day in the last 4 weeks, rounded up to a whole ball. Not simulated.
+- Steady ball count: the free visit stops before a day goes more than 10% over your largest day in the last 4 weeks, rounded up to a whole ball. Planned visits are never cut. Not simulated.
+
+### Visit length and count
+
+- Visits have no time limit while you're hitting. The hub times each one, from the first thing it sees (the sensor connecting, a practice swing or a shot) to the after-visit tap or its last ball, and counts the visits each day. A visit closes after 10 minutes with no swing or shot. An unfinished check carries on at your next trip that day, with no half-hour wait, because no other practice has come between. Any other unfinished visit stays short, and your next trip starts the next planned visit.
+- A day that ends early just stops. Rules count balls, not visits, so nothing fails and nothing carries over. If the day's second wedge visit is missed, every pair it would have practised or tested is dropped (Counting, above).
+- Reviews show your usual visit length and visits per day. From the first focus on, when most of the last 10 practice days had fewer visits than planned, the review offers the day with two work visits (section 1, "Fewer, if you need it"), and you choose.
+
+### Off mornings
+
+- You don't tag days. After the first baseline, Fairway marks a morning off when visit 1's average club speed is more than 2 × √(wobble² + 1/n) below that club's average over its previous 10 checks, in that club's speed spreads. Ball speed stands in when the stickers read fewer than 7 check balls.
+- The screen says so, with the drop in mph, and each review counts the off mornings in its window. Nothing else changes: an off morning still counts in every rule. Leaving bad days out would make changes look better than they are, and every rule already allows for them through the wobble. Not simulated.
 
 ### The miss, the move and their numbers
 
@@ -769,11 +780,19 @@ Where this section and the text above differ, this section wins. "Not simulated"
 
 ### Baselines
 
-- Each focus has its own baseline, stored on the focus's first day and never faded: its club's last 10 morning scores.
+- Each focus has its own baseline, stored on the focus's first day and never faded: its club's last 10 morning scores. The first focus after a coach lesson takes its mornings as set out below.
 - When the focus moves from one main club to the other, 10 baseline days come first. During them the new club's check is visit 1, the morning check. The work visits stay on the previous move, or the day uses the plain baseline layout if that move was parked or sent back. The focus starts the day after: its baseline is stored then, and its day count, reviews, weekly looks, trial days and d all start then.
 - Halfway, the agreed change, steps 3 and 4, and the trial gates all use this stored baseline. The fading baselines in section 10, row 12, are for display only.
 - The agreed change is the target minus the baseline average, in your spreads for that number.
 - A club that stops being the morning club gets a new reference: its first 4 checks in those 10 baseline days. Each comes before any work with that club that day. While its move is still worked, its check is a 5-ball visit 2 on two days a week, and that day's work visits are 3 and 4. With the plain baseline layout, the new club's check is visit 1 and the old club's is visit 2 every day, 10 balls each. Its checks are only compared with its own checks. Not simulated: A.3 compared checks with mornings.
+
+### The first focus and the coach lesson
+
+- The first focus starts the day after you enter the lesson's pick, but never before practice day 11, and later if it waits for mornings or, for a wrist move, for the strap-on test (below). The pick is a miss from Fairway's 7-iron or driver list, a move, which way the coach wants the move's number to go and, if the coach gives one, by how much, the lesson's date, and whether the coach calls it a rebuild.
+- The lesson's move can be the first focus only if it has a number Fairway measures and, for a wrist move, the strap-on test allows it (Wrist sensor, below). If the lesson's move is a wrist move and that test is still running, the first focus waits for it. If the lesson's move can't be the first focus, Fairway's ranking and your choice of move pick it, as they do every later one.
+- When the lesson's move is the first focus, its target is in the coach's direction, measured from your stored baseline average, at the farthest of: the coach's amount, if the coach gave one; two spreads, if the coach calls it a rebuild and gave no amount; your good-ball average, if your good and bad balls back the move and that average sits on the coach's side; and half a spread of that number. The focus card says which one set it. As with any focus, a change of two spreads or more, or one the coach calls a rebuild, runs as a big change (section 4).
+- The stored baseline, and its good and bad balls, never mix mornings from before and after the lesson. When the lesson's move is the first focus, they are the last 10 mornings before the lesson's date, or all of them with their real count if there are 5 to 9. With fewer than 5, or when the lesson's move isn't the first focus, they are the last 10 mornings after the lesson's date, and the first focus waits until there are 10. Mornings on the lesson's date are in neither. The curve fits put the stored baseline's mornings at zero days of work, then every morning from the focus's first day, leaving out any mornings in between.
+- If you start without a lesson, the baseline is the usual last 10 mornings. After the 10 baseline days, the baseline layout carries on until the first focus starts, without the re-strap unless the strap-on test still needs days, and those days count as baseline days. From practice day 11 you can start without the lesson at any time.
 
 ### Order within a focus
 
@@ -800,14 +819,15 @@ Where this section and the text above differ, this section wins. "Not simulated"
 - The changed shot's plain balls are its club's uncued balls that week: its morning balls while it's the morning club, its two 5-ball checks once it isn't. With 10 plain balls a week the tests are weaker than the A.3 figures, which assume 30. Not simulated.
 - The owned shot is the other main club's stock shot, and only while that club isn't the focus. While it is, the second-task test pauses.
 - Loss is how far the move's number moves back toward the old normal, in that club's spreads. For the owned shot, it is how far the same number on its own club moves the same way.
-- **Mind elsewhere:** pass when 90% sure the changed shot loses less than half the change beyond what the owned shot loses. Flag when 95% sure it loses more than the owned shot. A flag puts the change back in the ranking. Judged at 4, 8 and 12 weeks. With no verdict at 12 weeks, it is recorded as "can't tell" and stops.
-- **Pressure:** pass when 90% sure the change loses less than half, against that week's plain balls of that club. Flag when 95% sure it loses some. Judged at 4 and 8 weeks. A week counts only if you rate the pressure 5 or more out of 10. Otherwise it is left out and the test runs a week longer. With no verdict after 8 counted weeks, it is recorded as "can't tell" and stops. A flag is re-tested for 4 weeks with 5 owned-shot balls under the same pressure, judged by the second-task rule. A flag that holds puts the change back in the ranking.
-- **Which visits they use:** never the first work visit and never an other-club day. The 10-ball test replaces work visits 2 and 3 on one day. The pressure test replaces work visit 3 on another day. On a day with two work visits there is no visit 3: the 10-ball test is split, its 5 changed-shot balls replacing work visit 2 on one day and its 5 owned-shot balls on another day that week, and the pressure test replaces work visit 2 on a third day. Step 2 waits for its balls as usual.
+- **Mind elsewhere:** the tone task to start with. You can switch to counting back in sevens from the next test week: the hub then plays no tones and shows a new three-digit starting number for each ball. The hub records which task each week used. Pass when 90% sure the changed shot loses less than half the change beyond what the owned shot loses. Flag when 95% sure it loses more than the owned shot. A flag puts the change back in the ranking. Judged at 4, 8 and 12 weeks. With no verdict at 12 weeks, it is recorded as "can't tell" and stops.
+- **Pressure:** pass when 90% sure the change loses less than half, against that week's plain balls of that club. Flag when 95% sure it loses some. Judged at 4 and 8 weeks. A week counts only if you rate the pressure 5 or more out of 10, before the week's first pressure ball, so whether a week counts can't depend on how its balls went. Otherwise it is left out and the test runs a week longer. With no verdict after 8 counted weeks, or after 12 weeks in all, it is recorded as "can't tell" and stops. After 4 weeks in a row rated under 5, the hub asks you to pick another kind of pressure (section 6). A flag is re-tested over 4 counted weeks, under the same rating rule and the same kind of pressure. Each re-test week adds 5 owned-shot balls under the same pressure (which visits, below). When the 4 counted weeks are in, the second-task rule judges it: a pass passes the pressure test, a flag puts the change back in the ranking, and otherwise it is "can't tell". If 8 weeks go by without 4 counted ones, it is "can't tell". "Can't tell" ends the pressure test and leaves the change where it was. Switching kinds, by you or by the prompt, waits until a re-test ends.
+- **The streak,** the kind of pressure the test starts with. A ball is a make when it finishes nearer its call than its club's median: the median distance from the call of that club's check balls in the 10 practice days before the weekly tests began. Each make adds one to the streak, and any other ball sets it back to zero. The streak starts at zero each week, and separately for each shot's 5 balls in a re-test, and the hub shows it as you go. You can switch to another kind yourself from the next test week. Another kind keeps the same rating rule. The hub records which kind each week used, and for kinds other than the streak, you carry it out.
+- **Which visits they use:** never the first work visit and never an other-club day. The 10-ball test replaces work visits 2 and 3 on one day. The pressure test replaces work visit 3 on another day. On a day with two work visits there is no visit 3: the 10-ball test is split, its 5 changed-shot balls replacing work visit 2 on one day and its 5 owned-shot balls on another day that week, and the pressure test replaces work visit 2 on a third day. In a pressure re-test week, the pressure test takes work visits 2 and 3 on its day instead, one shot's 5 balls in each, and a coin flip each week sets which shot goes first. On a day with two work visits, both sets go in work visit 2, in coin-flip order. Step 2 waits for its balls as usual.
 
 ### Wrist sensor
 
 - Strap on and calibrate at the start of every visit that uses it (section 10, row 13).
-- In the first 10-day baseline, the 7-iron check is hit as two halves of 5 balls. Between them you take the sensor off, strap it on again and recalibrate. The strap-on shift is how much your wrist average jumps across that re-strap over the 10 days, beyond what ball-to-ball spread explains. Other visits don't count, because each uses a different club. Under one spread: wrist angle is judged across visits and days like any other number. One spread or more: a wrist move can't be a focus yet. The wrist number is shown within a visit only, and Fairway says why. Measure again the same way after any change to how the sensor goes on: for 10 practice days, the morning check is split into two halves of 5 with a re-strap between them.
+- In the first 10-day baseline, the 7-iron check is hit as two halves of 5 balls. Between them you take the sensor off, strap it on again and recalibrate. The strap-on shift is how much your wrist average jumps across that re-strap over 10 days that count, beyond what ball-to-ball spread explains. A day counts only when both halves, and the re-strap between them, came in one trip. Until 10 days count, the morning check stays split, past the first baseline if need be, and a wrist move can't be a focus. Other visits don't count, because each uses a different club. Under one spread: wrist angle is judged across visits and days like any other number. One spread or more: a wrist move can't be a focus yet. The wrist number is shown within a visit only, and Fairway says why. Measure again the same way after any change to how the sensor goes on: the morning check is split into two halves of 5 with a re-strap between them until 10 days count.
 
 ### A ball change
 
@@ -851,7 +871,11 @@ The last review found these gaps too. Each is small. Settle them while building,
 - **A round that matters:** whether the block applies to every club or only the round's key clubs.
 - **Wedge experiments:** how often the spill-over check runs, on how many balls, and what it changes.
 - **Spread targets:** a spread miss is valued at 20% tighter and confirmed at 10% tighter, while an average's target comes from your good balls. Keep this or tie spread targets to your good balls too.
-- **Logged rounds:** how a round's numbers change the ranking.
+- **Logged rounds:** built last, for the summer. How a round's numbers change the ranking.
+- **Strap-on test after the first focus starts:** if it is still running then, the morning check is split, whichever club it is.
+- **Off mornings for a new morning club:** its previous checks were hit later in the day, so its first off-morning marks may be off. They change only what's shown.
+- **A trip with no balls:** whether practice swings alone count as a visit.
+- **The streak in a big-change trial:** whether showing makes counts as showing ball flight on visits where the trial hides it.
 - **Phone polling gaps:** after a gap in polling (the app starting, or failed polls), act only on requests that are new since a successful poll under 1 second earlier, and use each impact sound for one request at most.
 
 ---
@@ -1126,7 +1150,7 @@ You asked what methods the top golf coaches in the world use. This is the short 
 
 | The plan | Top coaches and players | Who has the better case |
 |---|---|---|
-| No coach present | A coach's eye is the norm. 78% of 101 high-level golfers had a swing coach | Coaches, for choosing what to change. Research found their process unplanned: none of 10 elite UK coaches staged a change or could say how long it would take. Open question 4 in section 11 covers it |
+| A coach only for the first move | A coach's eye is the norm. 78% of 101 high-level golfers had a swing coach | Coaches, for choosing what to change. Research found their process unplanned: none of 10 elite UK coaches staged a change or could say how long it would take. So one lesson picks the first move (section 12) |
 | About 37 balls a day in six visits | A median of 79 balls in one range session at the 2025 Masters. Faldo hit over 1,000 a day in his rebuild. Eight French tour professionals trained 18 to 30 hours a week | Open. Spread practice is supported, and coaches themselves preach fewer, better balls. Nobody has tested a swing change at this volume. Too little practice is the bigger risk |
 | A hummed or felt cue from early on | Body positions and exaggerated feels first, one feel at the end | Contested. Kinds of cue differ by about zero on average. So it's tested on you |
 | No live mirroring | Mirrors, hands-on positioning, training aids, tones | Research. Gains from live guidance fade when it's taken away |
