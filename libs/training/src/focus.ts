@@ -102,12 +102,13 @@ export interface WorkVisit {
 export interface Morning {
   values: number[];
   /** the balls the morning is scored against: at least the check's 10,
-      11 once the first work visit's ball 1 is in (§12: 7 readings needed) */
+      11 with the work's first ball (§12: 7 readings needed); it stays 10
+      when that ball was discarded or hit with another club */
   ballsHit: number;
-  /** ball 1 of the first work visit is in: the morning is whole */
+  /** the work's first ball is in and counts: the morning has its 11 */
   complete: boolean;
-  /** the first work visit has a ball (any club, discarded or not): the
-      morning can't grow any more */
+  /** the day's work has its first ball, whatever became of it: the morning
+      can't grow any more */
   closed: boolean;
 }
 
@@ -133,8 +134,9 @@ const readingsOf = (
 
 /**
  * A club's mornings: per practice day, the first go at its check visit (10
- * balls), plus ball 1 of the day's first work visit when it is the focus
- * club's (11 balls, §2). Oldest first.
+ * balls), plus the first ball hit in the day's work visits when it is the
+ * focus club's and kept (11 balls, §2). Only the first ball ever hit counts:
+ * a re-hit after a discard is no longer cold. Oldest first.
  */
 export function morningsOf(
   clubId: string,
@@ -159,11 +161,15 @@ export function morningsOf(
     const balls = playable(shots.get(check.id) ?? []).filter(
       (s) => s.clubId === clubId,
     );
-    const firstWork = list.find((s) => s.visitKind === 'work');
-    const firstWorkShots = shots.get(firstWork?.id ?? '') ?? [];
-    const ballOne = playable(firstWorkShots).filter(
-      (s) => s.visitBall === 1 && s.clubId === clubId,
-    );
+    const first = list
+      .filter((s) => s.visitKind === 'work')
+      .flatMap((s) => shots.get(s.id) ?? [])
+      .reduce<ShotRecord | null>(
+        (a, b) => (a === null || b.capturedAt < a.capturedAt ? b : a),
+        null,
+      );
+    const ballOne =
+      first && !first.discarded && first.clubId === clubId ? [first] : [];
     const all = [...balls, ...ballOne];
     const complete = ballOne.length > 0;
     out.push({
@@ -172,7 +178,7 @@ export function morningsOf(
         values: readingsOf(all, read),
         ballsHit: Math.max(all.length, checkBalls + (complete ? 1 : 0)),
         complete,
-        closed: firstWorkShots.length > 0,
+        closed: first !== null,
       },
     });
   }

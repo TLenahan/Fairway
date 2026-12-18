@@ -669,12 +669,29 @@ describe('a short morning (§12: at least 7 readings of 10 or 11)', () => {
       complete: true,
       closed: true,
     });
-    // ball 1 discarded: not whole, but closed
+    // ball 1 discarded: not whole, but closed; the re-hit doesn't count
     const discarded = new Map(shots);
-    discarded.set('w1', [shot('w1', 1, 2, { discarded: true })]);
+    discarded.set('w1', [
+      shot('w1', 1, 2, { discarded: true }),
+      shot('w1', 1, 1.7),
+    ]);
     expect(focusDays(focus, sessions, discarded)[0].morning).toMatchObject({
       ballsHit: 10,
       complete: false,
+      closed: true,
+    });
+    // a first work visit abandoned with no ball: the next one's first ball
+    // ends the morning
+    const abandoned = [
+      ...sessions.slice(0, 1),
+      session('empty', t + 1_800_000, 'work', 2, 'hum-a'),
+      ...sessions.slice(1),
+    ];
+    const withEmpty = new Map(shots);
+    withEmpty.set('empty', []);
+    expect(focusDays(focus, abandoned, withEmpty)[0].morning).toMatchObject({
+      ballsHit: 11,
+      complete: true,
       closed: true,
     });
     const p = focusProgress(focus, PICKS, days);
