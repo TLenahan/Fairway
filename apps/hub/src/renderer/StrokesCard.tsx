@@ -18,7 +18,7 @@ const keyOf = (m: { clubId: string; id: string | null }): string =>
 /** "Miss: starts 3.0° right of your call on average." */
 function missLine(m: MissWire): string {
   if (m.kind === 'spread')
-    return `ball to ball, it varies by ${one(m.now)}${m.unit} (one spread).`;
+    return `varies ${one(m.now)}${m.unit} ball to ball (one spread).`;
   return `averages ${one(Math.abs(m.now))}${m.unit} ${m.now >= 0 ? 'right' : 'left'} of your call.`;
 }
 
@@ -116,8 +116,8 @@ export function StrokesCard({
       </p>
       {nextBest && (
         <p>
-          <strong>Next best:</strong> {nextBest.label} ({nextBest.kind}):{' '}
-          {costLine(nextBest)}
+          <strong>{miss === first ? 'Next best' : 'Ranked first'}:</strong>{' '}
+          {nextBest.label} ({nextBest.kind}): {costLine(nextBest)}
         </p>
       )}
       <p>
