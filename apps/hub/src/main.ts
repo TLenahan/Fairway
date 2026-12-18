@@ -202,12 +202,17 @@ async function main(): Promise<void> {
     );
   }
 
+  // A phone camera reaches the hub over Wi-Fi, so the hub opens to the local
+  // network only when one is configured. The endpoints have no sign-in: on
+  // the home network that is the trade-off for a tripod phone that just works.
+  const host = cameras.some((c) => c.source === 'phone') ? '0.0.0.0' : '127.0.0.1';
   const uiDir = join(__dirname, '../dist-ui');
   await startHubServer({
     services,
     environment: ENVIRONMENT,
     uiDir,
     port: UI_PORT,
+    host,
     recapTracker,
     capture: {
       data: services.data,
@@ -228,7 +233,10 @@ async function main(): Promise<void> {
 
   store.getState().startDiscovery();
   store.getState().startWristScan();
-  console.log(`[hub] running — session UI at http://localhost:${UI_PORT}`);
+  console.log(
+    `[hub] running — session UI at http://localhost:${UI_PORT}` +
+      (host === '0.0.0.0' ? ' (open to the local network for the phone camera)' : ''),
+  );
 
   process.on('SIGINT', () => {
     console.log('\n[hub] shutting down');

@@ -110,6 +110,7 @@ describe('GET /api/insights', () => {
       environment: ENVIRONMENT,
       uiDir: join(__dirname, 'renderer'),
       port: 0,
+      host: '127.0.0.1',
     });
     const address = server.server.address();
     if (address === null || typeof address === 'string') {

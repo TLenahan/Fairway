@@ -13,15 +13,20 @@ import { HubCommand, RecapsPayload, SnapshotMessage } from './shared/protocol';
 import { buildSnapshot } from './snapshot';
 
 /**
- * Localhost HTTP + WebSocket surface for the hub: serves the session UI and
- * pushes full-state snapshots on every store change. The same server later
- * grows the phone-capture endpoints (clock sync, clip upload) — Phase 2.
+ * HTTP + WebSocket surface for the hub: serves the session UI, pushes
+ * full-state snapshots on every store change, and takes the phone camera's
+ * clips.
  */
 export interface HubServerConfig {
   services: HubServices;
   environment: Environment;
   uiDir: string;
   port: number;
+  /**
+   * Interface to listen on. `127.0.0.1` keeps the hub to this machine;
+   * `0.0.0.0` opens it to the local network, which a phone camera needs.
+   */
+  host: string;
   /** fires after a session ends — the daily coach-recap hook */
   onSessionEnd?(sessionId: string): void;
   /**
@@ -230,7 +235,7 @@ export async function startHubServer(
   });
 
   await new Promise<void>((resolve) =>
-    httpServer.listen(config.port, '127.0.0.1', resolve),
+    httpServer.listen(config.port, config.host, resolve),
   );
 
   return {
