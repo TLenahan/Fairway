@@ -469,9 +469,7 @@ export function createDataStore(
       const row = await db.getFirstAsync<{
         day: string;
         ended_at: number | null;
-      }>('SELECT day, ended_at FROM practice_days WHERE day = ?', [
-        day,
-      ]);
+      }>('SELECT day, ended_at FROM practice_days WHERE day = ?', [day]);
       if (!row) return null;
       return {
         day: row.day,
@@ -572,8 +570,8 @@ export function createDataStore(
       await db.runAsync(
         `INSERT INTO focuses (id, club_id, move, miss, target, target_from,
            baseline_mornings, baseline_balls, baseline_spread, started_day,
-           created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           created_at, rebuild, lesson_date)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           focus.id,
           focus.clubId,
@@ -586,6 +584,8 @@ export function createDataStore(
           focus.baselineSpread,
           focus.startedDay,
           focus.createdAt,
+          focus.rebuild ? 1 : 0,
+          focus.lessonDate,
         ],
       );
       return focus;
@@ -606,6 +606,8 @@ export function createDataStore(
         ended_at: number | null;
         end_reason: string | null;
         created_at: number;
+        rebuild: number;
+        lesson_date: string | null;
       }>('SELECT * FROM focuses ORDER BY created_at ASC');
       return rows.map((r) => ({
         id: r.id,
@@ -614,6 +616,8 @@ export function createDataStore(
         miss: r.miss,
         target: r.target,
         targetFrom: TargetFromSchema.parse(r.target_from),
+        rebuild: r.rebuild === 1,
+        lessonDate: r.lesson_date,
         baselineMornings: numbers(r.baseline_mornings),
         baselineBalls: numbers(r.baseline_balls),
         baselineSpread: r.baseline_spread,

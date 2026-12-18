@@ -45,10 +45,24 @@ export function StrokesCard({
   const [picked, setPicked] = useState<string | null>(null);
   const [choice, setChoice] = useState<Move | 'coach' | null>(null);
   const [coachMove, setCoachMove] = useState<Move>('path');
-  const [coachTarget, setCoachTarget] = useState('');
+  // the coach's lesson (§12): which way, how much, when, and a rebuild
+  const [fromLesson, setFromLesson] = useState(false);
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [amount, setAmount] = useState('');
+  const [lessonDate, setLessonDate] = useState('');
+  const [rebuild, setRebuild] = useState(false);
   const [cueA, setCueA] = useState('');
   const [cueB, setCueB] = useState('');
 
+  if (strokes.lessonWaiting) {
+    const { date, needed } = strokes.lessonWaiting;
+    return (
+      <section className="card dim">
+        Your lesson&rsquo;s focus waits for 10 mornings after the lesson on{' '}
+        {date}: {needed} to go. It starts the day after the last.
+      </section>
+    );
+  }
   if (strokes.daysLeft > 0 && !strokes.chosen) {
     return (
       <section className="card dim">
@@ -88,11 +102,14 @@ export function StrokesCard({
     choice !== 'coach' ? miss.moves.find((m) => m.move === choice) : undefined;
   const move =
     choice === 'coach' ? coachMove : (offered?.move ?? miss.moves[0]?.move);
-  const target = Number(coachTarget);
+  const lessonOn = fromLesson || choice === 'coach';
+  const amountValue = amount.trim() === '' ? null : Number(amount);
+  const lessonReady =
+    lessonDate !== '' &&
+    (amountValue === null || (Number.isFinite(amountValue) && amountValue > 0));
   const ready =
     move !== undefined &&
-    (choice !== 'coach' ||
-      (coachTarget.trim() !== '' && Number.isFinite(target))) &&
+    (!lessonOn || lessonReady) &&
     cueA.trim() !== '' &&
     cueB.trim() !== '';
   const unitOf = (m: Move): string =>
@@ -213,7 +230,7 @@ export function StrokesCard({
                 checked={choice === 'coach'}
                 onChange={() => setChoice('coach')}
               />{' '}
-              Set with your coach:{' '}
+              Another move, from your coach&rsquo;s lesson:{' '}
               <select
                 value={coachMove}
                 onChange={(e) => {
@@ -229,19 +246,62 @@ export function StrokesCard({
                     {x.label}
                   </option>
                 ))}
-              </select>{' '}
-              target{' '}
-              <input
-                className="narrow"
-                inputMode="decimal"
-                value={coachTarget}
-                onChange={(e) => {
-                  setCoachTarget(e.target.value);
-                  setChoice('coach');
-                }}
-              />
-              {unitOf(coachMove)}
+              </select>
             </label>
+          </div>
+
+          <h3>Your coach&rsquo;s lesson</h3>
+          <div className="strokes-moves">
+            <label>
+              <input
+                type="checkbox"
+                checked={lessonOn}
+                disabled={choice === 'coach'}
+                onChange={(e) => setFromLesson(e.target.checked)}
+              />{' '}
+              This move comes from a lesson
+            </label>
+            {lessonOn && (
+              <>
+                <label>
+                  The coach wants it{' '}
+                  <select
+                    value={direction}
+                    onChange={(e) =>
+                      setDirection(e.target.value === '1' ? 1 : -1)
+                    }
+                  >
+                    <option value={1}>higher</option>
+                    <option value={-1}>lower</option>
+                  </select>{' '}
+                  by{' '}
+                  <input
+                    className="narrow"
+                    inputMode="decimal"
+                    placeholder="any"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                  />
+                  {move !== undefined && unitOf(move)}
+                </label>
+                <label>
+                  Lesson date{' '}
+                  <input
+                    type="date"
+                    value={lessonDate}
+                    onChange={(e) => setLessonDate(e.target.value)}
+                  />
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={rebuild}
+                    onChange={(e) => setRebuild(e.target.checked)}
+                  />{' '}
+                  The coach calls it a rebuild
+                </label>
+              </>
+            )}
           </div>
 
           <h3>Two cues to try</h3>
@@ -274,7 +334,14 @@ export function StrokesCard({
                   clubId: miss.clubId,
                   missId: miss.id,
                   move,
-                  target: choice === 'coach' ? target : null,
+                  lesson: lessonOn
+                    ? {
+                        date: lessonDate,
+                        direction,
+                        amount: amountValue,
+                        rebuild,
+                      }
+                    : null,
                   cues: [cueA, cueB],
                 });
               }}

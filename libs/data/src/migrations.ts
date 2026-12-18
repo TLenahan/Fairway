@@ -614,6 +614,26 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 22,
+    async up(db) {
+      // The first focus and the coach lesson (training design §12, 18
+      // December): a rebuild runs as a big change, and the lesson's date.
+      const focuses = new Set(
+        (
+          await db.getAllAsync<{ name: string }>(
+            "SELECT name FROM pragma_table_info('focuses')",
+          )
+        ).map((c) => c.name),
+      );
+      if (!focuses.has('rebuild'))
+        await db.execAsync(
+          'ALTER TABLE focuses ADD COLUMN rebuild INTEGER NOT NULL DEFAULT 0;',
+        );
+      if (!focuses.has('lesson_date'))
+        await db.execAsync('ALTER TABLE focuses ADD COLUMN lesson_date TEXT;');
+    },
+  },
 ];
 
 export async function runMigrations(db: SqlDatabase): Promise<number> {

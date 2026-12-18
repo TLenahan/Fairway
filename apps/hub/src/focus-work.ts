@@ -7,6 +7,7 @@ import {
   MOVES,
   PlanFocus,
   Rng,
+  runsAsBigChange,
   step3Window,
   STEP1_BALLS,
   STEP2_BALLS,
@@ -238,7 +239,8 @@ export class FocusWork {
       agreed: progress.agreed,
       startedDay: focus.startedDay,
       waiting: this.waiting(loaded),
-      targetFromCoach: focus.targetFrom === 'coach',
+      targetFrom: focus.targetFrom,
+      bigChange: runsAsBigChange(progress.agreed, focus.rebuild),
       day,
       cues: cues.map((c) => ({
         id: c.id,

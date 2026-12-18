@@ -521,6 +521,8 @@ describe('createDataStore', () => {
       miss: 'startLine',
       target: 1,
       targetFrom: 'good-balls',
+      rebuild: false,
+      lessonDate: null,
       baselineMornings: [3, 2.9],
       baselineBalls: [10, 9],
       baselineSpread: 1.2,

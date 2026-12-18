@@ -494,7 +494,7 @@ export async function startHubServer(config: HubServerConfig): Promise<{
           clubId: command.clubId,
           missId: command.missId,
           move: command.move,
-          target: command.target,
+          lesson: command.lesson,
           cues: command.cues,
         });
         return refreshPlan();

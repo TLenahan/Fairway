@@ -84,6 +84,8 @@ async function startFocus(data: DataStore, clubId: string, day: string) {
     miss: null,
     target: 1,
     targetFrom: 'good-balls',
+    rebuild: false,
+    lessonDate: null,
     baselineMornings: BASELINE,
     baselineBalls: BASELINE.map(() => 10),
     baselineSpread: 1,

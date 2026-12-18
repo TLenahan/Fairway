@@ -33,6 +33,7 @@ import {
   Session,
   ShotIntent,
   ShowAfter,
+  TargetFrom,
   WristDevice,
 } from '@golf/types';
 
@@ -349,6 +350,18 @@ export interface StrokesWire {
   /** every move a coach can set a target for */
   allMoves: { move: Move; label: string; unit: string }[];
   cueMaxChars: number;
+  /** a lesson pick waiting for 10 mornings after the lesson (§12) */
+  lessonWaiting: { date: string; needed: number } | null;
+}
+
+/** A coach's lesson as entered (§12): its amount in shown units. */
+export interface LessonWire {
+  /** YYYY-MM-DD */
+  date: string;
+  /** which way the coach wants the move's number to go */
+  direction: 1 | -1;
+  amount: number | null;
+  rebuild: boolean;
 }
 
 /** The focus at work: its move, its cue and the proof steps (§2, §5, §12). */
@@ -365,8 +378,10 @@ export interface FocusWire {
   startedDay: string;
   /** chosen today: it starts on `startedDay` */
   waiting: boolean;
-  /** the target was set with a coach, not backed by the good balls */
-  targetFromCoach: boolean;
+  /** what set the target: your good balls, or the coach's lesson */
+  targetFrom: TargetFrom;
+  /** a rebuild, or two spreads or more: it runs as a big change (§4) */
+  bigChange: boolean;
   /** the focus's own practice day today */
   day: number;
   cues: CueWire[];
@@ -487,10 +502,10 @@ export type HubCommand =
   | {
       cmd: 'startFocus';
       clubId: string;
-      missId: string | null;
+      missId: string;
       move: Move;
-      /** a coach-set target, shown units; null takes the good balls' */
-      target: number | null;
+      /** the coach's lesson behind it; null takes the good balls' target */
+      lesson: LessonWire | null;
       cues: [string, string];
     }
   | { cmd: 'endPracticeDay' }

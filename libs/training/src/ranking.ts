@@ -443,3 +443,24 @@ export function orderMisses(
   }
   return out;
 }
+
+/**
+ * The moves a club's good and bad balls back for one miss, on the mornings
+ * given: for a coach's lesson, the stored baseline's own mornings (§12, The
+ * first focus and the coach lesson).
+ */
+export function movesForMiss(
+  club: ClubBalls,
+  number: MissNumber,
+  kind: SkillKind,
+  settings: RankingSettings = RANKING_DEFAULTS,
+): MoveOffer[] {
+  const balls = ballsOf(club);
+  const morningOf = morningIndex(club.mornings);
+  return movesFor(
+    balls,
+    badness(balls, fieldOf(number), kind, morningOf),
+    morningOf,
+    settings.moveSure,
+  );
+}
