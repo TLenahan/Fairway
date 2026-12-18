@@ -92,7 +92,7 @@ export interface CaptureLoopDeps {
 const DEFAULTS = {
   preRollMs: 2_000,
   postRollMs: 500,
-  minPreRollMs: 1_500,
+  minPreRollMs: 1_900,
   /** buffer length is approximate, and the segment holding the end must also finish */
   staleMarginMs: 2_000,
 } as const;

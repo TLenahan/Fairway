@@ -92,19 +92,27 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
   private var exports: URL { directory.appendingPathComponent("exports", isDirectory: true) }
   /// Which way up the device is held. The app's screen stays portrait, but
   /// clips follow the device, so a phone or iPad turned on its side or upside
-  /// down still films the golfer upright. Read on `queue`.
+  /// down still films the golfer upright. iOS updates it on the main queue;
+  /// `angle` is its copy for `queue`.
   private var rotation: AnyObject?
+  private var angleWatch: NSKeyValueObservation?
+  /// On `queue`: degrees the sensor's picture turns to be level.
+  private var angle: CGFloat = 90
   /// the sensor's own (landscape) size
   private var sensorSize = CGSize(width: 1920, height: 1080)
 
-  /// Degrees the sensor's picture turns to be level: 0, 90, 180 or 270.
-  /// Upright (90) when iOS cannot tell, such as before iOS 17.
-  private func rotationAngle() -> CGFloat {
-    if #available(iOS 17.0, *), let coordinator = rotation as? AVCaptureDevice.RotationCoordinator {
-      let angle = coordinator.videoRotationAngleForHorizonLevelCapture
-      return [0, 90, 180, 270].contains(angle) ? angle : 90
+  /// Follows the device's rotation into `angle`. Upright (90) when iOS
+  /// cannot tell, such as before iOS 17. Called on the main queue.
+  private func followRotation(of camera: AVCaptureDevice) {
+    guard #available(iOS 17.0, *) else { return }
+    let coordinator = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
+    rotation = coordinator
+    angleWatch = coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.initial, .new]) {
+      [weak self] coordinator, _ in
+      let next = coordinator.videoRotationAngleForHorizonLevelCapture
+      guard [0, 90, 180, 270].contains(next) else { return }
+      self?.queue.async { self?.angle = next }
     }
-    return 90
   }
 
   /// The track transform that turns the sensor's picture by `angle`, kept
@@ -173,9 +181,11 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
 
     let dimensions = CMVideoFormatDescriptionGetDimensions(chosen.formatDescription)
     let sensor = CGSize(width: Int(dimensions.width), height: Int(dimensions.height))
-    var coordinator: AnyObject?
-    if #available(iOS 17.0, *) {
-      coordinator = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
+    queue.sync { self.angle = 90 }
+    if Thread.isMainThread {
+      followRotation(of: camera)
+    } else {
+      DispatchQueue.main.sync { followRotation(of: camera) }
     }
     var videoSettings =
       videoOutput.recommendedVideoSettings(forVideoCodecType: .hevc, assetWriterOutputFileType: .mp4)
@@ -216,7 +226,6 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
       self.interrupted = false
       self.sessionError = nil
       self.device = camera
-      self.rotation = coordinator
       self.sensorSize = sensor
       self.clock = self.session.synchronizationClock ?? CMClockGetHostTimeClock()
       self.refreshWallOffset()
@@ -247,8 +256,13 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
       ring?.close()
       ring = nil
       device = nil
-      rotation = nil
     }
+    let release = {
+      self.angleWatch?.invalidate()
+      self.angleWatch = nil
+      self.rotation = nil
+    }
+    if Thread.isMainThread { release() } else { DispatchQueue.main.sync(execute: release) }
     try? FileManager.default.removeItem(at: directory)
     format = nil
   }
@@ -364,7 +378,7 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
     guard let clipStart, cursor > .zero else {
       throw WindowNotRecordedException("no recorded frames in that window")
     }
-    let (angle, sensor) = queue.sync { (rotationAngle(), sensorSize) }
+    let (angle, sensor) = queue.sync { (self.angle, sensorSize) }
     videoTrack.preferredTransform = Self.transform(angle, sensor: sensor)
     let sideways = angle == 0 || angle == 180
 

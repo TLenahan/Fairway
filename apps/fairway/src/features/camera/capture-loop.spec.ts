@@ -159,7 +159,7 @@ describe('capture loop', () => {
     expect(h.events[0]).toMatchObject({ kind: 'refused', shotId: 'shot-1' });
   });
 
-  it('refuses and deletes a clip with under 1.5 s of run-up', async () => {
+  it('refuses and deletes a clip with under 1.9 s of run-up', async () => {
     const { h, loop } = setup([request()], {
       phoneNow: 98_500,
       clipStart: () => 97_000, // only 1 s before the trigger was buffered
@@ -172,10 +172,10 @@ describe('capture loop', () => {
   });
 
   it('reports the real run-up when the buffer reaches back less than asked', async () => {
-    const { h, loop } = setup([request()], { phoneNow: 98_500, clipStart: () => 96_300 });
+    const { h, loop } = setup([request()], { phoneNow: 98_500, clipStart: () => 96_050 });
     await loop.poll();
-    expect(h.uploads[0].meta.impactOffsetMs).toBe(1_700);
-    expect(h.uploads[0].meta.durationMs).toBe(2_200);
+    expect(h.uploads[0].meta.impactOffsetMs).toBe(1_950);
+    expect(h.uploads[0].meta.durationMs).toBe(2_450);
   });
 
   it('deletes the clip and reports when the upload fails', async () => {
