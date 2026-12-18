@@ -6,3 +6,4 @@ export * from './learning-model';
 export * from './proof';
 export * from './random';
 export * from './trial';
+export * from './warm-up';
