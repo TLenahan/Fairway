@@ -16,6 +16,43 @@ export const fmt = (value: number | null, scale = 1, digits = 1): string =>
 export const deg = (value: number | null): string =>
   value === null ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(1)}`;
 
+/** Which way a left/right reading points; null when it rounds to level or is missing. */
+export type Lean = 'left' | 'right' | null;
+
+export const leanOf = (value: number | null, scale = 1, digits = 1): Lean => {
+  if (value === null) return null;
+  const shown = Number(Math.abs(value * scale).toFixed(digits));
+  if (shown === 0) return null;
+  return value < 0 ? 'left' : 'right';
+};
+
+/** The size of a left/right reading, without its sign: the arrow carries it. */
+export const magnitude = (
+  value: number | null,
+  scale = 1,
+  digits = 1,
+): string => (value === null ? '—' : Math.abs(value * scale).toFixed(digits));
+
+/**
+ * A left/right reading with its direction as an arrow on that side instead of
+ * a sign (Tim, 2026-12-18): "← 1.6°" leans left, "1.8° →" leans right. Path
+ * in-to-out, an open face, a push and a ball right of the line all point
+ * right; out-to-in, closed and left all point left.
+ */
+export const lr = (
+  value: number | null,
+  unit = '',
+  scale = 1,
+  digits = 1,
+): string => {
+  if (value === null) return '—';
+  const shown = `${magnitude(value, scale, digits)}${unit}`;
+  const lean = leanOf(value, scale, digits);
+  if (lean === 'left') return `← ${shown}`;
+  if (lean === 'right') return `${shown} →`;
+  return shown;
+};
+
 /** Strike as heel/toe, low/high in mm; both channels or nothing. */
 export const strike = (h: number | null, v: number | null): string =>
   h === null || v === null ? '—' : `${deg(h)} / ${deg(v)}`;

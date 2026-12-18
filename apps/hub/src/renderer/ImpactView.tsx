@@ -8,6 +8,7 @@ import { clubColor } from './clubs';
 import {
   deg,
   fmt,
+  lr,
   M_TO_YD,
   MS_TO_MPH,
   smash,
@@ -40,17 +41,20 @@ const frameSrc = (set: ImpactFrames, name: string): string =>
  * opening on the middle frame, with playback for watching the face arrive.
  * Every frame is fetched up front so scrubbing never waits on the network.
  */
-function FrameViewer({
+export function FrameViewer({
   set,
   keys,
+  autoPlay = false,
 }: {
   set: ImpactFrames;
   keys: boolean;
+  /** start playing on open, looping, as the Wall does for each new shot */
+  autoPlay?: boolean;
 }): React.JSX.Element {
   const layout = frameLayout(set.frames);
   const last = Math.max(0, layout.length - 1);
   const [index, setIndex] = useState(Math.floor(layout.length / 2));
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(autoPlay);
   const [fps, setFps] = useState(PLAYBACK_FPS[1]);
   const shown = Math.min(index, last);
 
@@ -257,7 +261,8 @@ function useClipPose(clipId: string): SwingPose | null {
     let tries = 0;
     const retry = (): void => {
       tries += 1;
-      if (!disposed && tries < POSE_TRIES) timer = window.setTimeout(load, POSE_RETRY_MS);
+      if (!disposed && tries < POSE_TRIES)
+        timer = window.setTimeout(load, POSE_RETRY_MS);
     };
     const load = (): void => {
       fetch(`/api/clips/${encodeURIComponent(clipId)}/pose`)
@@ -301,11 +306,17 @@ function PoseOverlay({
       const ratio = window.devicePixelRatio || 1;
       const width = video.clientWidth;
       const height = video.clientHeight;
-      if (target.width !== Math.round(width * ratio)) target.width = Math.round(width * ratio);
-      if (target.height !== Math.round(height * ratio)) target.height = Math.round(height * ratio);
+      if (target.width !== Math.round(width * ratio))
+        target.width = Math.round(width * ratio);
+      if (target.height !== Math.round(height * ratio))
+        target.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      const frame = poseFrameAt(pose.frames, video.currentTime * 1000, pose.fps);
+      const frame = poseFrameAt(
+        pose.frames,
+        video.currentTime * 1000,
+        pose.fps,
+      );
       if (!frame) return;
       const rect = pictureRect(
         { width, height },
@@ -327,7 +338,14 @@ function PoseOverlay({
   return <canvas ref={canvas} className="pose-overlay" />;
 }
 
-function ClipPlayer({ clip }: { clip: Clip }): React.JSX.Element {
+export function ClipPlayer({
+  clip,
+  autoPlay = false,
+}: {
+  clip: Clip;
+  /** play on open, muted and looping, as the Wall does for each new shot */
+  autoPlay?: boolean;
+}): React.JSX.Element {
   // Open at impact, not at the top. The run-up is context; the strike is the
   // thing being looked at, and `#t=` is honoured by the video element.
   const start =
@@ -376,7 +394,11 @@ function ClipPlayer({ clip }: { clip: Clip }): React.JSX.Element {
           ref={setVideo}
           src={`/api/clips/${clip.id}/file${start}`}
           controls
-          preload="metadata"
+          preload={autoPlay ? 'auto' : 'metadata'}
+          autoPlay={autoPlay}
+          muted={autoPlay}
+          loop={autoPlay}
+          playsInline
         />
         {pose && video && showPose && <PoseOverlay pose={pose} video={video} />}
       </div>
@@ -385,15 +407,15 @@ function ClipPlayer({ clip }: { clip: Clip }): React.JSX.Element {
 }
 
 /** The numbers that matter when looking at a strike, beside the strike. */
-function StrikeFacts({ shot }: { shot: ShotRowDto }): React.JSX.Element {
+export function StrikeFacts({ shot }: { shot: ShotRowDto }): React.JSX.Element {
   const facts: [string, string][] = [
     ['Carry', `${fmt(shot.carryM, M_TO_YD, 0)} yd`],
     ['Ball', `${fmt(shot.ballSpeedMs, MS_TO_MPH)} mph`],
     ['Smash', smash(shot.smashFactor)],
-    ['Path', `${deg(shot.clubPathDeg)}°`],
+    ['Path', lr(shot.clubPathDeg, '°')],
     [
       shot.faceAngleDeg === null ? '~Face' : 'Face',
-      `${deg(shot.faceAngleDeg ?? shot.estFaceDeg)}°`,
+      lr(shot.faceAngleDeg ?? shot.estFaceDeg, '°'),
     ],
     ['AoA', `${deg(shot.attackAngleDeg)}°`],
     ['~Strike', STRIKE_GUESS_LABEL[shot.estStrike ?? 'centred'] || 'centred'],
@@ -508,8 +530,8 @@ export function ImpactView({
               <span className="dim"> yd</span>
             </span>
             <span className="rail-meta dim">
-              path {deg(entry.shot.clubPathDeg)} · ~face{' '}
-              {deg(entry.shot.estFaceDeg)}
+              path {lr(entry.shot.clubPathDeg)} · ~face{' '}
+              {lr(entry.shot.estFaceDeg)}
             </span>
           </button>
         ))}

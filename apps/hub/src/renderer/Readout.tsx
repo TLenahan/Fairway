@@ -3,7 +3,11 @@ import { useCountUp } from './use-motion';
 import {
   deg,
   fmt,
+  Lean,
+  leanOf,
+  lr,
   M_TO_YD,
+  magnitude,
   MS_TO_MPH,
   rpm,
   side,
@@ -23,10 +27,9 @@ interface Tile {
   unit: string;
   sub: string;
   estimate: boolean;
+  /** a left/right reading: `value` is its size, and the arrow shows which way */
+  lean?: Lean;
 }
-
-const signedRpm = (value: number): string =>
-  `${value > 0 ? '+' : ''}${Math.round(value)}`;
 
 const direction = (
   value: number | null,
@@ -40,21 +43,23 @@ function faceTile(shot: ShotRowDto): Tile {
   if (shot.faceAngleDeg !== null) {
     return {
       label: 'Face',
-      value: deg(shot.faceAngleDeg),
+      value: magnitude(shot.faceAngleDeg),
       unit: '°',
       sub:
         shot.faceToPathDeg === null
           ? 'to target'
-          : `to path ${deg(shot.faceToPathDeg)}°`,
+          : `to path ${lr(shot.faceToPathDeg, '°')}`,
       estimate: false,
+      lean: leanOf(shot.faceAngleDeg),
     };
   }
   return {
     label: '~Face',
-    value: deg(shot.estFaceDeg),
+    value: magnitude(shot.estFaceDeg),
     unit: '°',
     sub: 'from start line + path',
     estimate: true,
+    lean: leanOf(shot.estFaceDeg),
   };
 }
 
@@ -93,22 +98,23 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
       label: 'Launch',
       value: fmt(shot.launchAngleDeg),
       unit: '°',
-      sub: `start ${deg(shot.launchDirectionDeg)}° ${direction(shot.launchDirectionDeg, 'L', 'R')}`,
+      sub: `start ${lr(shot.launchDirectionDeg, '°')}`,
       estimate: false,
     },
     {
       label: 'Spin',
       value: rpm(shot.backspinRpm),
       unit: 'rpm',
-      sub: `side ${signedRpm(shot.sidespinRpm)}`,
+      sub: `side ${lr(shot.sidespinRpm, '', 1, 0)}`,
       estimate: false,
     },
     {
       label: 'Path',
-      value: deg(shot.clubPathDeg),
+      value: magnitude(shot.clubPathDeg),
       unit: '°',
       sub: direction(shot.clubPathDeg, 'out-to-in', 'in-to-out'),
       estimate: false,
+      lean: leanOf(shot.clubPathDeg),
     },
     {
       label: 'Attack',
@@ -120,16 +126,18 @@ export function tilesFor(shot: ShotRowDto): Tile[] {
     faceTile(shot),
     {
       label: 'Side',
-      value: fmt(shot.offlineM, M_TO_YD),
+      value: magnitude(shot.offlineM, M_TO_YD),
       unit: 'yd',
       sub: side(shot.offlineM),
+      lean: leanOf(shot.offlineM, M_TO_YD),
       estimate: true,
     },
     {
       label: 'Curve',
-      value: fmt(shot.curveM, M_TO_YD),
+      value: magnitude(shot.curveM, M_TO_YD),
       unit: 'yd',
       sub: side(shot.curveM),
+      lean: leanOf(shot.curveM, M_TO_YD),
       estimate: true,
     },
     {
@@ -159,7 +167,7 @@ function TileView({
 }): React.JSX.Element {
   return (
     <div
-      className={`tile${tile.value === '—' ? ' empty' : ''}`}
+      className={`tile${tile.value === '—' ? ' empty' : ''}${tile.lean ? ` lean-${tile.lean}` : ''}`}
       style={{ animationDelay: `${index * 35}ms` }}
     >
       <div className="tile-label">
@@ -167,10 +175,12 @@ function TileView({
         {tile.estimate && <span className="est">est</span>}
       </div>
       <div className="tile-value">
+        {tile.lean === 'left' && <span className="tile-arrow">← </span>}
         {tile.value}
         {tile.value !== '—' && tile.unit !== '' && (
           <span className="tile-unit">{tile.unit}</span>
         )}
+        {tile.lean === 'right' && <span className="tile-arrow"> →</span>}
       </div>
       <div className="tile-sub">{tile.sub || '\u00a0'}</div>
     </div>

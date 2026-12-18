@@ -2,7 +2,7 @@ import type { Club } from '@golf/types';
 
 import { ShotRowDto } from '../shared/protocol';
 import { clubColor, counts } from './clubs';
-import { fmt, M_TO_YD } from './format';
+import { fmt, lr, M_TO_YD } from './format';
 import { meanSd } from './geometry';
 import { FlightPlan, SideProfile } from './Plots';
 import { patternYd } from './plot-shots';
@@ -41,9 +41,7 @@ function RecentStrip({
           <span className="recent-n">#{numbers.get(shot.id)}</span>
           <span className="recent-carry">{fmt(shot.carryM, M_TO_YD, 0)}</span>
           <span className="recent-side">
-            {shot.offlineM === null
-              ? ''
-              : `${Math.abs(shot.offlineM * M_TO_YD).toFixed(0)}${shot.offlineM < 0 ? 'L' : 'R'}`}
+            {shot.offlineM === null ? '' : lr(shot.offlineM, '', M_TO_YD, 0)}
           </span>
         </button>
       ))}

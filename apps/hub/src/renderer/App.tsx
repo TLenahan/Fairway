@@ -25,6 +25,7 @@ import { useClips, useImpactFrames } from './use-captures';
 import { isLive, useHub, useNow } from './use-hub';
 import { useInsights, useRecaps } from './use-insights';
 import { useKeys } from './use-keys';
+import { WallView } from './WallView';
 
 const CLUB_FLASH_MS = 2200;
 
@@ -42,6 +43,8 @@ export function App(): React.JSX.Element {
   const now = useNow();
 
   const [view, setView] = useState<View>('live');
+  // Opened at /#wall: the Wall fills the window, for a second monitor.
+  const standalone = window.location.hash === '#wall';
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // the hum's words: yours to change, kept in this browser
   const [phrases, setPhrases] = useState(loadPhrases);
@@ -162,11 +165,11 @@ export function App(): React.JSX.Element {
         setSelectedId(null);
         return true;
       case 'ArrowLeft':
-        if (view === 'impact') return false;
+        if (view === 'impact' || view === 'wall' || standalone) return false;
         step(-1);
         return true;
       case 'ArrowRight':
-        if (view === 'impact') return false;
+        if (view === 'impact' || view === 'wall' || standalone) return false;
         step(1);
         return true;
       default:
@@ -211,6 +214,20 @@ export function App(): React.JSX.Element {
   };
 
   const flashClub = clubs.find((club) => club.id === flash) ?? null;
+
+  if (standalone) {
+    return (
+      <div className="app wall-only">
+        <WallView
+          shots={shots}
+          numbers={numbers}
+          capture={capture}
+          keys={!overlay}
+          standalone
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="app">
@@ -375,6 +392,15 @@ export function App(): React.JSX.Element {
             numbers={numbers}
             capture={capture}
             keys={!overlay}
+          />
+        )}
+        {view === 'wall' && (
+          <WallView
+            shots={shots}
+            numbers={numbers}
+            capture={capture}
+            keys={!overlay}
+            standalone={false}
           />
         )}
         {view === 'insights' && (

@@ -239,6 +239,24 @@
         animation: tile-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
       }
       @keyframes tile-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+      /* A left/right reading: faint chevrons behind it that run its way for a
+         moment when the shot lands, then hold still while you address the
+         next ball. The arrow beside the number says it without the motion. */
+      .tile-arrow { color: var(--accent); }
+      .tile.lean-right, .tile.lean-left { background-repeat: repeat, no-repeat; background-size: 28px 28px, auto; }
+      .tile.lean-right {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M10 7l7 7-7 7' fill='none' stroke='%23c8f04a' stroke-opacity='0.13' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+        animation: tile-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both, lean-right 0.6s linear 3;
+      }
+      .tile.lean-left {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M18 7l-7 7 7 7' fill='none' stroke='%23c8f04a' stroke-opacity='0.13' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+        animation: tile-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both, lean-left 0.6s linear 3;
+      }
+      @keyframes lean-right { from { background-position: 0 0, 0 0; } to { background-position: 28px 0, 0 0; } }
+      @keyframes lean-left { from { background-position: 0 0, 0 0; } to { background-position: -28px 0, 0 0; } }
+      @media (prefers-reduced-motion: reduce) {
+        .tile.lean-right, .tile.lean-left { animation: tile-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+      }
       .tile.empty .tile-value { color: var(--faint); }
       .tile-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--dim); font-weight: 600; }
       .tile-value { font: 700 clamp(34px, 5.2vh, 76px)/1 var(--num); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
@@ -383,6 +401,29 @@
       /* Over the picture, never over the controls' clicks. */
       .pose-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
       .pose-toggle { cursor: pointer; }
+
+      /* ── wall: everything about one strike, for a wide monitor ── */
+      .wall-view { height: 100%; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+      .app.wall-only { padding: 14px; height: 100vh; box-sizing: border-box; }
+      .wall-head { display: flex; align-items: center; gap: 10px; }
+      .wall-head .spacer { flex: 1; }
+      .wall-head select { background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px 10px; font: inherit; }
+      .wall-head a { color: var(--dim); font-size: 13px; }
+      .wall-row { flex: 1; display: flex; min-height: 0; }
+      .wall-slot { flex-basis: 0; min-width: 0; display: flex; }
+      .wall-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+      .wall-panel-body { flex: 1; min-height: 0; }
+      .wall-panel-edit { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+      .wall-panel-edit strong { flex: 1; text-align: center; font-size: 13px; }
+      .wall-divider { flex: none; width: 12px; cursor: col-resize; position: relative; touch-action: none; }
+      .wall-divider::after { content: ''; position: absolute; left: 5px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: transparent; }
+      .wall-divider:hover::after, .wall-divider.editing::after { background: var(--line-strong); }
+      .wall-view .clip-player video { max-height: calc(100vh - 190px); }
+      .wall-view .frame-box, .wall-view .camera figcaption { max-width: none; }
+      .wall-numbers { display: flex; flex-direction: column; gap: 12px; }
+      .wall-shot { font: 700 22px/1.2 var(--num); }
+      .wall-numbers .strike-facts { flex-direction: column; }
+      .wall-numbers .fact-value { font-size: 30px; }
 
       /* ── insights ── */
       .insights-view { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }

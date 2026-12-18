@@ -1,12 +1,13 @@
 import { HubSnapshot } from '../shared/protocol';
 
-export type View = 'live' | 'session' | 'impact' | 'insights';
+export type View = 'live' | 'session' | 'impact' | 'wall' | 'insights';
 
 export const VIEWS: { view: View; label: string; key: string }[] = [
   { view: 'live', label: 'Live', key: '1' },
   { view: 'session', label: 'Session', key: '2' },
   { view: 'impact', label: 'Impact', key: '3' },
   { view: 'insights', label: 'Insights', key: '4' },
+  { view: 'wall', label: 'Wall', key: '5' },
 ];
 
 /** Fairway's mark: a ball and the arc it is about to fly. */

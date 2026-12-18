@@ -7,6 +7,7 @@ import { clubColor } from './clubs';
 import {
   deg,
   fmt,
+  lr,
   M_TO_YD,
   MS_TO_MPH,
   rpm,
@@ -121,12 +122,12 @@ export function ShotTable({
             <td>{rpm(shot.backspinRpm)}</td>
             <td className="strong">{fmt(shot.carryM, M_TO_YD, 0)}</td>
             <td>{fmt(shot.totalM, M_TO_YD, 0)}</td>
-            <td>{fmt(shot.offlineM, M_TO_YD)}</td>
-            <td>{fmt(shot.curveM, M_TO_YD)}</td>
-            <td>{deg(shot.clubPathDeg)}</td>
-            <td>{deg(shot.faceAngleDeg)}</td>
-            <td className="dim">{deg(shot.estFaceDeg)}</td>
-            <td>{deg(shot.faceToPathDeg)}</td>
+            <td>{lr(shot.offlineM, '', M_TO_YD)}</td>
+            <td>{lr(shot.curveM, '', M_TO_YD)}</td>
+            <td>{lr(shot.clubPathDeg)}</td>
+            <td>{lr(shot.faceAngleDeg)}</td>
+            <td className="dim">{lr(shot.estFaceDeg)}</td>
+            <td>{lr(shot.faceToPathDeg)}</td>
             <td>{deg(shot.attackAngleDeg)}</td>
             <td>{fmt(shot.dynamicLoftDeg)}</td>
             <td>{strike(shot.strikeHMm, shot.strikeVMm)}</td>

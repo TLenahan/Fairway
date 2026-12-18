@@ -4,7 +4,7 @@ import type { Club } from '@golf/types';
 
 import { ShotRowDto } from '../shared/protocol';
 import { clubColor, counts } from './clubs';
-import { deg, M_TO_YD, MS_TO_MPH } from './format';
+import { deg, lr, M_TO_YD, MS_TO_MPH } from './format';
 import { meanSd } from './geometry';
 import { DispersionPlot, PatternGroup, SideProfile } from './Plots';
 import { PATTERN_SIGMAS, patternYd } from './plot-shots';
@@ -36,18 +36,25 @@ function groupByClub(shots: ShotRowDto[], clubs: Club[]): ClubGroup[] {
 }
 
 /** "152 ±4" — a mean and its spread, or a dash when nothing was measured. */
+/** How a mean reads: plain, signed (up/down), or left/right with an arrow. */
+type Reading = 'plain' | 'signed' | 'lr';
+
 function avg(
   values: (number | null)[],
   scale: number,
   digits: number,
-  signed = false,
+  reading: Reading = 'plain',
 ): React.JSX.Element {
   const stats = meanSd(values);
   if (stats === null) return <span className="dim">—</span>;
   const mean = stats.mean * scale;
   return (
     <>
-      {signed ? deg(mean) : mean.toFixed(digits)}
+      {reading === 'lr'
+        ? lr(mean, '', 1, digits)
+        : reading === 'signed'
+          ? deg(mean)
+          : mean.toFixed(digits)}
       {stats.n > 1 && (
         <span className="sd"> ±{(stats.sd * scale).toFixed(digits)}</span>
       )}
@@ -71,7 +78,7 @@ function ClubStats({ groups }: { groups: ClubGroup[] }): React.JSX.Element {
           <th>Spin</th>
           <th>Path</th>
           <th>AoA</th>
-          <th title="mean side yd, + = right">Side yd</th>
+          <th title="mean side yd; the arrow shows which way">Side yd</th>
           <th title={`pattern half-width and half-depth at ${PATTERN_SIGMAS}σ`}>
             Pattern yd
           </th>
@@ -142,7 +149,7 @@ function ClubStats({ groups }: { groups: ClubGroup[] }): React.JSX.Element {
                   kept.map((s) => s.clubPathDeg),
                   1,
                   1,
-                  true,
+                  'lr',
                 )}
               </td>
               <td>
@@ -150,7 +157,7 @@ function ClubStats({ groups }: { groups: ClubGroup[] }): React.JSX.Element {
                   kept.map((s) => s.attackAngleDeg),
                   1,
                   1,
-                  true,
+                  'signed',
                 )}
               </td>
               <td>
@@ -158,6 +165,7 @@ function ClubStats({ groups }: { groups: ClubGroup[] }): React.JSX.Element {
                   kept.map((s) => s.offlineM),
                   M_TO_YD,
                   1,
+                  'lr',
                 )}
               </td>
               <td>
