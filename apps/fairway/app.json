@@ -27,13 +27,18 @@
       "bundleIdentifier": "com.tlenahan.fairway",
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocalNetworkUsageDescription": "Fairway connects to your Uneekor EYE MINI launch monitor over your local network to discover it and receive shot data.",
+        "NSLocalNetworkUsageDescription": "Fairway connects to your Uneekor EYE MINI launch monitor and your Fairway hub over your local network.",
         "NSBluetoothAlwaysUsageDescription": "Fairway connects to your HackMotion wrist sensor over Bluetooth to record wrist mechanics during your swing.",
         "NSBonjourServices": [
           "_uneekor._tcp",
           "_http._tcp"
         ],
-        "UIRequiresFullScreen": false
+        "UIRequiresFullScreen": false,
+        "NSCameraUsageDescription": "Fairway films your swing on a tripod and sends the clip of each shot to your Fairway hub.",
+        "NSMicrophoneUsageDescription": "Fairway records the sound of the strike with each swing clip, to find the moment of impact.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
       }
     },
     "plugins": [

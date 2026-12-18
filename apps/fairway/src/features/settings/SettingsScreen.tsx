@@ -5,6 +5,7 @@ import {
 } from '@golf/analysis';
 import { Button, Card, Pill, SectionTitle, tw } from '@golf/ui';
 import { fetch as expoFetch } from 'expo/fetch';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Switch, Text, TextInput, View } from 'react-native';
 
@@ -202,6 +203,14 @@ export default function SettingsScreen() {
             onPress={() => settings.update({ savedDeviceIp: null })}
           />
         )}
+      </Card>
+
+      <SectionTitle title="Swing camera" />
+      <Card>
+        <Text style={tw`text-sm text-ink`}>
+          Use this phone on a tripod to film every shot for the hub.
+        </Text>
+        <Button label="Open swing camera" compact onPress={() => router.push('/camera')} />
       </Card>
     </ScrollView>
   );
