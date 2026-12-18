@@ -4,7 +4,6 @@ import { Club } from './club';
 import { DrillRep } from './drill';
 import {
   CallHeight,
-  DayTag,
   GuessDepth,
   GuessSide,
   ShotIntent,
@@ -18,10 +17,9 @@ import { Environment, Session } from './session';
 import { MeasuredShot, ShotRecord } from './shot';
 import { WristShot, WristSwingRecord } from './wrist';
 
-/** A practice day (local date) the golfer tagged or ended. */
+/** A practice day (local date) the golfer ended. */
 export interface PracticeDay {
   day: string;
-  dayTag: DayTag | null;
   endedAt: number | null;
 }
 
@@ -102,8 +100,6 @@ export interface DataStore {
     side: GuessSide | null,
     depth: GuessDepth | null,
   ): Promise<void>;
-  /** Tag a practice day (YYYY-MM-DD) normal or off; null clears the tag. */
-  setPracticeDayTag(day: string, tag: DayTag | null): Promise<void>;
   /** Mark a practice day ended at `endedAt`; null reopens it. */
   setPracticeDayEnded(day: string, endedAt: number | null): Promise<void>;
   /** A practice day's record; null when nothing was ever set for it. */

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { BallInUse, DayTag, ShowAfter } from '@golf/types';
+import type { BallInUse, ShowAfter } from '@golf/types';
 
 import { HubSnapshot } from '../shared/protocol';
 
@@ -9,16 +9,14 @@ const SHOW_AFTER: { value: ShowAfter; label: string }[] = [
   { value: 'visit', label: 'the visit' },
 ];
 
-const DAY_TAGS: DayTag[] = ['normal', 'off'];
-
 const END_ARM_MS = 4000;
 
 const toF = (c: number): number => (c * 9) / 5 + 32;
 const toC = (f: number): number => ((f - 32) * 5) / 9;
 
 /**
- * The quieter settings, one thin strip: when numbers show, the ball in use
- * and its temperature, and whether today is a normal or an off day. The ball
+ * The quieter settings, one thin strip: when numbers show, and the ball in
+ * use and its temperature. The ball
  * and temperature are stamped on every shot; they never touch the flight
  * model (training design §10 row 10).
  */
@@ -27,7 +25,6 @@ export function DayBar({
   hiddenCount,
   onShowAfter,
   onBall,
-  onDayTag,
   onReveal,
   onEndDay,
 }: {
@@ -35,7 +32,6 @@ export function DayBar({
   hiddenCount: number;
   onShowAfter(showAfter: ShowAfter): void;
   onBall(ball: BallInUse): void;
-  onDayTag(tag: DayTag | null): void;
   onReveal(): void;
   onEndDay(): void;
 }): React.JSX.Element {
@@ -105,19 +101,6 @@ export function DayBar({
         }}
       />
       <span className="dim">°F</span>
-
-      <span className="bar-label">Today</span>
-      <div className="segmented small">
-        {DAY_TAGS.map((tag) => (
-          <button
-            key={tag}
-            className={tag === snapshot.dayTag ? 'active' : ''}
-            onClick={() => onDayTag(tag === snapshot.dayTag ? null : tag)}
-          >
-            {tag} day
-          </button>
-        ))}
-      </div>
 
       <span className="day-end">
         {snapshot.dayEndedAt !== null ? (

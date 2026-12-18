@@ -19,7 +19,6 @@ import {
   CallHeight,
   CueInHead,
   Club,
-  DayTag,
   DiscoveredDevice,
   DrillOutcome,
   DrillRepFeedback,
@@ -410,7 +409,6 @@ export interface HubSnapshot {
   activeCall: ActiveCall;
   showAfter: ShowAfter;
   ball: BallInUse;
-  dayTag: DayTag | null;
   dayEndedAt: number | null;
   clubs: Club[];
   shots: ShotRowDto[];
@@ -481,7 +479,6 @@ export type HubCommand =
       side: GuessSide | null;
       depth: GuessDepth | null;
     }
-  | { cmd: 'setDayTag'; tag: DayTag | null }
   | { cmd: 'startWristScan' }
   | { cmd: 'stopWristScan' }
   | { cmd: 'connectWrist'; deviceId: string }

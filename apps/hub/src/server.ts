@@ -503,8 +503,6 @@ export async function startHubServer(config: HubServerConfig): Promise<{
         return store.setBall(command.ball);
       case 'setShotGuess':
         return store.setShotGuess(command.shotId, command.side, command.depth);
-      case 'setDayTag':
-        return store.setDayTag(command.tag);
       case 'startWristScan':
         wristCandidates.length = 0;
         return store.startWristScan();

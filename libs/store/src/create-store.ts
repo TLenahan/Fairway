@@ -13,7 +13,6 @@ import {
   Club,
   ConnectionSlice,
   DataStore,
-  DayTag,
   DEFAULT_BALL_MODEL,
   DrillPlan,
   DrillRep,
@@ -116,7 +115,6 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     activeCall: { height: 'stock', targetM: null },
     showAfter: 'ball',
     ball: { model: DEFAULT_BALL_MODEL, tempC: null },
-    dayTag: null,
     dayEndedAt: null,
     activeVisit: null,
     async startSession(env: Environment, opts: StartSessionOptions = {}) {
@@ -140,7 +138,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         visitIndex: opts.visit?.index ?? null,
         cueId: opts.visit?.cue?.id ?? null,
       });
-      const dayTag = await openPracticeDay(session.startedAt);
+      await openPracticeDay(session.startedAt);
       set({
         session,
         sessionShots: [],
@@ -148,7 +146,6 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         // set with the session, so no ball can land between the two
         activeVisit: opts.visit ?? null,
         activeIntent: defaultIntent,
-        dayTag,
       });
     },
     async startVisit(
@@ -237,10 +234,6 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         ),
       });
     },
-    async setDayTag(tag: DayTag | null) {
-      await data.setPracticeDayTag(practiceDayOf(Date.now()), tag);
-      set({ dayTag: tag });
-    },
     async endPracticeDay() {
       // The day a visit started on, so a visit that runs past midnight ends
       // its own day, not the next one.
@@ -286,7 +279,6 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         break;
       }
       set({
-        dayTag: today?.dayTag ?? null,
         dayEndedAt: today?.endedAt ?? null,
         ball: { model: ballModel, tempC: null },
       });
@@ -423,21 +415,19 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       environment: getDefaultEnvironment(),
       focusClubId: null,
     });
-    const dayTag = await openPracticeDay(session.startedAt);
-    set({ session, sessionShots: [], dayTag });
+    await openPracticeDay(session.startedAt);
+    set({ session, sessionShots: [] });
     return session;
   }
 
   /**
    * A session starting on a day re-opens that day if it was ended: the day's
-   * last visit is the last one hit, not the last one ended. Returns the
-   * day's tag.
+   * last visit is the last one hit, not the last one ended.
    */
-  async function openPracticeDay(at: number): Promise<DayTag | null> {
+  async function openPracticeDay(at: number): Promise<void> {
     const day = await data.getPracticeDay(practiceDayOf(at));
     if (day?.endedAt != null) await data.setPracticeDayEnded(day.day, null);
     set({ dayEndedAt: null });
-    return day?.dayTag ?? null;
   }
 
   async function ensureClub(): Promise<Club> {

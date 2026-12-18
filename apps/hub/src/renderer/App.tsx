@@ -329,7 +329,6 @@ export function App(): React.JSX.Element {
           hiddenCount={hidden.length}
           onShowAfter={(showAfter) => send({ cmd: 'setShowAfter', showAfter })}
           onBall={(ball) => send({ cmd: 'setBall', ball })}
-          onDayTag={(tag) => send({ cmd: 'setDayTag', tag })}
           onReveal={reveal}
           onEndDay={() => send({ cmd: 'endPracticeDay' })}
         />

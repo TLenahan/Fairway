@@ -154,7 +154,6 @@ export function buildSnapshot(
     activeCall: state.activeCall,
     showAfter: state.showAfter,
     ball: state.ball,
-    dayTag: state.dayTag,
     dayEndedAt: state.dayEndedAt,
     clubs: extras.clubs,
     shots,

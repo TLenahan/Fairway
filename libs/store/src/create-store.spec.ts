@@ -7,7 +7,6 @@ import {
   ClipSync,
   Club,
   DataStore,
-  DayTag,
   DEFAULT_BALL_MODEL,
   DEFAULT_SHOT_TAGS,
   DrillRep,
@@ -255,12 +254,9 @@ class FakeData implements DataStore {
   }
   days = new Map<string, PracticeDay>();
   private day(day: string): PracticeDay {
-    const known = this.days.get(day) ?? { day, dayTag: null, endedAt: null };
+    const known = this.days.get(day) ?? { day, endedAt: null };
     this.days.set(day, known);
     return known;
-  }
-  async setPracticeDayTag(day: string, tag: DayTag | null): Promise<void> {
-    this.day(day).dayTag = tag;
   }
   async setPracticeDayEnded(
     day: string,
@@ -934,20 +930,6 @@ describe('createFairwayStore — intent & warmup', () => {
     });
   });
 
-  it("tags today's practice day and reads the tag back at session start", async () => {
-    const { data, store } = build();
-    await store.getState().setDayTag('off');
-    expect(store.getState().dayTag).toBe('off');
-    expect([...data.days.values()].map((d) => d.dayTag)).toEqual(['off']);
-
-    store.setState({ dayTag: null });
-    await withActiveIron(store);
-    await store
-      .getState()
-      .startSession({ altitudeM: 0, temperatureC: null, presetName: null });
-    expect(store.getState().dayTag).toBe('off');
-  });
-
   it('ending the practice day ends the session and marks the day; a new session reopens it', async () => {
     const { monitor, data, store } = build();
     await withActiveIron(store);
@@ -986,19 +968,17 @@ describe('createFairwayStore — intent & warmup', () => {
     expect(data.days.get(practiceDayOf(yesterday))?.endedAt).not.toBeNull();
   });
 
-  it("after a restart, restores today's tag, that it ended, and the last ball", async () => {
+  it('after a restart, restores that today ended, and the last ball', async () => {
     const first = build();
     await withActiveIron(first.store);
     first.store.getState().setBall({ model: 'Chrome Soft', tempC: 9 });
     first.monitor.emit('shot', measuredFixture('g-1'));
     await flush();
-    await first.store.getState().setDayTag('off');
     await first.store.getState().endPracticeDay();
 
     const second = build({ data: first.data });
     await second.store.getState().restoreDay();
     const state = second.store.getState();
-    expect(state.dayTag).toBe('off');
     expect(state.dayEndedAt).not.toBeNull();
     expect(state.ball).toEqual({ model: 'Chrome Soft', tempC: null });
   });

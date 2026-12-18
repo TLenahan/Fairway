@@ -6,7 +6,6 @@ import { DrillPlan, DrillRepFeedback, DrillRung } from './drill';
 import {
   CallHeight,
   ConnectionState,
-  DayTag,
   GuessDepth,
   GuessSide,
   ShotIntent,
@@ -151,10 +150,6 @@ export interface ActiveSessionSlice {
     side: GuessSide | null,
     depth: GuessDepth | null,
   ): Promise<void>;
-  /** tag today's practice day (local date) normal or off; null clears it */
-  setDayTag(tag: DayTag | null): Promise<void>;
-  /** today's tag, as last read or set */
-  dayTag: DayTag | null;
   /**
    * End today's practice (training design §10 row 11): ends the session and
    * marks the day ended, which is what releases the coach recap and the

@@ -5,7 +5,6 @@ import {
   ImpactFrames,
   Club,
   DataStore,
-  DayTagSchema,
   DrillRep,
   CueRoleSchema,
   Experiment,
@@ -432,15 +431,6 @@ export function createDataStore(
       );
     },
 
-    async setPracticeDayTag(day, tag) {
-      await db.runAsync(
-        `INSERT INTO practice_days (day, day_tag, updated_at) VALUES (?, ?, ?)
-         ON CONFLICT(day) DO UPDATE SET day_tag = excluded.day_tag,
-           updated_at = excluded.updated_at`,
-        [day, tag, now()],
-      );
-    },
-
     async setPracticeDayEnded(day, endedAt) {
       await db.runAsync(
         `INSERT INTO practice_days (day, ended_at, updated_at) VALUES (?, ?, ?)
@@ -453,15 +443,13 @@ export function createDataStore(
     async getPracticeDay(day) {
       const row = await db.getFirstAsync<{
         day: string;
-        day_tag: string | null;
         ended_at: number | null;
-      }>('SELECT day, day_tag, ended_at FROM practice_days WHERE day = ?', [
+      }>('SELECT day, ended_at FROM practice_days WHERE day = ?', [
         day,
       ]);
       if (!row) return null;
       return {
         day: row.day,
-        dayTag: row.day_tag ? DayTagSchema.parse(row.day_tag) : null,
         endedAt: row.ended_at,
       };
     },

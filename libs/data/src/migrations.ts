@@ -570,6 +570,23 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 20,
+    async up(db) {
+      // No day tag (training design, 18 December): Fairway marks off
+      // mornings itself from the morning check's speed.
+      const columns = new Set(
+        (
+          await db.getAllAsync<{ name: string }>(
+            "SELECT name FROM pragma_table_info('practice_days')",
+          )
+        ).map((c) => c.name),
+      );
+      if (columns.has('day_tag')) {
+        await db.execAsync('ALTER TABLE practice_days DROP COLUMN day_tag;');
+      }
+    },
+  },
 ];
 
 export async function runMigrations(db: SqlDatabase): Promise<number> {
