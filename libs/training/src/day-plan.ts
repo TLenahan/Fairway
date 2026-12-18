@@ -199,9 +199,9 @@ export function planDay(
 }
 
 /**
- * Steady ball count (section 12): no day goes more than 10% over the
- * largest day of the last 4 weeks, rounded up to a whole ball. Null with no
- * history to go on.
+ * Steady ball count (section 12): the largest day the free visit may take
+ * the day to, 10% over the largest day of the last 4 weeks, rounded up to a
+ * whole ball. Null with no history to go on.
  */
 export function ballLimit(
   recentDayBalls: readonly number[],
@@ -211,6 +211,22 @@ export function ballLimit(
   const largest = Math.max(...recentDayBalls);
   if (largest === 0) return null;
   return Math.ceil(largest * (1 + settings.ballCountMargin) - 1e-9);
+}
+
+/**
+ * Balls the free visit may still take (section 12, 18 December): it stops
+ * before the day goes over the limit, and planned visits are never cut, so
+ * the balls they still need are held back for them. Null with no limit.
+ */
+export function freeVisitBalls(
+  limit: number | null,
+  /** balls hit today in every visit, the free visit's included */
+  ballsToday: number,
+  /** balls the day's unfinished planned visits still need */
+  plannedLeft: number,
+): number | null {
+  if (limit === null) return null;
+  return Math.max(0, limit - ballsToday - plannedLeft);
 }
 
 /**

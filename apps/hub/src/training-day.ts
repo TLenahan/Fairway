@@ -1,5 +1,6 @@
 import {
   ballLimit,
+  freeVisitBalls,
   planDay,
   PlanClubs,
   PlanFocus,
@@ -226,6 +227,16 @@ export class TrainingDay {
     const ballsToday = perDay.get(today) ?? 0;
     perDay.delete(today);
     const recent = [...perDay.values()];
+    const limit = ballLimit(recent, this.settings);
+    // the balls today's unfinished planned visits still need, held back from
+    // the free visit so a planned visit is never cut
+    const hitFor = (index: number): number =>
+      todays
+        .filter((s) => s.visitIndex === index)
+        .reduce((n, s) => n + (counts.get(s.id) ?? 0), 0);
+    const plannedLeft = visits
+      .filter((v) => v.kind !== 'free' && v.status !== 'done')
+      .reduce((n, v) => n + Math.max(0, (v.balls ?? 0) - hitFor(v.index)), 0);
 
     const baselineDaysDone =
       [...new Set(plannedDays)].filter((d) => d < today).length +
@@ -259,8 +270,9 @@ export class TrainingDay {
       visits,
       setupPhoto: plan.setupPhoto,
       nextFrom,
-      ballLimit: ballLimit(recent, this.settings),
+      ballLimit: limit,
       ballsToday,
+      freeBallsLeft: freeVisitBalls(limit, ballsToday, plannedLeft),
       tomorrow: tomorrow
         ? {
             day: tomorrow.day,

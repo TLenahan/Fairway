@@ -448,12 +448,18 @@ export async function startHubServer(config: HubServerConfig): Promise<{
             visit.clubId,
           );
         }
+        // the free visit stops before the day goes over the ball limit
+        const freeLeft =
+          visit.kind === 'free'
+            ? (trainingDay.wire()?.freeBallsLeft ?? null)
+            : null;
+        if (freeLeft === 0) return;
         return store.startVisit(
           config.environment,
           {
             kind: visit.kind,
             index: visit.index,
-            balls: visit.balls,
+            balls: freeLeft ?? visit.balls,
             testBalls: visit.testBalls,
             showAfter: visit.showAfter,
             restrapAfterBall: visit.restrapAfterBall,

@@ -210,6 +210,9 @@ export interface TrainingDayWire {
   /** steady ball count: today's limit, null with no history */
   ballLimit: number | null;
   ballsToday: number;
+  /** balls the free visit may still take: it stops before the day goes over
+      the limit, and planned visits are never cut; null with no limit */
+  freeBallsLeft: number | null;
   /** tomorrow's plan, shown once today is ended */
   tomorrow: { day: number; visits: PlannedVisitWire[] } | null;
   /** from the end of the baseline on; null before */

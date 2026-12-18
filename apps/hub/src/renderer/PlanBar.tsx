@@ -53,8 +53,7 @@ export function PlanBar({
     : null;
   const next = plan.visits.find((v) => v.status === 'next') ?? null;
   const early = plan.nextFrom !== null && now < plan.nextFrom;
-  const overLimit =
-    plan.ballLimit !== null && plan.ballsToday >= plan.ballLimit;
+  const overLimit = plan.freeBallsLeft === 0;
 
   // the ladder's instant response to a wedge-game swing, once each
   const verdict = visit?.ladderVerdict ?? null;
@@ -173,11 +172,16 @@ export function PlanBar({
                 Next visit from {clock(plan.nextFrom)}
               </span>
             )}
-            {overLimit && next.kind === 'free' && (
-              <span className="dim">Today&rsquo;s ball limit is reached.</span>
+            {next.kind === 'free' && plan.freeBallsLeft !== null && (
+              <span className="dim">
+                {overLimit
+                  ? 'Today’s ball limit is reached.'
+                  : `Up to ${plan.freeBallsLeft} balls, to keep today near your usual.`}
+              </span>
             )}
             <button
               className={early ? 'compact' : 'compact primary'}
+              disabled={overLimit && next.kind === 'free'}
               onClick={() => onStart(next.index)}
             >
               Start visit {next.index}: {visitName(next)}

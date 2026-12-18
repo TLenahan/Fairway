@@ -127,7 +127,7 @@ describe('the day plan in the hub (training design §1)', () => {
     db.close();
   });
 
-  it('counts practice days with planned visits, rotates the third club, and limits the balls to 10% over the largest recent day', async () => {
+  it('counts practice days with planned visits, rotates the third club, and caps the free visit at 10% over the largest recent day', async () => {
     const { data, idOf, day, at, db } = await setup();
     await visit(
       data,
@@ -152,6 +152,8 @@ describe('the day plan in the hub (training design §1)', () => {
     expect(plan.day).toBe(2);
     expect(plan.visits[2].clubName).toBe('4 Hybrid');
     expect(plan.ballLimit).toBe(22);
+    // the planned visits need 37 balls and are never cut: no free balls
+    expect(plan.freeBallsLeft).toBe(0);
     expect(plan.visits[0].status).toBe('next');
     db.close();
   });

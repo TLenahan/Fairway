@@ -1,4 +1,5 @@
 import {
+  freeVisitBalls,
   ballLimit,
   isTestBall,
   planDay,
@@ -94,5 +95,24 @@ describe('practice day number', () => {
     expect(
       programDayOf('2026-12-19', ['2026-12-18', '2026-12-19', '2026-12-19']),
     ).toBe(2);
+  });
+});
+
+describe('the free visit under the steady ball count', () => {
+  it('stops the free visit before the day goes over the limit', () => {
+    expect(freeVisitBalls(41, 37, 0)).toBe(4);
+    expect(freeVisitBalls(41, 41, 0)).toBe(0);
+    expect(freeVisitBalls(41, 45, 0)).toBe(0);
+  });
+
+  it('never cuts a planned visit: their balls are held back first', () => {
+    // 20 hit, 17 still planned: the free visit gets only what is left over
+    expect(freeVisitBalls(41, 20, 17)).toBe(4);
+    // planned visits alone fill the limit: no free balls, and nothing cut
+    expect(freeVisitBalls(30, 20, 17)).toBe(0);
+  });
+
+  it('has no cap with no history', () => {
+    expect(freeVisitBalls(null, 50, 0)).toBeNull();
   });
 });
