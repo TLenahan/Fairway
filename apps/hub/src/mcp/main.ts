@@ -56,9 +56,7 @@ function main(): void {
 
   serveStdio({ server, input: process.stdin, output: process.stdout });
 
-  console.error(
-    `[mcp] serving ${TOOLS.length} tools from ${dbPath} (read-only)`,
-  );
+  console.error(`[mcp] serving ${TOOLS.length} tools from ${dbPath} (read-only)`);
 
   // The client closing the pipe is the shutdown signal for a stdio server.
   process.stdin.on('end', () => {

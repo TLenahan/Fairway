@@ -83,9 +83,7 @@ const message = (err: unknown): string =>
 
 const seconds = (ms: number): string => `${Math.round(ms / 100) / 10}s`;
 
-export function createEyeMiniImages(
-  config: EyeMiniImagesConfig,
-): EyeMiniImages {
+export function createEyeMiniImages(config: EyeMiniImagesConfig): EyeMiniImages {
   const { seam } = config;
   const pollMs = config.pollMs ?? DEFAULTS.pollMs;
   const waitMs = config.waitMs ?? DEFAULTS.waitMs;
@@ -93,10 +91,8 @@ export function createEyeMiniImages(
   const afterMs = config.afterMs ?? DEFAULTS.afterMs;
   const now = config.now ?? Date.now;
   const sleep =
-    config.sleep ??
-    ((ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)));
-  const log =
-    config.log ?? ((m: string): void => console.log(`[mini-images] ${m}`));
+    config.sleep ?? ((ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)));
+  const log = config.log ?? ((m: string): void => console.log(`[mini-images] ${m}`));
 
   const handled = new Set<string>();
   let lastEtag: string | null = null;
@@ -161,9 +157,7 @@ export function createEyeMiniImages(
       const marker = await server.stamp(DONE_MARKER);
       if (!marker || marker.modifiedAt >= anchorAt) return;
       if (now() >= deadline) {
-        throw new Error(
-          `${DONE_MARKER} not rewritten within ${seconds(waitMs)}`,
-        );
+        throw new Error(`${DONE_MARKER} not rewritten within ${seconds(waitMs)}`);
       }
       await sleep(DEFAULTS.retryMs);
     }
@@ -195,16 +189,13 @@ export function createEyeMiniImages(
       let got: Awaited<ReturnType<typeof pull>> = null;
       for (let attempt = 1; attempt <= DEFAULTS.attempts && !got; attempt++) {
         got = await pull(server, request);
-        if (!got)
-          log(`shot ${request.shotId}: frames changed during pull ${attempt}`);
+        if (!got) log(`shot ${request.shotId}: frames changed during pull ${attempt}`);
       }
       if (!got) throw new Error('the frames kept changing during the pull');
       const { anchor, frames } = got;
       await seam.uploadFrames(request, anchor.modifiedAt, frames);
       lastEtag = anchor.etag;
-      const kb = Math.round(
-        frames.reduce((n, f) => n + f.bytes.length, 0) / 1024,
-      );
+      const kb = Math.round(frames.reduce((n, f) => n + f.bytes.length, 0) / 1024);
       log(
         `shot ${request.shotId}: ${frames.length} frames, ${kb} KB, ` +
           `${seconds(now() - request.requestedAt)} after the shot`,
@@ -236,9 +227,7 @@ export function createEyeMiniImages(
     if (!newest) return;
     for (const stale of open.slice(0, -1)) {
       handled.add(stale.id);
-      log(
-        `shot ${stale.shotId}: skipped — a later shot has replaced its frames`,
-      );
+      log(`shot ${stale.shotId}: skipped — a later shot has replaced its frames`);
     }
 
     busy = true;

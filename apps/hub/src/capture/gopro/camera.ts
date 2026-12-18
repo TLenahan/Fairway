@@ -105,9 +105,7 @@ export function createHttpCamera(
     },
 
     async state() {
-      const json = (await (
-        await get('/gopro/camera/state')
-      ).json()) as StateJson;
+      const json = (await (await get('/gopro/camera/state')).json()) as StateJson;
       const status = json.status ?? {};
       return {
         hindsightActive: status['106'] === 1,

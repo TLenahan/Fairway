@@ -87,9 +87,7 @@ async function handleUpload(
 
   const body = await readBody(req);
   if (body === null) {
-    json(res, 413, {
-      error: `Frame set exceeds ${MAX_FRAMES_BODY_BYTES} bytes`,
-    });
+    json(res, 413, { error: `Frame set exceeds ${MAX_FRAMES_BODY_BYTES} bytes` });
     return;
   }
   let upload: ImpactFramesUpload;
@@ -183,9 +181,7 @@ export async function handleImpactFramesRequest(
   res: ServerResponse,
   url: URL,
 ): Promise<boolean> {
-  const frameMatch = /^\/api\/impact-frames\/([^/]+)\/([^/]+)$/.exec(
-    url.pathname,
-  );
+  const frameMatch = /^\/api\/impact-frames\/([^/]+)\/([^/]+)$/.exec(url.pathname);
   if (frameMatch && req.method === 'GET') {
     await handleFrame(
       deps,

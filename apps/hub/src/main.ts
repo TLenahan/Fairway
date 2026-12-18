@@ -115,9 +115,7 @@ async function main(): Promise<void> {
   let miniImageServer: MiniImageServer | null = null;
 
   monitor.on('device', (device) => {
-    console.log(
-      `[mini] discovered ${device.model} ${device.serial} at ${device.ip}`,
-    );
+    console.log(`[mini] discovered ${device.model} ${device.serial} at ${device.ip}`);
     if (miniImagesOn && miniImageServer?.address !== device.ip) {
       miniImageServer = createMiniImageServer(device.ip);
     }
@@ -267,9 +265,7 @@ async function main(): Promise<void> {
     } catch (err) {
       // Only the missing-ffmpeg case gets here; an unreachable camera is
       // something the driver keeps working on by itself.
-      console.error(
-        `[gopro:${camera.view}] disabled — ${(err as Error).message}`,
-      );
+      console.error(`[gopro:${camera.view}] disabled — ${(err as Error).message}`);
     }
   }
 

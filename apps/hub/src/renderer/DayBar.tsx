@@ -100,9 +100,7 @@ export function DayBar({
 
       <span className="day-end">
         {snapshot.dayEndedAt !== null ? (
-          <span className="dim">
-            Today ended · recap and Insights are ready
-          </span>
+          <span className="dim">Today ended</span>
         ) : (
           <button
             className={endArmed ? 'danger' : ''}

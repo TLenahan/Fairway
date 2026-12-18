@@ -103,19 +103,11 @@ export function createMcpServer(config: McpServerConfig): McpServer {
   ): Promise<JsonRpcResponse> => {
     const name = params?.name;
     if (typeof name !== 'string') {
-      return errorResponse(
-        id,
-        JSONRPC_INVALID_PARAMS,
-        'tools/call needs a name',
-      );
+      return errorResponse(id, JSONRPC_INVALID_PARAMS, 'tools/call needs a name');
     }
     const tool = byName.get(name);
     if (!tool) {
-      return errorResponse(
-        id,
-        JSONRPC_METHOD_NOT_FOUND,
-        `unknown tool: ${name}`,
-      );
+      return errorResponse(id, JSONRPC_METHOD_NOT_FOUND, `unknown tool: ${name}`);
     }
 
     const args = params?.arguments;
@@ -155,11 +147,7 @@ export function createMcpServer(config: McpServerConfig): McpServer {
           message !== null && typeof message === 'object' && 'id' in message
             ? ((message as { id?: JsonRpcId }).id ?? null)
             : null;
-        return errorResponse(
-          id,
-          JSONRPC_INVALID_REQUEST,
-          'not a JSON-RPC request',
-        );
+        return errorResponse(id, JSONRPC_INVALID_REQUEST, 'not a JSON-RPC request');
       }
 
       const { id, method, params } = parsed.data;
@@ -173,9 +161,7 @@ export function createMcpServer(config: McpServerConfig): McpServer {
           const requested = params?.protocolVersion;
           const agreed =
             typeof requested === 'string' &&
-            (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(
-              requested,
-            )
+            (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(requested)
               ? requested
               : SUPPORTED_PROTOCOL_VERSIONS[0];
           return ok(responseId, {

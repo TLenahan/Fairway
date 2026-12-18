@@ -41,11 +41,7 @@ class FakeMini implements MiniImageServer {
     if (name === DONE_MARKER) {
       return this.markerAt === null
         ? null
-        : {
-            modifiedAt: this.markerAt,
-            etag: `"m-${this.markerAt}"`,
-            clockSkewMs: this.clockSkewMs,
-          };
+        : { modifiedAt: this.markerAt, etag: `"m-${this.markerAt}"`, clockSkewMs: this.clockSkewMs };
     }
     if (!this.files.has(name)) return null;
     return {
@@ -106,9 +102,7 @@ describe('EYE MINI impact-frame driver', () => {
     const sets = await h.data.listImpactFramesByShot(shotId);
     const out: string[] = [];
     for (const set of sets) {
-      const res = await fetch(
-        `${h.base}/api/impact-frames/${set.id}/${ANCHOR_FRAME}`,
-      );
+      const res = await fetch(`${h.base}/api/impact-frames/${set.id}/${ANCHOR_FRAME}`);
       out.push(await res.text());
     }
     return out;
@@ -120,11 +114,7 @@ describe('EYE MINI impact-frame driver', () => {
     await driver.poll();
     expect(await filed()).toEqual(['shot-1:composite']);
     const [set] = await h.data.listImpactFramesByShot(h.shot.id);
-    expect(set.frames).toEqual([
-      ANCHOR_FRAME,
-      'image0_0000.jpg',
-      'image1_0000.jpg',
-    ]);
+    expect(set.frames).toEqual([ANCHOR_FRAME, 'image0_0000.jpg', 'image1_0000.jpg']);
     expect(set.imagesAt).toBe(mini.writtenAt);
   });
 
@@ -138,10 +128,7 @@ describe('EYE MINI impact-frame driver', () => {
       now: () => clock,
       sleep: async (ms) => {
         clock += ms;
-        if (
-          clock >= landAt &&
-          mini.files.get(ANCHOR_FRAME)?.toString() === 'old:composite'
-        ) {
+        if (clock >= landAt && mini.files.get(ANCHOR_FRAME)?.toString() === 'old:composite') {
           mini.shoot(clock, 'new');
         }
       },
@@ -225,11 +212,7 @@ describe('EYE MINI impact-frame driver', () => {
       now: () => clock,
       sleep: async (ms) => {
         clock += ms;
-        if (
-          clock >= finishAt &&
-          mini.markerAt !== null &&
-          mini.markerAt < mini.writtenAt
-        ) {
+        if (clock >= finishAt && mini.markerAt !== null && mini.markerAt < mini.writtenAt) {
           mini.markerAt = clock;
         }
       },
@@ -249,9 +232,7 @@ describe('EYE MINI impact-frame driver', () => {
     await driver.poll();
     expect(await filed()).toEqual(['newest:composite']);
     expect(await filed(older.id)).toEqual([]);
-    expect(logs.some((m) => m.includes(`shot ${older.id}: skipped`))).toBe(
-      true,
-    );
+    expect(logs.some((m) => m.includes(`shot ${older.id}: skipped`))).toBe(true);
   });
 
   it('does nothing before the Mini is discovered', async () => {

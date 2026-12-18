@@ -161,7 +161,7 @@ export function CoachPanel({
         </div>
       ) : latest === undefined ? (
         <span className="dim">
-          No recap yet — end a session with an API key configured.
+          No recap yet. It comes once you end the practice day (an API key must be set).
         </span>
       ) : (
         <Recap recap={latest} earlier={ordered.length - 1} />

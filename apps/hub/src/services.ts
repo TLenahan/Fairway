@@ -7,12 +7,7 @@ import {
 import { flightModel } from '@golf/flight-model';
 import { EyeMiniMonitor, TcpFactory, UdpFactory } from '@golf/monitor';
 import { createFairwayStore, FairwayStore } from '@golf/store';
-import {
-  DataStore,
-  Environment,
-  MonitorService,
-  WristService,
-} from '@golf/types';
+import { DataStore, Environment, MonitorService, WristService } from '@golf/types';
 import { HackMotionWristService, WristBleTransport } from '@golf/wrist';
 
 /**
@@ -60,9 +55,7 @@ export async function createHubServices(
   const wrist = config.wristTransport
     ? new HackMotionWristService({
         transport: config.wristTransport,
-        ...(config.onRawWristFrame
-          ? { onRawFrame: config.onRawWristFrame }
-          : {}),
+        ...(config.onRawWristFrame ? { onRawFrame: config.onRawWristFrame } : {}),
       })
     : null;
 

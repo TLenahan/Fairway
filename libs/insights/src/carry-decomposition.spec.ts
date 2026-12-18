@@ -45,10 +45,10 @@ const key: BucketKey = { clubId: 'club-1', intent: 'stock' };
 
 describe('decomposeCarryVariance', () => {
   it('is quarantined for untagged buckets', () => {
-    const bucket = collectBucket([makeShot({ intent: 'untagged' })], {
-      clubId: 'club-1',
-      intent: 'untagged',
-    });
+    const bucket = collectBucket(
+      [makeShot({ intent: 'untagged' })],
+      { clubId: 'club-1', intent: 'untagged' },
+    );
     expect(decomposeCarryVariance(bucket, DEFAULT_INSIGHTS_CONFIG)).toEqual({
       key: { clubId: 'club-1', intent: 'untagged' },
       n: 0,

@@ -40,10 +40,7 @@ describe('impact-frame endpoints', () => {
   it('files a set against its request, under that shot, and serves each frame', async () => {
     const res = await post(h.base, request.id, {
       imagesAt: 4_900,
-      frames: [
-        frame('image0_0000.jpg', 'cam0'),
-        frame('ballimpact.jpg', 'composite'),
-      ],
+      frames: [frame('image0_0000.jpg', 'cam0'), frame('ballimpact.jpg', 'composite')],
     });
     expect(res.status).toBe(201);
     const set = (await res.json()) as ImpactFrames;
@@ -54,28 +51,20 @@ describe('impact-frame endpoints', () => {
     expect(set.imagesAt).toBe(4_900);
     expect(set.capturedAt).toBe(request.requestedAt);
     expect(set.path).toBe(`${h.sessionId}/${request.id}`);
-    expect(
-      readFileSync(join(h.clipsDir, set.path, 'ballimpact.jpg'), 'utf8'),
-    ).toBe('composite');
-
-    const listed = await fetch(
-      `${h.base}/api/impact-frames?shotId=${h.shot.id}`,
+    expect(readFileSync(join(h.clipsDir, set.path, 'ballimpact.jpg'), 'utf8')).toBe(
+      'composite',
     );
-    expect(((await listed.json()) as { sets: ImpactFrames[] }).sets).toEqual([
-      set,
-    ]);
 
-    const got = await fetch(
-      `${h.base}/api/impact-frames/${set.id}/image0_0000.jpg`,
-    );
+    const listed = await fetch(`${h.base}/api/impact-frames?shotId=${h.shot.id}`);
+    expect(((await listed.json()) as { sets: ImpactFrames[] }).sets).toEqual([set]);
+
+    const got = await fetch(`${h.base}/api/impact-frames/${set.id}/image0_0000.jpg`);
     expect(got.status).toBe(200);
     expect(got.headers.get('content-type')).toBe('image/jpeg');
     expect(await got.text()).toBe('cam0');
 
     // only names the row lists are served
-    const other = await fetch(
-      `${h.base}/api/impact-frames/${set.id}/image1_0000.jpg`,
-    );
+    const other = await fetch(`${h.base}/api/impact-frames/${set.id}/image1_0000.jpg`);
     expect(other.status).toBe(404);
   });
 

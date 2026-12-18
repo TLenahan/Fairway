@@ -109,18 +109,15 @@ export function createGoProDriver(config: GoProDriverConfig): GoProDriver {
   const encodeTimeoutMs = config.encodeTimeoutMs ?? DEFAULTS.encodeTimeoutMs;
   const now = config.now ?? Date.now;
   const sleep =
-    config.sleep ??
-    ((ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)));
-  const log =
-    config.log ?? ((m: string): void => console.log(`[gopro:${view}] ${m}`));
+    config.sleep ?? ((ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)));
+  const log = config.log ?? ((m: string): void => console.log(`[gopro:${view}] ${m}`));
 
   /**
    * How late the trigger may be and still catch the swing. The buffer is a
    * window ending at the trigger, so keeping `preRollMs` of run-up means
    * triggering within `window - preRoll` of impact.
    */
-  const maxTriggerLagMs =
-    hindsight * 1_000 - preRollMs - DEFAULTS.staleMarginMs;
+  const maxTriggerLagMs = hindsight * 1_000 - preRollMs - DEFAULTS.staleMarginMs;
 
   /** Requests already fulfilled or abandoned, so neither is retried. */
   const handled = new Set<string>();
@@ -252,9 +249,7 @@ export function createGoProDriver(config: GoProDriverConfig): GoProDriver {
       log(`could not read pending requests: ${message(err)}`);
       return;
     }
-    const mine = requests.filter(
-      (r) => r.source === 'gopro' && r.view === view,
-    );
+    const mine = requests.filter((r) => r.source === 'gopro' && r.view === view);
     // Forget ids that are no longer live — claimed or expired — so the set
     // cannot grow all session on the strength of skipped shots.
     const live = new Set(mine.map((r) => r.id));
