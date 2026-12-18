@@ -328,6 +328,16 @@ export function FlightPlan({
           })}
           {focus && focusPath && (
             <g key={focus.shot.id}>
+              {/* The start line: where the ball launched, straight on to the
+                  end of the plot, so the curve shows as its departure from it. */}
+              <line
+                className="start-line"
+                stroke={focus.color}
+                x1={sx(0)}
+                y1={sy(0)}
+                x2={sx(downMax * Math.tan((focus.shot.launchDirectionDeg * Math.PI) / 180))}
+                y2={sy(downMax)}
+              />
               <path
                 className="tracer"
                 stroke={focus.color}
