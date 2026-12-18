@@ -3,7 +3,10 @@ import {
   judgePressureRetest,
   judgeSecondTask,
   PlainVisits,
+  PressureRating,
+  PressureRetestWeek,
   PressureWeek,
+  pressureWeekCounts,
   SecondTaskWeek,
 } from './automatic';
 import { normal, Rng, seededRng } from './random';
@@ -44,20 +47,6 @@ describe('mind elsewhere (second task)', () => {
   it('compares the drop with the owned shot: a drop on both says nothing about the change', () => {
     expect(judgeSecondTask(Array(4).fill(week(1, 1)), 2, 0.6)).toBe('passed');
     expect(judgeSecondTask(Array(4).fill(week(2, 0)), 2, 0.6)).toBe('flagged');
-  });
-  it('a pressure flag is re-tested for 4 weeks by the same rule, then stops', () => {
-    expect(judgePressureRetest(Array(3).fill(week(2, 0)), 2, 0.6)).toBe(
-      'running',
-    );
-    expect(judgePressureRetest(Array(4).fill(week(2, 0)), 2, 0.6)).toBe(
-      'flagged',
-    );
-    expect(judgePressureRetest(Array(4).fill(week(1, 1)), 2, 0.6)).toBe(
-      'passed',
-    );
-    expect(judgePressureRetest(Array(4).fill(week(0.5, 0)), 2, 3)).toBe(
-      'cant-tell',
-    );
   });
   it('stops as "can\'t tell" with no verdict at week 12', () => {
     expect(judgeSecondTask(Array(12).fill(week(0.5, 0)), 2, 3)).toBe(
@@ -113,18 +102,108 @@ describe('mind elsewhere (second task)', () => {
 });
 
 describe('pressure', () => {
-  it('leaves out weeks rated under 5 out of 10, so the test runs a week longer', () => {
-    const week = (rating: number): PressureWeek => ({
-      rating,
-      pressured: Array(5).fill(2),
-      plain: [Array(6).fill(2), Array(6).fill(2)],
-    });
+  const week = (rating: PressureRating, lost = 0): PressureWeek => ({
+    rating,
+    kind: 'streak',
+    pressured: Array(5).fill(2 - lost),
+    plain: [Array(6).fill(2), Array(6).fill(2)],
+  });
+
+  it('counts a week only when rated 5 or more before its first ball', () => {
+    expect(pressureWeekCounts(5)).toBe(true);
+    expect(pressureWeekCounts(4)).toBe(false);
+    expect(pressureWeekCounts(null)).toBe(false);
+  });
+  it('leaves out weeks rated under 5 or not rated, so the test runs a week longer', () => {
     expect(judgePressure([week(4), week(6), week(6), week(6)], 2, 0.6)).toBe(
       'running',
     );
     expect(
       judgePressure([week(4), week(6), week(6), week(6), week(7)], 2, 0.6),
     ).toBe('passed');
+    expect(
+      judgePressure([week(null), week(6), week(6), week(6), week(7)], 2, 0.6),
+    ).toBe('passed');
+  });
+  it('flags at 4 counted weeks when the change goes', () => {
+    expect(judgePressure(Array(4).fill(week(6, 2)), 2, 0.6)).toBe('flagged');
+  });
+  it('stops as "can\'t tell" with no verdict after 8 counted weeks', () => {
+    expect(judgePressure(Array(7).fill(week(6, 0.5)), 2, 3)).toBe('running');
+    expect(judgePressure(Array(8).fill(week(6, 0.5)), 2, 3)).toBe('cant-tell');
+  });
+  it('stops as "can\'t tell" after 12 weeks in all, counted or not', () => {
+    const weeks = [...Array(5).fill(week(3)), ...Array(6).fill(week(6, 0.5))];
+    expect(judgePressure(weeks, 2, 3)).toBe('running');
+    expect(judgePressure([...weeks, week(3)], 2, 3)).toBe('cant-tell');
+  });
+  it('judges the 8th counted week even when it is the 12th week', () => {
+    const weeks = [
+      ...Array(4).fill(week(3)),
+      ...Array(4).fill(week(6)),
+      ...Array(4).fill(week(6, -1.5)),
+    ];
+    expect(judgePressure(weeks.slice(0, 11), 2, 3)).toBe('running');
+    expect(judgePressure(weeks, 2, 3)).toBe('passed');
+  });
+
+  describe('the re-test after a flag', () => {
+    const retest = (
+      rating: PressureRating,
+      changedLoss: number,
+      ownedLoss: number,
+    ): PressureRetestWeek => ({
+      rating,
+      kind: 'streak',
+      changedTask: Array(5).fill(2 - changedLoss),
+      changedPlain: [Array(6).fill(2), Array(6).fill(2)],
+      ownedTask: Array(5).fill(-ownedLoss),
+      ownedPlain: [Array(5).fill(0), Array(5).fill(0)],
+    });
+
+    it('waits for 4 counted weeks, then judges changed against owned', () => {
+      expect(judgePressureRetest(Array(3).fill(retest(6, 2, 0)), 2, 0.6)).toBe(
+        'running',
+      );
+      expect(judgePressureRetest(Array(4).fill(retest(6, 2, 0)), 2, 0.6)).toBe(
+        'flagged',
+      );
+      expect(judgePressureRetest(Array(4).fill(retest(6, 1, 1)), 2, 0.6)).toBe(
+        'passed',
+      );
+      expect(judgePressureRetest(Array(4).fill(retest(6, 0.5, 0)), 2, 3)).toBe(
+        'cant-tell',
+      );
+    });
+    it('leaves out weeks rated under 5 or not rated', () => {
+      const weeks = [
+        retest(4, 0, 0),
+        retest(null, 0, 0),
+        ...Array(3).fill(retest(6, 2, 0)),
+      ];
+      expect(judgePressureRetest(weeks, 2, 0.6)).toBe('running');
+      expect(judgePressureRetest([...weeks, retest(6, 2, 0)], 2, 0.6)).toBe(
+        'flagged',
+      );
+    });
+    it('is "can\'t tell" when 8 weeks go by without 4 counted ones', () => {
+      const weeks = [...Array(5).fill(retest(3, 2, 0)), retest(6, 2, 0)];
+      expect(judgePressureRetest(weeks, 2, 0.6)).toBe('running');
+      expect(
+        judgePressureRetest(
+          [...weeks, retest(6, 2, 0), retest(3, 2, 0)],
+          2,
+          0.6,
+        ),
+      ).toBe('cant-tell');
+    });
+    it('judges a 4th counted week that lands on week 8', () => {
+      const weeks = [
+        ...Array(4).fill(retest(3, 2, 0)),
+        ...Array(4).fill(retest(6, 2, 0)),
+      ];
+      expect(judgePressureRetest(weeks, 2, 0.6)).toBe('flagged');
+    });
   });
 
   function rates(lost: number, seed: number): number[] {
@@ -136,6 +215,7 @@ describe('pressure', () => {
       for (let w = 1; w <= 8; w += 1) {
         weeks.push({
           rating: 7,
+          kind: 'streak',
           pressured: visitBalls(rng, 2 - 2 * lost, 5, 0.6),
           plain: plain(rng, 2, 5, 6, 0.6),
         });

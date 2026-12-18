@@ -52,7 +52,6 @@ const loss = (task: readonly number[], plain: PlainVisits): number =>
 
 const LOOKS_SECOND_TASK = [4, 8, 12];
 const LOOKS_PRESSURE = [4, 8];
-const LOOKS_PRESSURE_RETEST = [4];
 
 function verdictAt(
   m: number,
@@ -106,54 +105,113 @@ export const judgeSecondTask = (
 ): WeeklyTestVerdict =>
   judgeAgainstOwned(weeks, agreed, wobble, LOOKS_SECOND_TASK);
 
-/**
- * A pressure flag is re-tested for 4 weeks: the changed shot's pressured
- * balls against 5 owned-shot balls a week under the same pressure, judged by
- * the second-task rule at week 4 (section 12). A flag that holds puts the
- * change back in the ranking. Here `changedTask`/`ownedTask` are the
- * pressured balls.
- */
-export const judgePressureRetest = (
-  weeks: readonly SecondTaskWeek[],
-  agreed: number,
-  wobble: number,
-): WeeklyTestVerdict =>
-  judgeAgainstOwned(weeks, agreed, wobble, LOOKS_PRESSURE_RETEST);
+/** The kinds of pressure (section 6). The test starts with the streak. */
+export type PressureKind =
+  'streak' | 'filmed-and-sent' | 'score-posted' | 'forfeit';
 
-/** One week of the pressure test. `rating` is the golfer's 0 to 10. */
-export interface PressureWeek {
-  rating: number;
-  pressured: readonly number[];
-  plain: PlainVisits;
+/** The second tasks (section 12): tones to start, counting back in sevens
+    from the next test week once he switches. */
+export type SecondTaskKind = 'tones' | 'counting-sevens';
+
+/** A mind-elsewhere week as the hub records it: the balls and the task
+    used. The verdict maths doesn't depend on the task. */
+export interface MindElsewhereWeek extends SecondTaskWeek {
+  task: SecondTaskKind;
 }
 
 /** A week counts only when the pressure was rated 5 or more out of 10. */
 export const MIN_PRESSURE_RATING = 5;
 
 /**
- * Pressure: 5 balls a week against that week's plain balls of that club,
- * pooled over counted weeks, judged at 4 and 8 counted weeks. Pass when 90%
- * sure the change loses less than half; flag when 95% sure it loses some.
- * No verdict after 8 counted weeks is "can't tell" and stops.
+ * The 0 to 10 rating, taken before the week's first pressure ball so
+ * whether a week counts can't depend on how its balls went (section 12).
+ * `null` when no rating was taken before the first ball: the week doesn't
+ * count.
+ */
+export type PressureRating = number | null;
+
+/** Whether a week counts toward the pressure test or its re-test. */
+export const pressureWeekCounts = (rating: PressureRating): boolean =>
+  rating !== null && rating >= MIN_PRESSURE_RATING;
+
+/** One week of the pressure test. */
+export interface PressureWeek {
+  rating: PressureRating;
+  kind: PressureKind;
+  pressured: readonly number[];
+  plain: PlainVisits;
+}
+
+/** A week of the pressure re-test: 5 changed-shot and 5 owned-shot balls
+    under the same pressure, each against its own plain balls. `changedTask`
+    and `ownedTask` are the pressured balls. */
+export interface PressureRetestWeek extends SecondTaskWeek {
+  rating: PressureRating;
+  kind: PressureKind;
+}
+
+const PRESSURE_WEEKS_IN_ALL = 12;
+const RETEST_COUNTED_WEEKS = 4;
+const RETEST_WEEKS_IN_ALL = 8;
+
+/**
+ * Pressure (section 12): 5 balls a week against that week's plain balls of
+ * that club, pooled over counted weeks, judged at 4 and 8 counted weeks.
+ * Pass when 90% sure the change loses less than half; flag when 95% sure it
+ * loses some. No verdict after 8 counted weeks, or after 12 weeks in all,
+ * is "can't tell" and stops.
  */
 export function judgePressure(
   weeks: readonly PressureWeek[],
   agreed: number,
   wobble: number,
 ): WeeklyTestVerdict {
-  const counted = weeks.filter((w) => w.rating >= MIN_PRESSURE_RATING);
+  let counted = 0;
   let sum = 0;
   let varSum = 0;
-  for (let w = 0; w < counted.length; w += 1) {
-    const week = counted[w];
-    sum += loss(week.pressured, week.plain);
-    varSum += weekVariance(week.pressured, week.plain, wobble);
-    const count = w + 1;
-    if (LOOKS_PRESSURE.includes(count)) {
-      const verdict = verdictAt(sum / count, Math.sqrt(varSum) / count, agreed);
-      if (verdict) return verdict;
-      if (count === 8) return 'cant-tell';
+  for (let w = 0; w < weeks.length; w += 1) {
+    const week = weeks[w];
+    if (pressureWeekCounts(week.rating)) {
+      counted += 1;
+      sum += loss(week.pressured, week.plain);
+      varSum += weekVariance(week.pressured, week.plain, wobble);
+      if (LOOKS_PRESSURE.includes(counted)) {
+        const verdict = verdictAt(
+          sum / counted,
+          Math.sqrt(varSum) / counted,
+          agreed,
+        );
+        if (verdict) return verdict;
+        if (counted === LOOKS_PRESSURE[LOOKS_PRESSURE.length - 1]) {
+          return 'cant-tell';
+        }
+      }
     }
+    if (w + 1 === PRESSURE_WEEKS_IN_ALL) return 'cant-tell';
+  }
+  return 'running';
+}
+
+/**
+ * A pressure flag is re-tested over 4 counted weeks, same rating rule and
+ * same kind of pressure (section 12). When the 4 counted weeks are in, the
+ * second-task rule judges changed against owned: 'passed' passes the
+ * pressure test, 'flagged' puts the change back in the ranking, otherwise
+ * "can't tell". 8 weeks without 4 counted ones is "can't tell". "Can't
+ * tell" ends the pressure test and leaves the change where it was.
+ */
+export function judgePressureRetest(
+  weeks: readonly PressureRetestWeek[],
+  agreed: number,
+  wobble: number,
+): WeeklyTestVerdict {
+  const counted: PressureRetestWeek[] = [];
+  for (let w = 0; w < weeks.length; w += 1) {
+    if (pressureWeekCounts(weeks[w].rating)) counted.push(weeks[w]);
+    if (counted.length === RETEST_COUNTED_WEEKS) {
+      return judgeAgainstOwned(counted, agreed, wobble, [RETEST_COUNTED_WEEKS]);
+    }
+    if (w + 1 === RETEST_WEEKS_IN_ALL) return 'cant-tell';
   }
   return 'running';
 }
