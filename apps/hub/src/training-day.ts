@@ -23,6 +23,7 @@ import {
   VisitStatus,
   WarmUpMeasure,
   WarmUpWire,
+  WedgeGameWire,
 } from './shared/protocol';
 
 const DAY_MS = 86_400_000;
@@ -125,7 +126,11 @@ export class TrainingDay {
     return this.current?.visits.find((v) => v.index === index) ?? null;
   }
 
-  async refresh(dayEndedAt: number | null): Promise<TrainingDayWire> {
+  /** `wedge`: the wedge game as it stands, for its two visits */
+  async refresh(
+    dayEndedAt: number | null,
+    wedge: WedgeGameWire | null = null,
+  ): Promise<TrainingDayWire> {
     this.generation += 1;
     const generation = this.generation;
     const now = this.now();
@@ -136,12 +141,32 @@ export class TrainingDay {
     const day = programDayOf(today, plannedDays);
     const clubs = resolvePlanClubs(this.clubs, this.settings);
     const plan = planDay(day, clubs, this.settings);
+    // the wedge game sets its visits' balls: test balls only when there is
+    // a target from the last practice day to test
+    const wedgeNote = wedge
+      ? wedge.notReady
+      : 'The wedge game is still loading.';
+    const shaped = plan.visits.map((v) => {
+      if (v.kind !== 'wedge-game') return { ...v, note: null };
+      const slot = plan.visits
+        .filter((x) => x.kind === 'wedge-game')
+        .findIndex((x) => x.index === v.index);
+      const ws = wedge?.slots[slot];
+      return ws
+        ? {
+            ...v,
+            balls: ws.balls,
+            testBalls: Array.from({ length: ws.testBalls }, (_, i) => i + 1),
+            note: wedgeNote,
+          }
+        : { ...v, note: wedgeNote };
+    });
 
     const counts = await this.ballsBySession(sessions, now);
     const todays = planned.filter((s) => practiceDayOf(s.startedAt) === today);
     // a visit is done once its balls are hit; one ended early can be hit again
     const full = (s: Session): boolean => {
-      const v = plan.visits.find((x) => x.index === s.visitIndex);
+      const v = shaped.find((x) => x.index === s.visitIndex);
       return !v || v.balls === null || (counts.get(s.id) ?? 0) >= v.balls;
     };
     const done = new Set(
@@ -151,28 +176,28 @@ export class TrainingDay {
     );
     const open = todays.find((s) => s.endedAt === null)?.visitIndex ?? null;
     const nextIndex =
-      plan.visits.find(
+      shaped.find(
         (v) =>
-          v.available &&
+          v.note === null &&
           v.kind !== 'free' &&
           !done.has(v.index) &&
           v.index !== open,
       )?.index ??
-      plan.visits.find((v) => v.kind === 'free')?.index ??
+      shaped.find((v) => v.kind === 'free')?.index ??
       null;
-    const status = (index: number, available: boolean): VisitStatus => {
-      if (!available) return 'not-built';
+    const status = (index: number, waiting: boolean): VisitStatus => {
       if (index === open) return 'now';
-      if (index === nextIndex) return 'next';
       if (done.has(index)) return 'done';
+      if (waiting) return 'waiting';
+      if (index === nextIndex) return 'next';
       return 'later';
     };
     const nameOf = (id: string | null): string | null =>
       id === null ? null : (this.clubs.find((c) => c.id === id)?.name ?? null);
-    const visits: PlannedVisitWire[] = plan.visits.map((v) => ({
+    const visits: PlannedVisitWire[] = shaped.map((v) => ({
       ...v,
       clubName: nameOf(v.clubId),
-      status: status(v.index, v.available),
+      status: status(v.index, v.note !== null),
     }));
 
     const lastEnd = Math.max(0, ...todays.map((s) => s.endedAt ?? 0));
@@ -222,7 +247,8 @@ export class TrainingDay {
             visits: tomorrow.visits.map((v) => ({
               ...v,
               clubName: nameOf(v.clubId),
-              status: v.available ? 'later' : 'not-built',
+              status: 'later',
+              note: null,
             })),
           }
         : null,

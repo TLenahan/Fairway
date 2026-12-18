@@ -139,6 +139,9 @@ export const ShotRecordSchema = z.object({
   // planned visit.
   visitBall: z.number().int().nullable().default(null),
   testBall: z.boolean().default(false),
+  // The wedge-game target this ball was hit at (practice or test); null
+  // otherwise (§5).
+  wedgeTargetId: z.string().nullable().default(null),
   measured: MeasuredShotSchema,
   flight: FlightResultSchema.nullable(), // null until flight-model runs
   // Wrist mechanics joined from @golf/wrist by impact-arrival time. Absent when
@@ -160,6 +163,7 @@ export const DEFAULT_SHOT_TAGS = {
   ballTempC: null,
   visitBall: null,
   testBall: false,
+  wedgeTargetId: null,
 } satisfies Pick<
   ShotRecord,
   | 'callHeight'
@@ -171,4 +175,5 @@ export const DEFAULT_SHOT_TAGS = {
   | 'ballTempC'
   | 'visitBall'
   | 'testBall'
+  | 'wedgeTargetId'
 >;

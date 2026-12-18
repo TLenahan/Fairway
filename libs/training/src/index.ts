@@ -3,8 +3,10 @@
 // Pure and deterministic; chance comes in as an Rng.
 export * from './automatic';
 export * from './day-plan';
+export * from './experiment';
 export * from './learning-model';
 export * from './proof';
 export * from './random';
 export * from './trial';
 export * from './warm-up';
+export * from './wedge-game';

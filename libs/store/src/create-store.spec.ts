@@ -1,7 +1,6 @@
 import {
   AnalysisRecord,
   Clip,
-  ImpactFrames,
   ClipSync,
   Club,
   DataStore,
@@ -10,19 +9,23 @@ import {
   DEFAULT_SHOT_TAGS,
   DrillRep,
   Environment,
+  Experiment,
   FlightModel,
   FlightResult,
   GuessDepth,
   GuessSide,
+  ImpactFrames,
   MeasuredShot,
   MonitorService,
   MonitorServiceEvents,
   PracticeDay,
   practiceDayOf,
+  Prediction,
   Session,
   ShotCaptureTags,
   ShotIntent,
   ShotRecord,
+  WedgeTarget,
   WristService,
   WristServiceEvents,
   WristShot,
@@ -262,6 +265,49 @@ class FakeData implements DataStore {
   }
   async getPracticeDay(day: string): Promise<PracticeDay | null> {
     return this.days.get(day) ?? null;
+  }
+  experiments: Experiment[] = [];
+  wedgeTargets: WedgeTarget[] = [];
+  async createExperiment(question: number): Promise<Experiment> {
+    const e: Experiment = {
+      id: `e${this.nextId++}`,
+      question,
+      startedAt: this.nextCreatedAt++,
+      prediction: null,
+      predictedAt: null,
+      endedAt: null,
+    };
+    this.experiments.push(e);
+    return e;
+  }
+  async listExperiments(): Promise<Experiment[]> {
+    return this.experiments;
+  }
+  async setExperimentPrediction(
+    id: string,
+    prediction: Prediction,
+  ): Promise<void> {
+    const e = this.experiments.find((x) => x.id === id);
+    if (e && e.prediction === null)
+      Object.assign(e, { prediction, predictedAt: 1 });
+  }
+  async endExperiment(id: string): Promise<void> {
+    const e = this.experiments.find((x) => x.id === id);
+    if (e) e.endedAt = 1;
+  }
+  async insertWedgeTarget(
+    target: Omit<WedgeTarget, 'id' | 'drawnAt'>,
+  ): Promise<WedgeTarget> {
+    const t = {
+      ...target,
+      id: `t${this.nextId++}`,
+      drawnAt: this.nextCreatedAt++,
+    };
+    this.wedgeTargets.push(t);
+    return t;
+  }
+  async listWedgeTargets(): Promise<WedgeTarget[]> {
+    return this.wedgeTargets;
   }
   async listShots(): Promise<ShotRecord[]> {
     return this.shots;
@@ -1371,6 +1417,68 @@ describe('createFairwayStore — planned visits (training design §1)', () => {
     expect(first.data.sessions.map((x) => x.endedAt)).toEqual([
       first.data.sessions[0].startedAt, // no balls: over when it began
     ]);
+  });
+
+  it('a wedge-game visit sets each ball’s wedge, called carry, showing and target from its steps', async () => {
+    const { monitor, data, store } = build();
+    await withActiveIron(store);
+    const gap = await createWedge(data, '52° Wedge', 52);
+    const lob = await createWedge(data, '60° Wedge', 60);
+    await store.getState().startVisit(
+      env,
+      {
+        kind: 'wedge-game',
+        index: 4,
+        balls: 4,
+        testBalls: [1, 2],
+        showAfter: 'visit',
+        restrapAfterBall: null,
+        steps: [
+          {
+            fromBall: 1,
+            clubId: gap.id,
+            targetM: 50,
+            showAfter: 'visit',
+            wedgeTargetId: 'old',
+          },
+          {
+            fromBall: 3,
+            clubId: lob.id,
+            targetM: 40,
+            showAfter: 'ball',
+            wedgeTargetId: 'new',
+          },
+        ],
+      },
+      null,
+    );
+    // the first ball's wedge and carry are in hand before it is hit
+    expect(store.getState().activeClub?.id).toBe(gap.id);
+    expect(store.getState().activeCall.targetM).toBe(50);
+    for (const g of ['x-1', 'x-2', 'x-3', 'x-4']) {
+      monitor.emit('shot', measuredFixture(g));
+      await flush();
+      if (g === 'x-2') {
+        expect(store.getState().activeClub?.id).toBe(lob.id);
+        expect(store.getState().activeCall.targetM).toBe(40);
+      }
+    }
+    const shots = [...store.getState().sessionShots].reverse();
+    expect(
+      shots.map((x) => [
+        x.clubId,
+        x.callTargetM,
+        x.showAfter,
+        x.wedgeTargetId,
+        x.testBall,
+      ]),
+    ).toEqual([
+      [gap.id, 50, 'visit', 'old', true],
+      [gap.id, 50, 'visit', 'old', true],
+      [lob.id, 40, 'ball', 'new', false],
+      [lob.id, 40, 'ball', 'new', false],
+    ]);
+    expect(store.getState().session).toBeNull();
   });
 
   it('a session started by the first ball is no planned visit', async () => {

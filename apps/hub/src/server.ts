@@ -14,9 +14,11 @@ import {
   HubInsightsPayload,
   RecapsPayload,
   SnapshotMessage,
+  WedgeGameWire,
 } from './shared/protocol';
 import { buildSnapshot } from './snapshot';
 import { TrainingDay } from './training-day';
+import { WedgeGame } from './wedge-game';
 import {
   clearCalibrationAfterEachVisit,
   HubWristCalibration,
@@ -78,15 +80,25 @@ export async function startHubServer(
   // The day plan: worked out again whenever a session starts or ends, the
   // day is ended, and every few minutes so a new day turns over on its own.
   const trainingDay = new TrainingDay(services.data, clubs);
+  const wedgeGame = new WedgeGame(services.data, clubs);
+  let wedgeWire: WedgeGameWire | null = null;
+  let planGeneration = 0;
+  // the wedge game first: it sets its two visits in the plan
+  const refreshAll = async (): Promise<void> => {
+    planGeneration += 1;
+    const generation = planGeneration;
+    const wedge = await wedgeGame.wire();
+    await trainingDay.refresh(services.store.getState().dayEndedAt, wedge);
+    if (generation === planGeneration) wedgeWire = wedge;
+  };
   const refreshPlan = (): void => {
-    trainingDay
-      .refresh(services.store.getState().dayEndedAt)
+    refreshAll()
       .then(() => pushSnapshots())
       .catch((err: unknown) =>
         console.error('[training] day plan failed', err),
       );
   };
-  await trainingDay.refresh(services.store.getState().dayEndedAt);
+  await refreshAll();
   let planKey = '';
   const unwatchPlan = services.store.subscribe((state) => {
     // the ball count moves with every ball
@@ -200,6 +212,7 @@ export async function startHubServer(
         environment: config.environment,
         wristCalibration: wristCalibration?.state() ?? null,
         trainingDay: trainingDay.wire(),
+        wedgeGame: wedgeWire,
       }),
     };
     return JSON.stringify(message);
@@ -238,7 +251,35 @@ export async function startHubServer(
         return store.endSession();
       case 'startVisit': {
         const visit = trainingDay.visit(command.index);
-        if (!visit || !visit.available || visit.status === 'done') return;
+        if (
+          !visit ||
+          visit.status === 'done' ||
+          visit.status === 'waiting' ||
+          visit.status === 'now'
+        ) {
+          return;
+        }
+        if (visit.kind === 'wedge-game') {
+          const slot =
+            (trainingDay.wire()?.visits ?? [])
+              .filter((v) => v.kind === 'wedge-game')
+              .findIndex((v) => v.index === visit.index) + 1;
+          const game = await wedgeGame.startVisit(slot);
+          if (!game) return;
+          return store.startVisit(
+            config.environment,
+            {
+              kind: visit.kind,
+              index: visit.index,
+              balls: game.balls,
+              testBalls: game.testBalls,
+              showAfter: 'visit',
+              restrapAfterBall: null,
+              steps: game.steps,
+            },
+            null,
+          );
+        }
         return store.startVisit(
           config.environment,
           {
@@ -252,6 +293,12 @@ export async function startHubServer(
           visit.clubId,
         );
       }
+      case 'predictExperiment':
+        await wedgeGame.predict(command.prediction);
+        return refreshPlan();
+      case 'closeExperiment':
+        await wedgeGame.close();
+        return refreshPlan();
       case 'endPracticeDay': {
         const day = await store.endPracticeDay();
         if (day !== null) config.onPracticeDayEnd?.(day);

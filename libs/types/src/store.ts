@@ -31,6 +31,19 @@ export interface LiveSlice {
   sessionShots: ShotRecord[]; // shots in the active session, newest first
 }
 /** A planned visit being hit (training design §1). */
+/**
+ * From one ball of a planned visit on: the club, the called carry and when
+ * the numbers show, and the wedge-game target the balls are hit at. A
+ * wedge-game visit has two: yesterday's target's test balls, then today's.
+ */
+export interface VisitStep {
+  fromBall: number;
+  clubId: string;
+  targetM: number | null;
+  showAfter: ShowAfter;
+  wedgeTargetId: string | null;
+}
+
 export interface ActiveVisit {
   kind: VisitKind;
   /** its place in the day */
@@ -43,6 +56,20 @@ export interface ActiveVisit {
   showAfter: ShowAfter;
   /** after this ball the wrist sensor is re-strapped and recalibrated */
   restrapAfterBall: number | null;
+  /** ball by ball, where the visit sets club, call and showing itself */
+  steps?: readonly VisitStep[];
+}
+
+/** The step a visit's ball falls in; null when the visit has none. */
+export function visitStepFor(
+  visit: ActiveVisit,
+  ball: number,
+): VisitStep | null {
+  let found: VisitStep | null = null;
+  for (const step of visit.steps ?? []) {
+    if (step.fromBall <= ball) found = step;
+  }
+  return found;
 }
 
 export interface StartSessionOptions {

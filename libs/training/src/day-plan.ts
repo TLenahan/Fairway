@@ -28,8 +28,6 @@ export interface PlannedVisit {
   showAfter: 'ball' | 'visit';
   /** after this ball the golfer re-straps and recalibrates the wrist sensor */
   restrapAfterBall: number | null;
-  /** false while the piece that runs it isn't built: the wedge game comes with the experiments */
-  available: boolean;
 }
 
 export type DayPhase = 'baseline' | 'plain';
@@ -108,7 +106,6 @@ export function planDay(
     testBalls: range(1, balls),
     showAfter: 'visit',
     restrapAfterBall: restrap,
-    available: true,
   });
 
   if (clubs.iron !== null) {
@@ -135,7 +132,6 @@ export function planDay(
       testBalls: range(1, settings.wedgeGameTestBalls),
       showAfter: 'visit',
       restrapAfterBall: null,
-      available: false,
     });
   }
   add({
@@ -145,7 +141,6 @@ export function planDay(
     testBalls: [],
     showAfter: 'ball',
     restrapAfterBall: null,
-    available: true,
   });
   return { day, phase, visits, setupPhoto: (day - 1) % 5 === 0 };
 }

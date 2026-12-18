@@ -473,6 +473,46 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 18,
+    async up(db) {
+      // Experiments on the wedge game (training design §5): each question,
+      // the golfer's prediction, the day's coin-flipped targets, and which
+      // target a ball was hit at.
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS experiments (
+          id TEXT PRIMARY KEY,
+          question INTEGER NOT NULL,
+          started_at INTEGER NOT NULL,
+          prediction TEXT,
+          predicted_at INTEGER,
+          ended_at INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS wedge_targets (
+          id TEXT PRIMARY KEY,
+          experiment_id TEXT REFERENCES experiments(id),
+          day TEXT NOT NULL,
+          club_id TEXT NOT NULL REFERENCES clubs(id),
+          carry_m REAL NOT NULL,
+          option TEXT,
+          slot INTEGER NOT NULL,
+          drawn_at INTEGER NOT NULL
+        );
+      `);
+      const shots = new Set(
+        (
+          await db.getAllAsync<{ name: string }>(
+            "SELECT name FROM pragma_table_info('shots')",
+          )
+        ).map((c) => c.name),
+      );
+      if (!shots.has('wedge_target_id')) {
+        await db.execAsync(
+          'ALTER TABLE shots ADD COLUMN wedge_target_id TEXT REFERENCES wedge_targets(id);',
+        );
+      }
+    },
+  },
 ];
 
 export async function runMigrations(db: SqlDatabase): Promise<number> {

@@ -12,6 +12,7 @@ import {
   ShowAfter,
 } from './enums';
 import { FlightResult } from './flight';
+import { Experiment, Prediction, WedgeTarget } from './experiment';
 import { Environment, Session } from './session';
 import { MeasuredShot, ShotRecord } from './shot';
 import { WristShot, WristSwingRecord } from './wrist';
@@ -35,6 +36,7 @@ export interface ShotCaptureTags {
   ballTempC?: number | null;
   visitBall?: number | null;
   testBall?: boolean;
+  wedgeTargetId?: string | null;
 }
 
 /* ───────────────────────── persistence — WP2 public API ───────────────────────── */
@@ -100,6 +102,16 @@ export interface DataStore {
   setPracticeDayEnded(day: string, endedAt: number | null): Promise<void>;
   /** A practice day's record; null when nothing was ever set for it. */
   getPracticeDay(day: string): Promise<PracticeDay | null>;
+  // experiments on the wedge game (training design §5)
+  createExperiment(question: number): Promise<Experiment>;
+  listExperiments(): Promise<Experiment[]>;
+  setExperimentPrediction(id: string, prediction: Prediction): Promise<void>;
+  endExperiment(id: string): Promise<void>;
+  insertWedgeTarget(
+    target: Omit<WedgeTarget, 'id' | 'drawnAt'>,
+  ): Promise<WedgeTarget>;
+  /** oldest first */
+  listWedgeTargets(): Promise<WedgeTarget[]>;
   listShots(sessionId: string): Promise<ShotRecord[]>;
   listShotsByClub(
     clubId: string,

@@ -1,12 +1,13 @@
 import { estimateFace } from '@golf/analytics';
 import { FairwayState } from '@golf/store';
-import { Club, Environment, WristDevice } from '@golf/types';
+import { Club, Environment, visitStepFor, WristDevice } from '@golf/types';
 
 import {
   ActiveVisitWire,
   HubSnapshot,
   ShotRowDto,
   TrainingDayWire,
+  WedgeGameWire,
   WristCalibrationWire,
 } from './shared/protocol';
 
@@ -24,13 +25,18 @@ export interface SnapshotExtras {
   /** null when the hub runs without a wrist sensor */
   wristCalibration: WristCalibrationWire | null;
   trainingDay: TrainingDayWire | null;
+  wedgeGame: WedgeGameWire | null;
 }
 
 /** The visit in progress: how far along, and what the next ball is. */
-export function activeVisitWire(state: FairwayState): ActiveVisitWire | null {
+export function activeVisitWire(
+  state: FairwayState,
+  clubs: readonly Club[],
+): ActiveVisitWire | null {
   const visit = state.activeVisit;
   if (!visit) return null;
   const ballsHit = state.sessionShots.filter((s) => !s.discarded).length;
+  const step = visitStepFor(visit, ballsHit + 1);
   return {
     index: visit.index,
     kind: visit.kind,
@@ -39,6 +45,14 @@ export function activeVisitWire(state: FairwayState): ActiveVisitWire | null {
     nextIsTest: visit.testBalls.includes(ballsHit + 1),
     restrapNow:
       visit.restrapAfterBall !== null && ballsHit === visit.restrapAfterBall,
+    next: step
+      ? {
+          clubName: clubs.find((c) => c.id === step.clubId)?.name ?? '',
+          targetM: step.targetM,
+          test: visit.testBalls.includes(ballsHit + 1),
+          showAfter: step.showAfter,
+        }
+      : null,
   };
 }
 
@@ -121,6 +135,7 @@ export function buildSnapshot(
     environment: extras.environment,
     wristCalibration: extras.wristCalibration,
     trainingDay: extras.trainingDay,
-    activeVisit: activeVisitWire(state),
+    activeVisit: activeVisitWire(state, extras.clubs),
+    wedgeGame: extras.wedgeGame,
   };
 }

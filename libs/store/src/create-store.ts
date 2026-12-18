@@ -29,6 +29,7 @@ import {
   WristService,
   WristShot,
   WristSlice,
+  visitStepFor,
 } from '@golf/types';
 import { createStore } from 'zustand/vanilla';
 
@@ -152,6 +153,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         ...(clubId ? { focusClubId: clubId } : {}),
         visit,
       });
+      await applyStep(visit, 1);
     },
     async endSession() {
       const current = get().session;
@@ -528,6 +530,10 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     const visitBall = activeVisit
       ? get().sessionShots.filter((s) => !s.discarded).length + 1
       : null;
+    const step =
+      activeVisit && visitBall !== null
+        ? visitStepFor(activeVisit, visitBall)
+        : null;
     const testBall =
       activeVisit !== null &&
       visitBall !== null &&
@@ -540,12 +546,14 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       {
         intent: testBall ? 'stock' : activeIntent,
         callHeight: testBall ? 'stock' : activeCall.height,
-        callTargetM: activeCall.targetM,
+        callTargetM: step ? step.targetM : activeCall.targetM,
         // a free visit is anything you like, the golfer's own setting too
-        showAfter:
-          activeVisit && activeVisit.kind !== 'free'
+        showAfter: step
+          ? step.showAfter
+          : activeVisit && activeVisit.kind !== 'free'
             ? activeVisit.showAfter
             : showAfter,
+        wedgeTargetId: step?.wedgeTargetId ?? null,
         ballModel: ball.model,
         ballTempC: ball.tempC,
         visitBall,
@@ -569,14 +577,27 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       }
     }
 
-    // The visit's last ball ends it.
+    // The visit's last ball ends it; otherwise the next ball's step is set.
     if (
       activeVisit?.balls != null &&
       visitBall !== null &&
       visitBall >= activeVisit.balls
     ) {
       await get().endSession();
+    } else if (activeVisit && visitBall !== null) {
+      await applyStep(activeVisit, visitBall + 1);
     }
+  }
+
+  /** Put the club and call of a visit's ball in hand, where its step sets
+      them, so the screen shows what to hit next. */
+  async function applyStep(visit: ActiveVisit, ball: number): Promise<void> {
+    const step = visitStepFor(visit, ball);
+    if (!step) return;
+    if (get().activeClub?.id !== step.clubId) {
+      await get().selectClub(step.clubId);
+    }
+    set({ activeCall: { ...get().activeCall, targetM: step.targetM } });
   }
 
   /** Judge a swing against the active rung, persist it as a DrillRep, and

@@ -7,10 +7,14 @@ import {
   DataStore,
   DayTagSchema,
   DrillRep,
+  Experiment,
+  ExperimentOptionSchema,
   FlightResult,
   MeasuredShot,
+  PredictionSchema,
   Session,
   ShotRecord,
+  WedgeTarget,
   WristSwingRecord,
 } from '@golf/types';
 
@@ -244,6 +248,7 @@ export function createDataStore(
         ballTempC: insertOpts?.ballTempC ?? null,
         visitBall: insertOpts?.visitBall ?? null,
         testBall: insertOpts?.testBall ?? false,
+        wedgeTargetId: insertOpts?.wedgeTargetId ?? null,
         measured: m,
         flight,
       };
@@ -263,6 +268,7 @@ export function createDataStore(
         record.ballTempC,
         record.visitBall,
         record.testBall ? 1 : 0,
+        record.wedgeTargetId,
         m.handedness,
         m.ball.speedMs,
         m.ball.launchAngleDeg,
@@ -309,7 +315,7 @@ export function createDataStore(
              id, session_id, club_id, shot_guid, captured_at, impact_timestamp,
              intent, warmup,
              call_height, call_target_m, show_after, ball_model, ball_temp_c,
-             visit_ball, test_ball,
+             visit_ball, test_ball, wedge_target_id,
              discarded, handedness,
              ball_speed_ms, launch_angle_deg, launch_direction_deg,
              backspin_rpm, sidespin_rpm, rollspin_rpm,
@@ -323,7 +329,7 @@ export function createDataStore(
              carry_m, total_m, apex_m, descent_deg, flight_time_s, offline_m,
              curve_m, rollout_m, landing_x_m, landing_z_m, flight_path_json,
              raw_json
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           params,
         );
       } catch (err) {
@@ -432,6 +438,99 @@ export function createDataStore(
         dayTag: row.day_tag ? DayTagSchema.parse(row.day_tag) : null,
         endedAt: row.ended_at,
       };
+    },
+
+    async createExperiment(question) {
+      const experiment: Experiment = {
+        id: newId(),
+        question,
+        startedAt: now(),
+        prediction: null,
+        predictedAt: null,
+        endedAt: null,
+      };
+      await db.runAsync(
+        'INSERT INTO experiments (id, question, started_at) VALUES (?, ?, ?)',
+        [experiment.id, question, experiment.startedAt],
+      );
+      return experiment;
+    },
+
+    async listExperiments() {
+      const rows = await db.getAllAsync<{
+        id: string;
+        question: number;
+        started_at: number;
+        prediction: string | null;
+        predicted_at: number | null;
+        ended_at: number | null;
+      }>('SELECT * FROM experiments ORDER BY started_at ASC');
+      return rows.map((r) => ({
+        id: r.id,
+        question: r.question,
+        startedAt: r.started_at,
+        prediction: r.prediction ? PredictionSchema.parse(r.prediction) : null,
+        predictedAt: r.predicted_at,
+        endedAt: r.ended_at,
+      }));
+    },
+
+    async setExperimentPrediction(id, prediction) {
+      // written once, before the question's first pair
+      await db.runAsync(
+        'UPDATE experiments SET prediction = ?, predicted_at = ? WHERE id = ? AND prediction IS NULL',
+        [prediction, now(), id],
+      );
+    },
+
+    async endExperiment(id) {
+      await db.runAsync(
+        'UPDATE experiments SET ended_at = ? WHERE id = ? AND ended_at IS NULL',
+        [now(), id],
+      );
+    },
+
+    async insertWedgeTarget(target) {
+      const created: WedgeTarget = { ...target, id: newId(), drawnAt: now() };
+      await db.runAsync(
+        `INSERT INTO wedge_targets
+           (id, experiment_id, day, club_id, carry_m, option, slot, drawn_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          created.id,
+          created.experimentId,
+          created.day,
+          created.clubId,
+          created.carryM,
+          created.option,
+          created.slot,
+          created.drawnAt,
+        ],
+      );
+      return created;
+    },
+
+    async listWedgeTargets() {
+      const rows = await db.getAllAsync<{
+        id: string;
+        experiment_id: string | null;
+        day: string;
+        club_id: string;
+        carry_m: number;
+        option: string | null;
+        slot: number;
+        drawn_at: number;
+      }>('SELECT * FROM wedge_targets ORDER BY drawn_at ASC, slot ASC');
+      return rows.map((r) => ({
+        id: r.id,
+        experimentId: r.experiment_id,
+        day: r.day,
+        clubId: r.club_id,
+        carryM: r.carry_m,
+        option: r.option ? ExperimentOptionSchema.parse(r.option) : null,
+        slot: r.slot,
+        drawnAt: r.drawn_at,
+      }));
     },
 
     async listShots(sessionId) {

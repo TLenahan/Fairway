@@ -6,6 +6,7 @@ import { CalibrateOverlay } from './CalibrateOverlay';
 import { ClubBar, INTENTS } from './ClubBar';
 import { ClubPicker } from './ClubPicker';
 import { DayBar } from './DayBar';
+import { ExperimentCard } from './ExperimentCard';
 import { GuessCard } from './GuessCard';
 import { clubColor, shotNumbers } from './clubs';
 import { HelpOverlay } from './HelpOverlay';
@@ -288,6 +289,17 @@ export function App(): React.JSX.Element {
         />
       )}
 
+      {view === 'live' && snapshot.wedgeGame && (
+        <ExperimentCard
+          game={snapshot.wedgeGame}
+          full={false}
+          onPredict={(prediction) =>
+            send({ cmd: 'predictExperiment', prediction })
+          }
+          onClose={() => send({ cmd: 'closeExperiment' })}
+        />
+      )}
+
       {view === 'live' && guessFor && (
         <GuessCard
           key={guessFor.id}
@@ -337,6 +349,8 @@ export function App(): React.JSX.Element {
             insights={insights}
             recaps={recaps}
             plan={snapshot.trainingDay}
+            wedgeGame={snapshot.wedgeGame}
+            send={send}
           />
         )}
       </main>

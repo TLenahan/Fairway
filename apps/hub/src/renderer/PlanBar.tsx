@@ -16,6 +16,8 @@ export function visitName(visit: PlannedVisitWire): string {
   return `${visit.clubName ?? 'Club'} ${KIND[visit.kind]}`;
 }
 
+const yards = (m: number): number => Math.round(m / 0.9144);
+
 const clock = (at: number): string =>
   new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -59,8 +61,8 @@ export function PlanBar({
               <span className="plan-index">{v.index}</span>
               {visitName(v)}
               {v.balls !== null && <span className="dim"> · {v.balls}</span>}
-              {v.status === 'not-built' && (
-                <span className="dim"> · coming next</span>
+              {v.status === 'waiting' && (
+                <span className="dim"> · waiting</span>
               )}
             </li>
           ))}
@@ -81,13 +83,24 @@ export function PlanBar({
               ? `ball ${Math.min(visit.ballsHit + 1, visit.balls)} of ${visit.balls}`
               : `${visit.ballsHit} balls`}
           </span>
-          {visit.nextIsTest && (
-            <span className="test-ball">
-              Test ball: your stock shot, no cue
+          {visit.next && (
+            <span>
+              {visit.next.clubName}
+              {visit.next.targetM !== null &&
+                ` to ${yards(visit.next.targetM)} yd`}
             </span>
           )}
-          {current.showAfter === 'visit' && (
+          {visit.nextIsTest && (
+            <span className="test-ball">
+              {current.kind === 'wedge-game'
+                ? 'Test ball: the last practice day’s target, no help'
+                : 'Test ball: your stock shot, no cue'}
+            </span>
+          )}
+          {(visit.next?.showAfter ?? current.showAfter) === 'visit' ? (
             <span className="dim">numbers after the visit</span>
+          ) : (
+            <span className="dim">numbers after each ball</span>
           )}
           <button className="compact" onClick={onEndVisit}>
             End visit
@@ -96,6 +109,14 @@ export function PlanBar({
       ) : (
         next && (
           <div className="plan-row">
+            {plan.visits
+              .filter((v) => v.status === 'waiting' && v.note !== null)
+              .slice(0, 1)
+              .map((v) => (
+                <span key={v.index} className="dim">
+                  {visitName(v)}: {v.note}
+                </span>
+              ))}
             {plan.setupPhoto && plan.visits[0]?.status === 'next' && (
               <span className="dim">
                 Setup photo today: one address photo from the tripod.
@@ -131,10 +152,7 @@ export function PlanBar({
       {plan.tomorrow && (
         <div className="plan-row dim">
           Tomorrow, day {plan.tomorrow.day}:{' '}
-          {plan.tomorrow.visits
-            .filter((v) => v.status !== 'not-built')
-            .map(visitName)
-            .join(' · ')}
+          {plan.tomorrow.visits.map(visitName).join(' · ')}
         </div>
       )}
     </div>

@@ -1,9 +1,12 @@
 import {
+  HubCommand,
   HubInsightsPayload,
   RecapsPayload,
   TrainingDayWire,
+  WedgeGameWire,
 } from '../shared/protocol';
 import { CoachPanel } from './CoachPanel';
+import { ExperimentCard } from './ExperimentCard';
 import { InsightsPanel } from './InsightsPanel';
 import { WarmUpCard } from './WarmUpCard';
 
@@ -12,10 +15,14 @@ export function InsightsView({
   insights,
   recaps,
   plan,
+  wedgeGame,
+  send,
 }: {
   insights: HubInsightsPayload | null;
   recaps: RecapsPayload | null;
   plan: TrainingDayWire | null;
+  wedgeGame: WedgeGameWire | null;
+  send(command: HubCommand): void;
 }): React.JSX.Element {
   return (
     <div className="insights-view">
@@ -28,6 +35,16 @@ export function InsightsView({
           </section>
         )}
         <WarmUpCard plan={plan} />
+        {wedgeGame && (
+          <ExperimentCard
+            game={wedgeGame}
+            full
+            onPredict={(prediction) =>
+              send({ cmd: 'predictExperiment', prediction })
+            }
+            onClose={() => send({ cmd: 'closeExperiment' })}
+          />
+        )}
       </div>
       <div className="column">
         {insights?.held ? (

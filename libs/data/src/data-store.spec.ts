@@ -511,6 +511,44 @@ describe('createDataStore', () => {
     expect(shot).toMatchObject({ visitBall: 1, testBall: true });
   });
 
+  it('keeps an experiment, its one prediction, its targets and the balls hit at them', async () => {
+    const { store } = await build();
+    await seedDefaultClubs(store);
+    const [club] = await store.listClubs();
+    const exp = await store.createExperiment(1);
+    await store.setExperimentPrediction(exp.id, 'B');
+    await store.setExperimentPrediction(exp.id, 'A'); // written once
+    const target = await store.insertWedgeTarget({
+      experimentId: exp.id,
+      day: '2026-12-18',
+      clubId: club.id,
+      carryM: 45.72,
+      option: 'B',
+      slot: 2,
+    });
+    const session = await store.createSession({
+      name: null,
+      notes: null,
+      startedAt: 1,
+      environment: env,
+    });
+    await store.insertShot(session.id, club.id, measured('w-1'), null, {
+      wedgeTargetId: target.id,
+    });
+    const [listed] = await store.listExperiments();
+    expect(listed).toMatchObject({
+      question: 1,
+      prediction: 'B',
+      endedAt: null,
+    });
+    expect(listed.predictedAt).not.toBeNull();
+    await store.endExperiment(exp.id);
+    expect((await store.listExperiments())[0].endedAt).not.toBeNull();
+    expect(await store.listWedgeTargets()).toEqual([target]);
+    const [shot] = await store.listShots(session.id);
+    expect(shot.wedgeTargetId).toBe(target.id);
+  });
+
   it('tags a practice day normal or off and ends it, each without touching the other', async () => {
     const { store } = await build();
     expect(await store.getPracticeDay('2026-12-17')).toBeNull();

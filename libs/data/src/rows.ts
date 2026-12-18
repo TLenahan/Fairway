@@ -109,6 +109,7 @@ export interface ShotRow {
   ball_temp_c: number | null;
   visit_ball: number | null;
   test_ball: number;
+  wedge_target_id: string | null;
   handedness: string;
   // MEASURED (SI; NULL = not measured, never 0)
   ball_speed_ms: number;
@@ -178,6 +179,7 @@ export function mapShotRow(row: ShotRow): ShotRecord {
     ballTempC: row.ball_temp_c,
     visitBall: row.visit_ball,
     testBall: row.test_ball === 1,
+    wedgeTargetId: row.wedge_target_id,
     measured: {
       shotGuid: row.shot_guid,
       handedness: row.handedness,

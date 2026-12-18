@@ -45,14 +45,6 @@ describe('the practice day plan (sections 1 and 12)', () => {
     expect(plan.visits[5].testBalls).toEqual([]);
   });
 
-  it('the wedge game waits for the experiments piece', () => {
-    const plan = planDay(1, clubs);
-    expect(plan.visits.filter((v) => !v.available).map((v) => v.kind)).toEqual([
-      'wedge-game',
-      'wedge-game',
-    ]);
-  });
-
   it('rotates the third club day by day', () => {
     expect([1, 2, 3, 4].map((d) => planDay(d, clubs).visits[2].clubId)).toEqual(
       ['pw', 'hy', '3w', 'pw'],

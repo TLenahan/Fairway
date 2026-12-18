@@ -5,7 +5,7 @@
 // so this file stays a pure contract.
 import type { StrikeGuess } from '@golf/analytics';
 import type { InsightsWire } from '@golf/insights';
-import type { DayPhase, PlannedVisit } from '@golf/training';
+import type { DayPhase, PlannedVisit, Verdict } from '@golf/training';
 import type { CalibrationProgress } from '@golf/wrist';
 import {
   ActiveCall,
@@ -18,6 +18,7 @@ import {
   Environment,
   GuessDepth,
   GuessSide,
+  Prediction,
   Session,
   ShotIntent,
   ShowAfter,
@@ -122,11 +123,50 @@ export interface ShotRowDto {
   testBall: boolean;
 }
 
-export type VisitStatus = 'done' | 'now' | 'next' | 'later' | 'not-built';
+/** waiting: can't start yet, its note says why */
+export type VisitStatus = 'done' | 'now' | 'next' | 'later' | 'waiting';
 
 export interface PlannedVisitWire extends PlannedVisit {
   clubName: string | null;
   status: VisitStatus;
+  /** why it can't start yet; null when it can */
+  note: string | null;
+}
+
+/** One of the day's two wedge-game visits, as it would start now. */
+export interface WedgeSlotWire {
+  slot: number;
+  balls: number;
+  testBalls: number;
+}
+
+/**
+ * The wedge game and its experiment (training design §5). Running results
+ * are never here: only how many pairs are in, and the verdict once all are.
+ */
+export interface WedgeGameWire {
+  /** predict: the next question waits for your guess; running; verdict: all
+      pairs in, read it; plain: no question left to run, targets only */
+  stage: 'predict' | 'running' | 'verdict' | 'plain';
+  question: { number: number; ask: string; a: string; b: string } | null;
+  prediction: Prediction | null;
+  pairsDone: number;
+  pairsNeeded: number;
+  verdict: Verdict | null;
+  ready: boolean;
+  notReady: string | null;
+  slots: WedgeSlotWire[];
+  /** your full carry with each wedge; null until it has its full swings */
+  wedges: { clubName: string; fullCarryM: number | null }[];
+}
+
+/** What the next ball of a visit is hit at, when the visit sets it. */
+export interface VisitStepWire {
+  clubName: string;
+  targetM: number | null;
+  test: boolean;
+  /** the practice option's way of showing numbers */
+  showAfter: ShowAfter;
 }
 
 export type WarmUpMeasure = 'clubSpeed' | 'ballSpeed' | 'smash' | 'startLine';
@@ -175,6 +215,8 @@ export interface ActiveVisitWire {
   nextIsTest: boolean;
   /** take the wrist sensor off, strap it on again and recalibrate now */
   restrapNow: boolean;
+  /** the next ball's club and target, where the visit sets them */
+  next: VisitStepWire | null;
 }
 
 export interface HubSnapshot {
@@ -202,6 +244,7 @@ export interface HubSnapshot {
   /** null until the plan is first worked out */
   trainingDay: TrainingDayWire | null;
   activeVisit: ActiveVisitWire | null;
+  wedgeGame: WedgeGameWire | null;
 }
 
 /** The wrist calibration as the UI shows it. */
@@ -219,6 +262,8 @@ export type HubCommand =
   | { cmd: 'startSession'; intent?: ShotIntent; focusClubId?: string }
   | { cmd: 'endSession' }
   | { cmd: 'startVisit'; index: number }
+  | { cmd: 'predictExperiment'; prediction: Prediction }
+  | { cmd: 'closeExperiment' }
   | { cmd: 'endPracticeDay' }
   | { cmd: 'selectClub'; clubId: string }
   | { cmd: 'setActiveIntent'; intent: ShotIntent }

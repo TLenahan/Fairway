@@ -3,6 +3,7 @@ import { openNodeDatabase } from '@golf/data/node';
 import { DataStore, Environment, VisitKind } from '@golf/types';
 
 import { measuredShot } from './testing/measured';
+import { WedgeGameWire } from './shared/protocol';
 import { resolvePlanClubs, TrainingDay } from './training-day';
 
 const ENV: Environment = {
@@ -85,7 +86,7 @@ describe('the day plan in the hub (training design §1)', () => {
     db.close();
   });
 
-  it('day 1: the 7-iron check is next; the wedge game is not built yet; no ball limit with no history', async () => {
+  it('day 1: the 7-iron check is next; the wedge game waits until it is ready; no ball limit with no history', async () => {
     const { day, db } = await setup();
     const plan = await day.refresh(null);
     expect(plan.day).toBe(1);
@@ -94,8 +95,8 @@ describe('the day plan in the hub (training design §1)', () => {
       ['7 Iron', 'next'],
       ['Driver', 'later'],
       ['Pitching Wedge', 'later'],
-      [null, 'not-built'],
-      [null, 'not-built'],
+      [null, 'waiting'],
+      [null, 'waiting'],
       [null, 'later'],
     ]);
     expect(plan.nextFrom).toBeNull();
@@ -335,6 +336,47 @@ describe('the day plan in the hub (training design §1)', () => {
       plan.warmUp?.find((w) => w.measure === m)?.warmedBy;
     expect(by('clubSpeed')).toBe(1);
     expect(by('startLine')).toBe(1);
+    db.close();
+  });
+
+  it('the wedge game sets its two visits: 4 balls on its first day, 6 once there is a target to test', async () => {
+    const { day, db } = await setup();
+    const wedge = (
+      testBalls: number,
+      notReady: string | null,
+    ): WedgeGameWire => ({
+      stage: 'running',
+      question: null,
+      prediction: 'A',
+      pairsDone: 0,
+      pairsNeeded: 20,
+      verdict: null,
+      ready: notReady === null,
+      notReady,
+      slots: [1, 2].map((slot) => ({ slot, balls: testBalls + 4, testBalls })),
+      wedges: [],
+    });
+    let plan = await day.refresh(null, wedge(0, null));
+    let games = plan.visits.filter((v) => v.kind === 'wedge-game');
+    expect(games.map((v) => [v.balls, v.testBalls, v.status, v.note])).toEqual([
+      [4, [], 'later', null],
+      [4, [], 'later', null],
+    ]);
+    plan = await day.refresh(null, wedge(2, null));
+    games = plan.visits.filter((v) => v.kind === 'wedge-game');
+    expect(games.map((v) => [v.balls, v.testBalls])).toEqual([
+      [6, [1, 2]],
+      [6, [1, 2]],
+    ]);
+    plan = await day.refresh(
+      null,
+      wedge(0, 'First: your prediction for the question.'),
+    );
+    games = plan.visits.filter((v) => v.kind === 'wedge-game');
+    expect(games.map((v) => [v.status, v.note])).toEqual([
+      ['waiting', 'First: your prediction for the question.'],
+      ['waiting', 'First: your prediction for the question.'],
+    ]);
     db.close();
   });
 });
