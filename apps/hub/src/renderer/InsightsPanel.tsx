@@ -19,7 +19,7 @@ const MAX_FINDINGS = 8;
  * finding stays falsifiable and nothing here looks like a grade.
  */
 function FindingLine({ finding }: { finding: FindingWire }): React.JSX.Element {
-  const { counts, sessions_seen: sessions } = finding;
+  const { counts, practice_days_seen: days } = finding;
   return (
     <li>
       <span className="accent">
@@ -29,7 +29,7 @@ function FindingLine({ finding }: { finding: FindingWire }): React.JSX.Element {
       runs {finding.direction}{' '}
       <span className="dim">
         ({counts.bad_beyond_great_range} of {counts.bad} outside your great-shot
-        range, {sessions} session{sessions === 1 ? '' : 's'})
+        range, {days} practice day{days === 1 ? '' : 's'})
       </span>
     </li>
   );
@@ -65,7 +65,7 @@ export function InsightsPanel({
       <h2>Insights</h2>
       {wire.findings.length === 0 && wire.buckets.length === 0 && (
         <span className="dim">
-          No trends yet — the engine needs a few sessions per club.
+          No trends yet — the engine needs a few practice days per club.
         </span>
       )}
 

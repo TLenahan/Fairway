@@ -223,7 +223,6 @@ export function App(): React.JSX.Element {
             focus={focus}
             following={selectedId === null}
             ballReady={snapshot.ballReady}
-            altitudeM={snapshot.environment.altitudeM}
             activeClub={activeClub}
             block={block}
             onSelect={setSelectedId}

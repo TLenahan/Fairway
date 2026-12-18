@@ -81,12 +81,21 @@ export const normalCdf = (z: number): number => {
   return z >= 0 ? 0.5 * (1 + erf) : 0.5 * (1 - erf);
 };
 
-/** EWMA weights by session recency: weight(sessionAge) = 0.5^(age/halfLife).
-    `sessionOrder` maps sessionId → 0-based age (0 = most recent). */
+/** EWMA weights by practice-day recency: weight(age) = 0.5^(age/halfLife),
+    age 0 = the most recent practice day. */
 export const ewmaWeight = (
-  sessionAge: number,
-  halfLifeSessions: number,
-): number => 0.5 ** (sessionAge / halfLifeSessions);
+  dayAge: number,
+  halfLifePracticeDays: number,
+): number => 0.5 ** (dayAge / halfLifePracticeDays);
+
+/** The local calendar date of an epoch-ms instant, as YYYY-MM-DD. A practice
+    day is a local date with at least one visit on it. */
+export function practiceDayOf(ts: number): string {
+  const d = new Date(ts);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
 
 export const weightedMean = (
   xs: readonly number[],

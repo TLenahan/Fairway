@@ -32,9 +32,9 @@ describe('estimateFace', () => {
       shot({ pathDeg: 6.6, hla: 3.2, backspin: 3930, sidespin: -730 }),
       'iron',
     );
-    // (3.2 − 0.25·6.6) / 0.75
-    expect(out?.faceDeg).toBeCloseTo(2.067, 2);
-    expect(out?.faceToPathDeg).toBeCloseTo(-4.533, 2);
+    // (3.2 − 0.31·6.6) / 0.69
+    expect(out?.faceDeg).toBeCloseTo(1.672, 2);
+    expect(out?.faceToPathDeg).toBeCloseTo(-4.928, 2);
     expect(out?.spinAxisDeg).toBeCloseTo(-10.52, 1);
     expect(out?.strike).toBe('centred');
   });
@@ -80,9 +80,11 @@ describe('estimateFace', () => {
     const input = { pathDeg: 4, hla: 2, backspin: 2600, sidespin: 0 };
     const iron = estimateFace(shot(input), 'iron');
     const driver = estimateFace(shot(input), 'driver');
-    // (2 − 0.15·4) / 0.85 vs (2 − 0.25·4) / 0.75
-    expect(driver?.faceDeg).toBeCloseTo(1.647, 2);
-    expect(iron?.faceDeg).toBeCloseTo(1.333, 2);
+    const wedge = estimateFace(shot(input), 'wedge');
+    // (2 − 0.24·4) / 0.76, (2 − 0.31·4) / 0.69, (2 − 0.39·4) / 0.61
+    expect(driver?.faceDeg).toBeCloseTo(1.368, 2);
+    expect(iron?.faceDeg).toBeCloseTo(1.101, 2);
+    expect(wedge?.faceDeg).toBeCloseTo(0.721, 2);
   });
 
   it('returns null without a path, for a putter, a topped ball or a left-hander', () => {

@@ -111,7 +111,7 @@ export const ShotRecordSchema = z.object({
   discarded: z.boolean(),
   // intent bucket stamped at capture (Insights §6.1); 'untagged' = quarantine
   intent: ShotIntentSchema.default('untagged'),
-  // first ~5 shots of a session are warmup — excluded from stats, re-taggable
+  // warmup = excluded from stats; tagged by hand only (nothing is auto-dropped)
   warmup: z.boolean().default(false),
   measured: MeasuredShotSchema,
   flight: FlightResultSchema.nullable(), // null until flight-model runs

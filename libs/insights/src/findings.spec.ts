@@ -13,6 +13,7 @@ function buildShot(overrides: Partial<InsightShot> = {}): InsightShot {
   return {
     id: `shot-${counter}`,
     sessionId: 'session-1',
+    practiceDay: '2026-12-01',
     clubId: 'pw',
     clubCategory: 'wedge',
     intent: 'stock',
@@ -155,7 +156,7 @@ function greatSet(clubId: string, category: InsightShot['clubCategory']): Insigh
     buildShot({
       clubId,
       clubCategory: category,
-      sessionId: i < 5 ? 's1' : 's2',
+      practiceDay: i < 5 ? '2026-12-01' : '2026-12-02',
       smash: null,
       wristExtPeakDown: w,
     }),
@@ -166,13 +167,13 @@ function badSet(
   clubId: string,
   category: InsightShot['clubCategory'],
   wristShift: number,
-  opts: { singleSession?: boolean } = {},
+  opts: { singleDay?: boolean } = {},
 ): InsightShot[] {
   return WRIST_BASE.map((w, i) =>
     buildShot({
       clubId,
       clubCategory: category,
-      sessionId: opts.singleSession || i < 5 ? 's1' : 's2',
+      practiceDay: opts.singleDay || i < 5 ? '2026-12-01' : '2026-12-02',
       smash: 1.0, // low-smash for wedge (floor 1.125) and iron (floor 1.242)
       ts: 5000 + i,
       wristExtPeakDown: w + wristShift,
@@ -196,7 +197,7 @@ describe('detectFindings', () => {
     // complete separation, n=10 vs 10: |z| = 50/sqrt(175) ~ 3.78
     expect(f.pApprox).toBeGreaterThan(0);
     expect(f.pApprox).toBeLessThan(0.001);
-    expect(f.sessionsSeen).toBe(2);
+    expect(f.practiceDaysSeen).toBe(2);
     // great IQR is [9.25, 10.75]; every bad value (17..19) is beyond it
     expect(f.counts).toEqual({ bad: 10, great: 10, badBeyondGreatRange: 10 });
     expect(f.firstSeenTs).toBe(5000);
@@ -209,28 +210,28 @@ describe('detectFindings', () => {
     expect(detectFindings(shots, config)).toEqual([]);
   });
 
-  it('guardrail: a single-session bad set emits nothing', () => {
+  it('guardrail: a bad set from one practice day emits nothing', () => {
     const shots = [
       ...greatSet('pw', 'wedge'),
-      ...badSet('pw', 'wedge', 8, { singleSession: true }),
+      ...badSet('pw', 'wedge', 8, { singleDay: true }),
     ];
     expect(detectFindings(shots, config)).toEqual([]);
   });
 
-  it('guardrail: leave-one-session-out kills an effect carried by one session', () => {
+  it('guardrail: leave-one-day-out kills an effect carried by one practice day', () => {
     // Great: 12 shots, wrist mean 10, sample var 5/11.
     const greatWrist = [9, 9, 9.5, 9.5, 10, 10, 10, 10, 10.5, 10.5, 11, 11];
     const great = greatWrist.map((w) =>
       buildShot({ smash: null, wristExtPeakDown: w }),
     );
-    // Bad: session sA carries the whole effect (+8..+10); session sB matches
-    // the great distribution exactly. Full set: d ~ 1.38, p ~ 0.048 — both
-    // gates pass — but removing sA leaves d = 0, so LOSO must kill it.
+    // Bad: one day carries the whole effect (+8..+10); the other matches the
+    // great distribution exactly. Full set: d ~ 1.38, p ~ 0.048 — both gates
+    // pass — but removing the first day leaves d = 0, so it must be killed.
     const badA = [18, 18.5, 19, 19.5, 20].map((w, i) =>
-      buildShot({ sessionId: 'sA', smash: 1.0, ts: 6000 + i, wristExtPeakDown: w }),
+      buildShot({ practiceDay: '2026-12-03', smash: 1.0, ts: 6000 + i, wristExtPeakDown: w }),
     );
     const badB = [9, 9.5, 10, 10.5, 11].map((w, i) =>
-      buildShot({ sessionId: 'sB', smash: 1.0, ts: 7000 + i, wristExtPeakDown: w }),
+      buildShot({ practiceDay: '2026-12-04', smash: 1.0, ts: 7000 + i, wristExtPeakDown: w }),
     );
     expect(detectFindings([...great, ...badA, ...badB], config)).toEqual([]);
   });
@@ -284,10 +285,10 @@ describe('tautological metric exclusion', () => {
     const jitter = (i: number, scale: number): number =>
       (((i * 37) % 11) - 5) * scale;
     for (let i = 0; i < 40; i += 1) {
-      const bad = i % 4 === 0; // 10 bad, spread evenly over the 4 sessions
+      const bad = i % 4 === 0; // 10 bad, spread evenly over the 4 practice days
       shots.push(
         buildShot({
-          sessionId: `session-${Math.floor(i / 10)}`,
+          practiceDay: `2026-12-0${1 + Math.floor(i / 10)}`,
           smash: (bad ? 1.05 : 1.3) + jitter(i, 0.004),
           ballSpeedMs: (bad ? 24 : 32) + jitter(i, 0.1),
           // an informative, non-defining difference that SHOULD survive

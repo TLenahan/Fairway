@@ -22,6 +22,12 @@ type Handed = z.infer<typeof Handedness>;
 export interface InsightShot {
   id: string;
   sessionId: string;
+  /**
+   * The local calendar date the shot was hit on (YYYY-MM-DD). Rules count
+   * practice days, never sessions: a practice day is six short visits, and
+   * each visit is its own session (training design, section 10 rows 3, 12).
+   */
+  practiceDay: string;
   clubId: string;
   clubCategory: 'driver' | 'wood' | 'hybrid' | 'iron' | 'wedge' | 'putter';
   intent: ShotIntent;
@@ -182,7 +188,7 @@ export interface Finding {
   effectSize: number; // Cohen's d, bad vs great
   direction: 'higher' | 'lower'; // bad bucket relative to great bucket
   pApprox: number; // rank-sum normal approximation
-  sessionsSeen: number;
+  practiceDaysSeen: number;
   counts: { bad: number; great: number; badBeyondGreatRange: number };
   firstSeenTs: number;
   lastSeenTs: number;

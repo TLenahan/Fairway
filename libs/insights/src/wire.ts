@@ -34,7 +34,7 @@ export interface FindingWire {
   effect_size: number;
   /** whether the bad bucket sits higher or lower on this metric */
   direction: 'higher' | 'lower';
-  sessions_seen: number;
+  practice_days_seen: number;
   counts: {
     bad: number;
     great: number;
@@ -131,7 +131,7 @@ export function serializeReport(
       metric: f.metric,
       effect_size: round(f.effectSize, 2),
       direction: f.direction,
-      sessions_seen: f.sessionsSeen,
+      practice_days_seen: f.practiceDaysSeen,
       counts: {
         bad: f.counts.bad,
         great: f.counts.great,

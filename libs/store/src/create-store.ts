@@ -29,10 +29,6 @@ import { createStore } from 'zustand/vanilla';
 const JOIN_WINDOW_MS = 1500;
 const PRUNE_MS = 5000;
 
-/** First shots of a session are warmup (Insights §6.1) — stamped at capture,
-    excluded from stats, re-taggable via setShotWarmup. */
-export const WARMUP_SHOT_COUNT = 5;
-
 export type FairwayState = ConnectionSlice &
   LiveSlice &
   ActiveSessionSlice &
@@ -377,13 +373,11 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
             launchConditionsFrom(measured),
             session.environment,
           );
-    // Stamp intent + warmup at capture (Insights §6.1): the active intent,
-    // and warmup for the session's first shots — discarded shots don't count
-    // toward the warmup window.
-    const priorShots = get().sessionShots.filter((s) => !s.discarded).length;
+    // Stamp the active intent at capture (Insights §6.1). Nothing is tagged
+    // warmup: a visit is five or six balls, and its first balls are the data
+    // (training design, section 10 row 2). The tag stays re-taggable by hand.
     const record = await data.insertShot(session.id, club.id, measured, flight, {
       intent: get().activeIntent,
-      warmup: priorShots < WARMUP_SHOT_COUNT,
     });
     set({
       lastShot: measured,

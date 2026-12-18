@@ -40,7 +40,8 @@ export interface InsightsConfig {
   };
   findings: {
     minEffectSize: number;
-    minSessions: number;
+    /** a finding's bad shots must span at least this many practice days */
+    minPracticeDays: number;
     minBadBucket: number;
     minGreatBucket: number;
     /** normal-approximation rank-sum p must be under this */
@@ -54,7 +55,7 @@ export interface InsightsConfig {
      */
     tautologicalMetrics: Record<FailureMode, InsightMetricKey[]>;
   };
-  ewma: { halfLifeSessions: number };
+  ewma: { halfLifePracticeDays: number };
   changepoint: {
     /** CUSUM threshold in σ units on the stock-bucket carry stream */
     cusumThresholdSigma: number;
@@ -122,7 +123,7 @@ export const DEFAULT_INSIGHTS_CONFIG: InsightsConfig = {
   },
   findings: {
     minEffectSize: 0.5,
-    minSessions: 2,
+    minPracticeDays: 2,
     minBadBucket: 8,
     minGreatBucket: 8,
     maxPApprox: 0.05,
@@ -137,7 +138,7 @@ export const DEFAULT_INSIGHTS_CONFIG: InsightsConfig = {
       long: ['carryM'],
     },
   },
-  ewma: { halfLifeSessions: 5 },
+  ewma: { halfLifePracticeDays: 5 },
   changepoint: {
     cusumThresholdSigma: 4,
     cusumDriftSigma: 0.5,

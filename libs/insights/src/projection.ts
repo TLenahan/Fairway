@@ -1,6 +1,7 @@
 import { ShotRecord } from '@golf/types';
 
 import { DEFAULT_INSIGHTS_CONFIG, InsightsConfig } from './config';
+import { practiceDayOf } from './stats';
 import { InsightShot } from './types';
 
 /**
@@ -28,6 +29,7 @@ export function toInsightShot(
   return {
     id: shot.id,
     sessionId: shot.sessionId,
+    practiceDay: practiceDayOf(shot.capturedAt),
     clubId: shot.clubId,
     clubCategory,
     intent: shot.intent,

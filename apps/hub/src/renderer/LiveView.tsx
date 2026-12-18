@@ -3,7 +3,6 @@ import type { TrainingBlockWire } from '@golf/program';
 
 import { ShotRowDto } from '../shared/protocol';
 import { clubColor, counts } from './clubs';
-import { atAltitude, TOUR_PATH_RANGE, tourRowFor } from './tour';
 import { fmt, M_TO_YD } from './format';
 import { blockTargets, toleranceWords } from './insight-words';
 import { meanSd } from './geometry';
@@ -82,7 +81,6 @@ export function LiveView({
   focus,
   following,
   ballReady,
-  altitudeM,
   activeClub,
   block,
   onSelect,
@@ -93,8 +91,6 @@ export function LiveView({
   focus: ShotRowDto | null;
   following: boolean;
   ballReady: boolean;
-  /** where the flight model flies the ball: tour carries are adjusted to it */
-  altitudeM: number;
   activeClub: Club | null;
   block: TrainingBlockWire | null;
   onSelect(shotId: string): void;
@@ -117,9 +113,6 @@ export function LiveView({
   }
 
   const color = clubColor(clubs, focus.clubId);
-  const club = clubs.find((candidate) => candidate.id === focus.clubId);
-  const row = club ? tourRowFor(club) : null;
-  const tour = row ? atAltitude(row, altitudeM) : null;
   const sameClub = shots.filter((s) => s.clubId === focus.clubId && counts(s));
   const ghosts = sameClub
     .filter((s) => s.id !== focus.id)
@@ -136,8 +129,6 @@ export function LiveView({
           number={numbers.get(focus.id) ?? 0}
           live={following}
           color={color}
-          tour={tour}
-          pathRange={club ? TOUR_PATH_RANGE[club.category] : null}
           trainedMetric={block?.target_metric ?? null}
         />
         {block && <DrillStrip block={block} />}

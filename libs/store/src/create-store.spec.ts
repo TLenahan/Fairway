@@ -22,7 +22,7 @@ import {
   WristSwingRecord,
 } from '@golf/types';
 
-import { createFairwayStore, WARMUP_SHOT_COUNT } from './create-store';
+import { createFairwayStore } from './create-store';
 
 const flightFixture: FlightResult = {
   path: [{ t: 0, x: 0, y: 0, z: 0 }],
@@ -724,23 +724,20 @@ describe('createFairwayStore', () => {
 });
 
 describe('createFairwayStore — intent & warmup', () => {
-  it('stamps shots with the active intent and flags the first shots as warmup', async () => {
+  it('stamps shots with the active intent and never drops the first balls as warmup', async () => {
     const { monitor, data, store, errors } = build();
     await withActiveIron(store);
 
-    for (let i = 0; i < WARMUP_SHOT_COUNT + 1; i++) {
+    for (let i = 0; i < 6; i++) {
       monitor.emit('shot', measuredFixture(`g-${i}`));
       await flush();
     }
 
     expect(errors).toHaveLength(0);
-    expect(data.shots).toHaveLength(WARMUP_SHOT_COUNT + 1);
+    expect(data.shots).toHaveLength(6);
     // activeIntent defaults to 'stock' — never 'untagged' from the pipeline
     expect(data.shots.every((s) => s.intent === 'stock')).toBe(true);
-    for (let i = 0; i < WARMUP_SHOT_COUNT; i++) {
-      expect(data.shots[i].warmup).toBe(true);
-    }
-    expect(data.shots[WARMUP_SHOT_COUNT].warmup).toBe(false);
+    expect(data.shots.every((s) => !s.warmup)).toBe(true);
   });
 
   it('startSession seeds activeIntent from defaultIntent; setActiveIntent re-stamps', async () => {
@@ -790,15 +787,15 @@ describe('createFairwayStore — intent & warmup', () => {
     await flush();
     const shot = store.getState().sessionShots[0];
     expect(shot.intent).toBe('stock');
-    expect(shot.warmup).toBe(true); // first shot of the session
+    expect(shot.warmup).toBe(false); // first balls are data
 
     await store.getState().setShotIntent(shot.id, 'draw');
-    await store.getState().setShotWarmup(shot.id, false);
+    await store.getState().setShotWarmup(shot.id, true);
 
     expect(data.shots[0].intent).toBe('draw');
-    expect(data.shots[0].warmup).toBe(false);
+    expect(data.shots[0].warmup).toBe(true);
     expect(store.getState().sessionShots[0].intent).toBe('draw');
-    expect(store.getState().sessionShots[0].warmup).toBe(false);
+    expect(store.getState().sessionShots[0].warmup).toBe(true);
   });
 });
 

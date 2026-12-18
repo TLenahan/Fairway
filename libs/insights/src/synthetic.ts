@@ -1,6 +1,7 @@
 import { ShotIntent } from '@golf/types';
 
 import { DEFAULT_INSIGHTS_CONFIG } from './config';
+import { practiceDayOf } from './stats';
 import { InsightMetricKey, InsightShot } from './types';
 
 /**
@@ -73,6 +74,7 @@ const WRIST_PEAK_DOWN_MEAN = -14;
 const WRIST_PEAK_DOWN_SD = 4;
 const TS_BASE = 1_750_000_000_000;
 const TS_STEP_MS = 45_000;
+const DAY_MS = 86_400_000;
 
 const LAUNCH_NOMINAL: Record<InsightShot['clubCategory'], number> = {
   driver: 12,
@@ -253,6 +255,8 @@ export function generateSyntheticShots(spec: SyntheticBucketSpec): InsightShot[]
     const shot: InsightShot = {
       id: `syn-${spec.seed}-${i}`,
       sessionId: `session-${Math.floor(i / spec.shotsPerSession)}`,
+      // one session per practice day
+      practiceDay: practiceDayOf(TS_BASE + Math.floor(i / spec.shotsPerSession) * DAY_MS),
       clubId: spec.clubId,
       clubCategory: spec.clubCategory,
       intent: spec.intent,

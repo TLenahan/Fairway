@@ -18,6 +18,7 @@ function buildShot(overrides: Partial<InsightShot> = {}): InsightShot {
   return {
     id: `shot-${counter}`,
     sessionId: 'session-1',
+    practiceDay: '2026-12-01',
     clubId: 'sw',
     clubCategory: 'wedge',
     intent: 'stock',
@@ -135,24 +136,36 @@ describe('computeDispersionBaseline', () => {
     expect(result?.strikeScatterMm).toBeNull();
   });
 
-  it('EWMA: the same spread weighs less in an older session than a recent one', () => {
+  it('EWMA ages by practice day: six visits on one day share one weight', () => {
+    // Same two practice days as below, but the old day's shots come from
+    // several sessions (visits). Ages must not change: sigma matches case A.
+    const shots = [
+      buildShot({ sessionId: 'v1', practiceDay: '2026-12-01', ts: 1000, carryM: 40 }),
+      buildShot({ sessionId: 'v2', practiceDay: '2026-12-01', ts: 1001, carryM: 60 }),
+      buildShot({ sessionId: 'v3', practiceDay: '2026-12-02', ts: 2000, carryM: 50 }),
+      buildShot({ sessionId: 'v4', practiceDay: '2026-12-02', ts: 2001, carryM: 50 }),
+    ];
+    expect(computeDispersionBaseline(bucketOf(shots), config)?.carrySigma).toBeCloseTo(6.822, 3);
+  });
+
+  it('EWMA: the same spread weighs less on an older practice day than a recent one', () => {
     // Two sessions, halfLife 5 -> older weight w = 0.5^(1/5) ~= 0.8705506.
-    // Case A: spread [40, 60] in the OLD session, tight [50, 50] recent.
-    // Case B: spread [40, 60] in the RECENT session, tight [50, 50] old.
+    // Case A: spread [40, 60] on the OLD practice day, tight [50, 50] recent.
+    // Case B: spread [40, 60] on the RECENT practice day, tight [50, 50] old.
     // Both have weighted mean 50. Sw = 2 + 2w = 3.7411011.
     // sigmaA = sqrt(w*200 / Sw) = sqrt(46.53980) ~= 6.8220
     // sigmaB = sqrt(1*200 / Sw) = sqrt(53.46029) ~= 7.3117
     const caseA = [
-      buildShot({ sessionId: 'old', ts: 1000, carryM: 40 }),
-      buildShot({ sessionId: 'old', ts: 1001, carryM: 60 }),
-      buildShot({ sessionId: 'new', ts: 2000, carryM: 50 }),
-      buildShot({ sessionId: 'new', ts: 2001, carryM: 50 }),
+      buildShot({ practiceDay: '2026-12-01', ts: 1000, carryM: 40 }),
+      buildShot({ practiceDay: '2026-12-01', ts: 1001, carryM: 60 }),
+      buildShot({ practiceDay: '2026-12-02', ts: 2000, carryM: 50 }),
+      buildShot({ practiceDay: '2026-12-02', ts: 2001, carryM: 50 }),
     ];
     const caseB = [
-      buildShot({ sessionId: 'old', ts: 1000, carryM: 50 }),
-      buildShot({ sessionId: 'old', ts: 1001, carryM: 50 }),
-      buildShot({ sessionId: 'new', ts: 2000, carryM: 40 }),
-      buildShot({ sessionId: 'new', ts: 2001, carryM: 60 }),
+      buildShot({ practiceDay: '2026-12-01', ts: 1000, carryM: 50 }),
+      buildShot({ practiceDay: '2026-12-01', ts: 1001, carryM: 50 }),
+      buildShot({ practiceDay: '2026-12-02', ts: 2000, carryM: 40 }),
+      buildShot({ practiceDay: '2026-12-02', ts: 2001, carryM: 60 }),
     ];
     const sigmaA = computeDispersionBaseline(bucketOf(caseA), config)?.carrySigma;
     const sigmaB = computeDispersionBaseline(bucketOf(caseB), config)?.carrySigma;

@@ -6,6 +6,7 @@ let idCounter = 0;
 const makeShot = (overrides: Partial<InsightShot> = {}): InsightShot => ({
   id: `shot-${idCounter++}`,
   sessionId: 'session-1',
+  practiceDay: '2026-12-01',
   clubId: 'club-1',
   clubCategory: 'wedge',
   intent: 'stock',

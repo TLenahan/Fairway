@@ -62,7 +62,7 @@ describe('acceptance: planted failure detection', () => {
     expect(hit.direction).toBe('higher');
     expect(hit.effectSize).toBeGreaterThanOrEqual(config.findings.minEffectSize);
     expect(hit.pApprox).toBeLessThan(config.findings.maxPApprox);
-    expect(hit.sessionsSeen).toBeGreaterThanOrEqual(config.findings.minSessions);
+    expect(hit.practiceDaysSeen).toBeGreaterThanOrEqual(config.findings.minPracticeDays);
     expect(hit.counts.bad).toBeGreaterThanOrEqual(config.findings.minBadBucket);
     expect(hit.key).toEqual({ clubId: 'i7', intent: 'stock' });
   });

@@ -13,6 +13,7 @@ function buildShot(overrides: Partial<InsightShot> = {}): InsightShot {
   return {
     id: `shot-${counter}`,
     sessionId: 'session-1',
+    practiceDay: '2026-12-01',
     clubId: 'sw',
     clubCategory: 'wedge',
     intent: 'stock',
