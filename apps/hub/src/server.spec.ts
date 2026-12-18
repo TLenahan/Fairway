@@ -1,18 +1,30 @@
-import { sameOrigin } from './server';
+import { socketAllowed } from './server';
 
-describe('sameOrigin', () => {
-  it("lets the hub's own page open the command socket", () => {
-    expect(sameOrigin('http://192.168.1.86:4271', '192.168.1.86:4271')).toBe(true);
-    expect(sameOrigin('http://localhost:4271', 'localhost:4271')).toBe(true);
-  });
+const local = new Set(['localhost', '127.0.0.1', '[::1]', '192.168.1.86']);
 
-  it('lets a client with no origin connect: it is not a browser page', () => {
-    expect(sameOrigin(undefined, 'localhost:4271')).toBe(true);
+describe('socketAllowed', () => {
+  it("lets the hub's own page open the command socket, here or from the network", () => {
+    expect(socketAllowed('http://localhost:4271', 'localhost:4271', '127.0.0.1', local)).toBe(true);
+    expect(socketAllowed('http://192.168.1.86:4271', '192.168.1.86:4271', '192.168.1.40', local)).toBe(
+      true,
+    );
+    expect(socketAllowed('http://[::1]:4271', '[::1]:4271', '::1', local)).toBe(true);
   });
 
   it('refuses a page from anywhere else', () => {
-    expect(sameOrigin('http://evil.example', 'localhost:4271')).toBe(false);
-    expect(sameOrigin('http://192.168.1.50:4271', '192.168.1.86:4271')).toBe(false);
-    expect(sameOrigin('not a url', 'localhost:4271')).toBe(false);
+    expect(socketAllowed('http://evil.example', 'localhost:4271', '127.0.0.1', local)).toBe(false);
+    expect(socketAllowed('not a url', 'localhost:4271', '127.0.0.1', local)).toBe(false);
+  });
+
+  it('refuses a page that re-pointed its own name at the hub', () => {
+    expect(socketAllowed('http://evil.example:4271', 'evil.example:4271', '192.168.1.40', local)).toBe(
+      false,
+    );
+  });
+
+  it('lets a non-browser client in only from this machine', () => {
+    expect(socketAllowed(undefined, 'localhost:4271', '127.0.0.1', local)).toBe(true);
+    expect(socketAllowed(undefined, 'localhost:4271', '::ffff:127.0.0.1', local)).toBe(true);
+    expect(socketAllowed(undefined, '192.168.1.86:4271', '192.168.1.40', local)).toBe(false);
   });
 });

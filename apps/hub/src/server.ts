@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, IncomingMessage, Server } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 
 import { Environment, WristDevice } from '@golf/types';
@@ -17,14 +18,39 @@ import { buildSnapshot } from './snapshot';
  * full-state snapshots on every store change, and takes the phone camera's
  * clips.
  */
+/** Names this machine answers to: loopback and its own network addresses. */
+export function localHostnames(): Set<string> {
+  const names = new Set(['localhost', '127.0.0.1', '[::1]']);
+  for (const list of Object.values(networkInterfaces())) {
+    for (const address of list ?? []) {
+      names.add(address.family === 'IPv6' ? `[${address.address}]` : address.address);
+    }
+  }
+  return names;
+}
+
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
 /**
- * Whether a WebSocket upgrade came from the hub's own page. No origin means
- * not a browser (a test client, a script on this machine), which is allowed.
+ * Whether a WebSocket upgrade may drive the hub. The socket carries commands,
+ * and the hub listens on the network when a phone camera is set, so:
+ *  - a browser page must come from the hub itself (Origin matches Host), and
+ *    that Host must be one of this machine's own names, which stops a page
+ *    that re-points its own domain at the hub;
+ *  - a client with no Origin (not a browser) must be on this machine.
  */
-export function sameOrigin(origin: string | undefined, host: string | undefined): boolean {
-  if (!origin) return true;
+export function socketAllowed(
+  origin: string | undefined,
+  host: string | undefined,
+  remoteAddress: string | undefined,
+  localNames: Set<string>,
+): boolean {
+  if (!origin) return LOOPBACK.has(remoteAddress ?? '');
+  if (!host) return false;
   try {
-    return new URL(origin).host === host;
+    const page = new URL(origin);
+    const served = new URL(`http://${host}`);
+    return page.host === host && localNames.has(served.hostname);
   } catch {
     return false;
   }
@@ -166,14 +192,19 @@ export async function startHubServer(
   });
 
   // The hub opens to the local network for a phone camera, and this socket
-  // carries commands (start/end a session, connect the Mini). A browser sends
-  // the page's origin with the upgrade, so a page from anywhere else cannot
-  // drive the hub through a browser on the network.
+  // carries commands (start/end a session, connect the Mini): see
+  // socketAllowed for who may open it.
+  const localNames = localHostnames();
   const wss = new WebSocketServer({
     server: httpServer,
     path: '/ws',
     verifyClient: (info: { origin: string; req: IncomingMessage }) =>
-      sameOrigin(info.origin, info.req.headers.host),
+      socketAllowed(
+        info.origin,
+        info.req.headers.host,
+        info.req.socket.remoteAddress,
+        localNames,
+      ),
   });
 
   const snapshotMessage = (): string => {

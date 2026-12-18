@@ -1,5 +1,6 @@
 import { BODY_JOINTS, Clip, SwingPose } from '@golf/types';
 
+import { MAX_POSE_BODY_BYTES } from './pose';
 import { CaptureHarness, buildCaptureHarness } from './testing';
 
 const pose = (over: Partial<SwingPose> = {}): SwingPose => ({
@@ -87,6 +88,12 @@ describe('pose endpoints', () => {
     expect((await post(h.base, clip.id, offFrame)).status).toBe(400);
     // nothing was stored by any of them
     expect((await fetch(`${h.base}/api/clips/${clip.id}/pose`)).status).toBe(404);
+  });
+
+  it('answers 413 to a pose over the size cap', async () => {
+    const huge = 'x'.repeat(MAX_POSE_BODY_BYTES + 1024);
+    const res = await post(h.base, clip.id, huge);
+    expect(res.status).toBe(413);
   });
 
   it('refuses frames out of time order', async () => {
