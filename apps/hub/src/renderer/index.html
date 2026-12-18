@@ -33,6 +33,13 @@
       }
       * { box-sizing: border-box; }
       html, body, #root { height: 100%; }
+      /* Dark, thin scroll bars everywhere: never the browser's white ones. */
+      html { color-scheme: dark; }
+      * { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
+      ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+      ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 4px; }
+      ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
       body {
         margin: 0;
         background: radial-gradient(1200px 600px at 70% -10%, #0f1a14 0%, var(--bg) 60%) fixed;
