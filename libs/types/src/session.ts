@@ -20,12 +20,13 @@ export const SessionSchema = z.object({
   // Defaulted so sessions persisted before Insights still parse.
   defaultIntent: ShotIntentSchema.default('stock'),
   /**
-   * The one club this session is about. Every statistic keys on
-   * (club, intent), so a session that wanders the bag spreads its reps
-   * across buckets that each stay below the findings and certification
-   * gates — the focus is what makes a range trip add up to something.
-   * Null = unfocused: sessions persisted before v10 and anything imported
-   * from the phone.
+   * The club this session was declared to be about: a focused block the
+   * golfer or the coach started ("10 shots with the 7 iron"). Statistics key
+   * on each shot's own (club, intent), so focus is a framing for recaps and
+   * the training program, never a lock: the golfer may change clubs at any
+   * time, and doing so clears it.
+   * Null = mixed: an undeclared session, one where the golfer changed clubs,
+   * sessions persisted before v10, and anything imported from the phone.
    */
   focusClubId: z.string().nullable().default(null),
   createdAt: z.number(),

@@ -69,7 +69,7 @@ export interface DailySessionExport {
   started_at_ms: number;
   ended_at_ms: number | null;
   default_intent: ShotIntent;
-  /** the one club this session was about; absent on unfocused/imported ones */
+  /** the club of a focused block; absent on mixed, older and imported sessions */
   focus_club_id?: string;
   focus_club_name?: string;
   handedness: Handed;

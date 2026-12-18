@@ -39,19 +39,18 @@ shot log with warmup tags and wrist-join markers. EYE MINI auto-connects via
 UDP discovery; HackMotion candidates appear for click-to-connect
 (`@stoprocent/noble` — @abandonware/noble is dead on macOS 26).
 
-**Session focus — one session, one club** (Tim, 2026-07-30). Every statistic
-keys on (club, intent), so a session that wanders the bag leaves every
-bucket short of the findings and certification gates. A session therefore
-declares a focus club: `Start session` is disabled until one is picked, the
-picker collapses to that club for the duration, and `Change focus…` ends the
-session and opens a new one on the chosen club. The store holds the
-invariant (`selectClub` rejects anything but the focus), so the rule is not
-just a UI convention. Two deliberate exemptions:
+**Session focus — open sessions, optional focus** (Tim, 2026-12-17; replaces
+the 2026-07-30 one-club rule). The golfer may change clubs at any time, and
+every shot keeps its own club, so statistics (keyed on each shot's club and
+intent) are unaffected. A session is *focused* only when declared as a block
+on one club, e.g. by the training program ("10 shots with your 7 iron");
+changing away from that club clears the focus (`clearSessionFocus`) and the
+session is mixed from then on. `Start session` in the hub and implicit quick
+sessions start mixed. The coach recap covers each club in a mixed session,
+and `focus_club_*` appears only for a block that stayed on its club. The
+training program, not a lock, is what keeps reps on one club.
 
-- **Drill mode is exempt** — the wedge ladder is a club sweep by design.
-- **Implicit quick sessions get a focus too**, taken from the club the first
-  shot is stamped with. An unstarted session is a focused session the
-  golfer did not declare, not an unfocused one.
+- **Drill mode keeps its focus** — the wedge ladder is a club sweep by design.
 
 `focusClubId` is nullable: sessions written before v10 and anything imported
 from the phone are legitimately unfocused, and the coach is told so.

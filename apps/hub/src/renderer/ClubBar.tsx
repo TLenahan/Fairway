@@ -35,7 +35,7 @@ export function ClubBar({
 }): React.JSX.Element {
   const session = snapshot.session;
   const inSession = session !== null && session.endedAt === null;
-  const locked = inSession && session.focusClubId !== null;
+  const focused = inSession && session.focusClubId !== null;
   const kept = snapshot.shots.filter((shot) => !shot.discarded).length;
   const [endArmed, setEndArmed] = useState(false);
 
@@ -60,8 +60,8 @@ export function ClubBar({
         <span className="club-now-color" style={{ background: color }} />
         <span className="club-now-text">
           <span className="club-now-label">
-            {locked ? 'Session club' : 'Club in hand'}
-            {locked && <span className="tag">locked to session</span>}
+            Club in hand
+            {focused && <span className="tag">focus block</span>}
           </span>
           <span className="club-now-name">
             {activeClub ? activeClub.name : 'No club selected'}

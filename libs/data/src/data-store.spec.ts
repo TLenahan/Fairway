@@ -238,6 +238,33 @@ describe('createDataStore', () => {
     expect(fetched?.defaultIntent).toBe('fade');
   });
 
+  it('clearSessionFocus turns a focused session mixed', async () => {
+    const { store } = await build();
+    const club = await store.createClub({
+      name: '7 Iron',
+      category: 'iron',
+      swingTag: 'full',
+      loftDeg: 30.5,
+      notes: null,
+      tracerColor: null,
+      focusNote: null,
+      archived: false,
+    });
+    const session = await store.createSession({
+      name: null,
+      notes: null,
+      startedAt: 111,
+      environment: env,
+      focusClubId: club.id,
+    });
+    expect(session.focusClubId).toBe(club.id);
+
+    const mixed = await store.clearSessionFocus(session.id);
+
+    expect(mixed.focusClubId).toBeNull();
+    expect((await store.getSession(session.id))?.focusClubId).toBeNull();
+  });
+
   it('persists shots — nulls stay null and flight round-trips', async () => {
     const { store } = await build();
     const club = await store.createClub({

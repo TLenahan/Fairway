@@ -182,6 +182,18 @@ export function createDataStore(
       return mapSessionRow(row);
     },
 
+    async clearSessionFocus(id) {
+      await db.runAsync('UPDATE sessions SET focus_club_id = NULL WHERE id = ?', [
+        id,
+      ]);
+      const row = await db.getFirstAsync<SessionRow>(
+        'SELECT * FROM sessions WHERE id = ?',
+        [id],
+      );
+      if (!row) throw new Error(`Unknown session: ${id}`);
+      return mapSessionRow(row);
+    },
+
     async getSession(id) {
       const row = await db.getFirstAsync<SessionRow>(
         'SELECT * FROM sessions WHERE id = ?',

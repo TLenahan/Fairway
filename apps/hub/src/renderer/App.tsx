@@ -61,31 +61,15 @@ export function App(): React.JSX.Element {
 
   const overlay = picking || help;
   const live = isLive(snapshot);
-  const session = snapshot?.session ?? null;
-  const locked = live && session?.focusClubId != null;
 
   const startSession = (): void => {
     if (!snapshot || activeClubId === null || live) return;
-    send({
-      cmd: 'startSession',
-      intent: snapshot.activeIntent,
-      focusClubId: activeClubId,
-    });
+    send({ cmd: 'startSession', intent: snapshot.activeIntent });
   };
 
   const chooseClub = (clubId: string): void => {
     setPicking(false);
-    if (!snapshot) return;
-    if (locked) {
-      send({ cmd: 'endSession' });
-      send({
-        cmd: 'startSession',
-        intent: snapshot.activeIntent,
-        focusClubId: clubId,
-      });
-    } else {
-      send({ cmd: 'selectClub', clubId });
-    }
+    send({ cmd: 'selectClub', clubId });
   };
 
   const setIntent = (intent: ShotIntent): void =>
@@ -273,8 +257,6 @@ export function App(): React.JSX.Element {
         <ClubPicker
           clubs={clubs}
           activeClubId={activeClubId}
-          switching={locked}
-          sessionShots={shots.filter((s) => !s.discarded).length}
           shotsByClub={shotsByClub}
           onChoose={chooseClub}
           onClose={() => setPicking(false)}

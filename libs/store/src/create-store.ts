@@ -101,20 +101,19 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     activeIntent: 'stock',
     async startSession(env: Environment, opts: StartSessionOptions = {}) {
       const defaultIntent = opts.defaultIntent ?? 'stock';
-      // One session, one club: the focus is resolved and ACTIVATED here, so
-      // the session's declared subject and the club shots get stamped with
-      // can never disagree.
-      const focus = opts.focusClubId
+      // A declared focus is ACTIVATED here, so the session's subject and the
+      // club its first shots get stamped with agree. Undeclared = mixed.
+      const club = opts.focusClubId
         ? await clubById(opts.focusClubId)
         : await ensureClub();
-      await activateClub(focus);
+      await activateClub(club);
       const session = await data.createSession({
         name: null,
         notes: null,
         startedAt: Date.now(),
         environment: env,
         defaultIntent,
-        focusClubId: focus.id,
+        focusClubId: opts.focusClubId ? club.id : null,
       });
       set({ session, sessionShots: [], activeIntent: defaultIntent });
     },
@@ -126,15 +125,18 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     },
     async selectClub(clubId: string) {
       const club = await clubById(clubId);
-      const focus = get().session?.focusClubId;
-      // Drill mode is the one legitimate multi-club exercise (the wedge
-      // ladder IS a club sweep), so it opts out of the focus lock.
-      if (focus && focus !== clubId && get().drill === null) {
-        throw new Error(
-          `Session is focused on one club — end it to switch to ${club.name}`,
-        );
-      }
       await activateClub(club);
+      // The golfer may always change clubs; leaving a focused block's club
+      // makes the session mixed, so its recap stops calling it a block.
+      // Drill mode keeps its focus: the wedge ladder IS a club sweep.
+      const session = get().session;
+      if (
+        session?.focusClubId &&
+        session.focusClubId !== clubId &&
+        get().drill === null
+      ) {
+        set({ session: await data.clearSessionFocus(session.id) });
+      }
     },
     async createClub(input: Omit<Club, 'id' | 'createdAt' | 'sensorMode'>) {
       const club = await data.createClub(input);
@@ -243,16 +245,16 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     const existing = get().session;
     if (existing) return existing;
     // Implicit "quick session" (BUILD_SPEC F2): never lose a shot because no
-    // session was started. It still gets a focus — whatever club the shot is
-    // about to be stamped with — so an unstarted session is a focused session
-    // the golfer simply did not declare, not an unfocused one.
-    const club = await ensureClub();
+    // session was started. Nobody declared a focus, so it is mixed. The club
+    // is resolved first: after a restart it comes from the last shot hit,
+    // which the new, empty session would hide.
+    await ensureClub();
     const session = await data.createSession({
       name: 'Quick session',
       notes: null,
       startedAt: Date.now(),
       environment: getDefaultEnvironment(),
-      focusClubId: club.id,
+      focusClubId: null,
     });
     set({ session, sessionShots: [] });
     return session;
@@ -263,14 +265,19 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     if (active) return active;
     const clubs = await data.listClubs();
     // Nothing picked since the hub started: carry on with the club of the
-    // most recent session, not the first in the bag. A restart mid-practice
+    // last shot hit, not the first in the bag. A restart mid-practice
     // otherwise files the next shots under the Driver without a word, which
     // corrupts two buckets' statistics at once (seen live, 2026-12-17).
-    const latest = (await data.listSessions())
-      .filter((session) => session.focusClubId !== null)
-      .sort((a, b) => b.startedAt - a.startedAt)[0];
-    const fallback =
-      clubs.find((club) => club.id === latest?.focusClubId) ?? clubs[0];
+    const latest = (await data.listSessions()).sort(
+      (a, b) => b.startedAt - a.startedAt,
+    )[0];
+    const lastShot = latest
+      ? (await data.listShots(latest.id)).sort(
+          (a, b) => b.capturedAt - a.capturedAt,
+        )[0]
+      : undefined;
+    const lastClubId = lastShot?.clubId ?? latest?.focusClubId;
+    const fallback = clubs.find((club) => club.id === lastClubId) ?? clubs[0];
     if (!fallback) throw new Error('No clubs exist — seed defaults first');
     set({ activeClub: fallback });
     return fallback;

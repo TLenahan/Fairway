@@ -24,9 +24,8 @@ export interface LiveSlice {
 export interface StartSessionOptions {
   defaultIntent?: ShotIntent;
   /**
-   * The one club the session is about. Falls back to the active club (or the
-   * first club, matching the implicit-session path) so a caller that has
-   * already picked a club need not repeat it.
+   * Declares the session a focused block on this club, and activates it.
+   * Omitted = a mixed session on whatever club is in hand.
    */
   focusClubId?: string;
 }
@@ -40,9 +39,9 @@ export interface ActiveSessionSlice {
   startSession(env: Environment, opts?: StartSessionOptions): Promise<void>;
   endSession(): Promise<void>;
   /**
-   * Re-tags; reconfigures the sensor only if the mode changes. Rejects any
-   * club but the session's focus while a session is live — one session, one
-   * club (drill mode is exempt; the wedge ladder spans clubs by design).
+   * Re-tags; reconfigures the sensor only if the mode changes. Allowed at any
+   * time: switching away from a focused session's club makes it mixed
+   * (drill mode keeps its focus; the wedge ladder spans clubs by design).
    */
   selectClub(clubId: string): Promise<void>;
   // quick-add mid-session

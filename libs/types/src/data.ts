@@ -30,6 +30,8 @@ export interface DataStore {
     },
   ): Promise<Session>;
   endSession(id: string): Promise<Session>;
+  /** The golfer changed clubs mid-session: the session is mixed from now on. */
+  clearSessionFocus(id: string): Promise<Session>;
   getSession(id: string): Promise<Session | null>;
   listSessions(): Promise<Session[]>;
   // shots — opts optional so pre-Insights callers keep compiling

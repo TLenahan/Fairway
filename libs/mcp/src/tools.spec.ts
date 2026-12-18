@@ -63,7 +63,7 @@ describe('list_sessions', () => {
     const started = sessions.map((s) => s.started_at_ms as number);
     expect([...started].sort((a, b) => b - a)).toEqual(started);
 
-    // The wedge session is newest, and one session means one club (v10).
+    // The wedge session is newest, and a focused block on the 60.
     expect(sessions[0]).toMatchObject({
       session_id: fixture.wedgeSessionId,
       focus_club_id: fixture.wedge.id,

@@ -174,6 +174,12 @@ class FakeData implements DataStore {
     session.endedAt = 2;
     return session;
   }
+  async clearSessionFocus(id: string): Promise<Session> {
+    const session = this.sessions.find((s) => s.id === id);
+    if (!session) throw new Error('missing');
+    session.focusClubId = null;
+    return session;
+  }
   async getSession(): Promise<Session | null> {
     return null;
   }
@@ -501,7 +507,7 @@ describe('createFairwayStore', () => {
     expect(state.lastShot?.shotGuid).toBe('g-1');
   });
 
-  it('after a restart, files a shot under the last session’s club, not the first in the bag', async () => {
+  it('after a restart, files a shot under the last club used, not the first in the bag', async () => {
     const { monitor, data, store } = build();
     const club = (name: string, category: 'driver' | 'iron') =>
       data.createClub({
@@ -530,7 +536,6 @@ describe('createFairwayStore', () => {
     monitor.emit('shot', measuredFixture('g-restart'));
     await flush();
 
-    expect(store.getState().session?.focusClubId).toBe(sevenIron.id);
     expect(store.getState().sessionShots[0].clubId).toBe(sevenIron.id);
   });
 
@@ -1042,39 +1047,40 @@ describe('createFairwayStore — session focus', () => {
     expect(store.getState().activeClub?.id).toBe(wedge.id);
   });
 
-  it('falls back to the active club when no focus is named', async () => {
+  it('starts a mixed session on the club in hand when no focus is named', async () => {
     const { store } = build();
     await withActiveIron(store);
     const iron = store.getState().activeClub;
 
     await store.getState().startSession(ENV);
 
-    expect(store.getState().session?.focusClubId).toBe(iron?.id);
+    expect(store.getState().session?.focusClubId).toBeNull();
+    expect(store.getState().activeClub?.id).toBe(iron?.id);
   });
 
-  it('refuses a club other than the focus while a session is live', async () => {
+  it('lets the golfer change clubs mid-session, which makes a focused block mixed', async () => {
     const { data, store } = build();
     await withActiveIron(store);
     const iron = store.getState().activeClub;
     const wedge = await createWedge(data, '60°', 60);
     await store.getState().startSession(ENV, { focusClubId: iron!.id });
 
-    await expect(store.getState().selectClub(wedge.id)).rejects.toThrow(
-      /focused on one club/,
-    );
-    // rejected outright — no half-switch that would mis-stamp the next shot
-    expect(store.getState().activeClub?.id).toBe(iron?.id);
+    await store.getState().selectClub(wedge.id);
+
+    expect(store.getState().activeClub?.id).toBe(wedge.id);
+    expect(store.getState().session?.focusClubId).toBeNull();
+    expect(data.sessions[0].focusClubId).toBeNull();
   });
 
-  it('allows re-selecting the focus club itself', async () => {
+  it('keeps the focus when the focus club itself is re-selected', async () => {
     const { store } = build();
     await withActiveIron(store);
     const iron = store.getState().activeClub;
     await store.getState().startSession(ENV, { focusClubId: iron!.id });
 
-    await expect(
-      store.getState().selectClub(iron!.id),
-    ).resolves.toBeUndefined();
+    await store.getState().selectClub(iron!.id);
+
+    expect(store.getState().session?.focusClubId).toBe(iron?.id);
   });
 
   it('lets a shot land on any club once the session has ended', async () => {
@@ -1089,7 +1095,7 @@ describe('createFairwayStore — session focus', () => {
     expect(store.getState().activeClub?.id).toBe(wedge.id);
   });
 
-  it('exempts drill mode — the wedge ladder spans clubs by design', async () => {
+  it('keeps a drill session focused across its club sweep', async () => {
     const { data, store } = build();
     const gap = await createWedge(data, '52°', 52);
     const sand = await createWedge(data, '56°', 56);
@@ -1097,16 +1103,12 @@ describe('createFairwayStore — session focus', () => {
     await store.getState().startDrill([gap.id, sand.id]);
 
     await store.getState().selectDrillRung(sand.id, 'mid');
-    expect(store.getState().activeClub?.id).toBe(sand.id);
 
-    // ...and the lock is back the moment the drill ends
-    store.getState().endDrill();
-    await expect(store.getState().selectClub(sand.id)).rejects.toThrow(
-      /focused on one club/,
-    );
+    expect(store.getState().activeClub?.id).toBe(sand.id);
+    expect(store.getState().session?.focusClubId).toBe(gap.id);
   });
 
-  it('gives an implicit quick session the focus of the shot that made it', async () => {
+  it('leaves an implicit quick session mixed: nobody declared a focus', async () => {
     const { monitor, data, store } = build();
     await withActiveIron(store);
     const iron = store.getState().activeClub;
@@ -1114,9 +1116,7 @@ describe('createFairwayStore — session focus', () => {
     monitor.emit('shot', measuredFixture('g-1'));
     await flush();
 
-    // an unstarted session is a focused session the golfer did not declare,
-    // not an unfocused one
-    expect(data.sessions[0].focusClubId).toBe(iron?.id);
-    expect(store.getState().session?.focusClubId).toBe(iron?.id);
+    expect(data.sessions[0].focusClubId).toBeNull();
+    expect(store.getState().sessionShots[0].clubId).toBe(iron?.id);
   });
 });

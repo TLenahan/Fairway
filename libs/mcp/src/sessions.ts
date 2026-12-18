@@ -7,12 +7,12 @@ const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 200;
 
 /**
- * A session's shape at a glance. `focus_club_id` is the load-bearing field:
- * one session means one club (schema v10), so a session's focus is what its
- * shots are about. Null is legitimate — sessions written before v10, and
- * anything imported from the phone, are genuinely unfocused — and is reported
- * as null rather than guessed at, because a wrong guess here would attribute
- * a range trip to the wrong bucket.
+ * A session's shape at a glance. `focus_club_id` is set only for a focused
+ * block that stayed on its club; the golfer may change clubs at any time,
+ * which leaves the session mixed. Null is legitimate and common — mixed
+ * sessions, sessions written before v10, anything imported from the phone —
+ * and is reported as null rather than guessed at: each shot carries its own
+ * club, so attribute by shot, never by session.
  */
 function toSessionWire(
   session: Session,
