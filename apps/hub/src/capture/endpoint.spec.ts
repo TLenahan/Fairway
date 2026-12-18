@@ -18,6 +18,14 @@ const upload = (
     { method: 'POST', body: new Uint8Array(body) },
   );
 
+/** Waits until `done` holds, or `ms` has passed (then the test's own check fails). */
+async function until(done: () => Promise<boolean>, ms = 2000): Promise<void> {
+  const end = Date.now() + ms;
+  while (Date.now() < end && !(await done())) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 describe('capture endpoints', () => {
   let h: CaptureHarness;
   beforeEach(async () => {
@@ -88,7 +96,9 @@ describe('capture endpoints', () => {
       );
       const clip = await res.json();
       expect(clip).toMatchObject({ sync: 'fine', impactOffsetMs: 3000 });
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await until(
+        async () => (await ball.data.getClip(clip.id))?.sync === 'fine',
+      );
       expect(seen).toEqual([
         { path: expect.stringContaining(ball.clipsDir), near: 3000 },
       ]);
@@ -105,7 +115,7 @@ describe('capture endpoints', () => {
         Buffer.from('b'),
         '&impactOffsetMs=3000',
       );
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await until(async () => seen.length > 1, 200);
       expect(seen).toHaveLength(1);
       expect(await ball.data.getClip(clip.id)).toMatchObject({
         sync: 'fine',

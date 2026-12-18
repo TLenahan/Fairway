@@ -31,6 +31,10 @@ const GONE = 0.4;
 const FLOOR = 0.6;
 /** the sound is out by tens of milliseconds, not more */
 const SOUND_SLACK_MS = 100;
+/** gone for this many frames running, so a shadow passing over is not a strike */
+const STAYS_GONE = 3;
+/** a decode that takes longer than this is stuck */
+const DECODE_TIMEOUT_MS = 20_000;
 
 interface Spot {
   x: number;
@@ -106,15 +110,13 @@ export function ballStrikeTime(
   let best: { index: number; contrast: number } | null = null;
   for (const spot of left) {
     if (spot.y < height * FLOOR) continue;
-    let there = 0;
-    while (
-      there < frames.length &&
-      contrastAt(frames[there].pixels, width, spot.x, spot.y) >=
-        GONE * spot.contrast
-    ) {
-      there++;
-    }
-    if (there === 0 || there >= frames.length) continue;
+    const gone = frames.map(
+      (f) => contrastAt(f.pixels, width, spot.x, spot.y) < GONE * spot.contrast,
+    );
+    const there = gone.findIndex(
+      (g, i) => g && gone.slice(i, i + STAYS_GONE).every(Boolean),
+    );
+    if (there <= 0) continue;
     if (Math.abs(frames[there].t - nearMs) > SOUND_SLACK_MS) continue;
     if (!best || spot.contrast > best.contrast)
       best = { index: there, contrast: spot.contrast };
@@ -122,14 +124,18 @@ export function ballStrikeTime(
   return best === null ? null : frames[best.index].t;
 }
 
-/** Decodes `fromMs`–`toMs` of a video to grey frames with ffmpeg. */
-export function readGreyFrames(
+/**
+ * Decodes `fromMs`–`toMs` of a video to grey frames with ffmpeg, timed on
+ * the clip's own timeline (from its first frame).
+ */
+function readGreyFrames(
   path: string,
   fromMs: number,
   toMs: number,
 ): Promise<GreyFrames> {
   return new Promise((resolve, reject) => {
     const ffmpeg = spawn('ffmpeg', [
+      '-nostdin',
       '-v',
       'info',
       // jump near the window, keeping the clip's own frame times
@@ -148,22 +154,33 @@ export function readGreyFrames(
       'rawvideo',
       'pipe:1',
     ]);
+    const timer = setTimeout(() => ffmpeg.kill('SIGKILL'), DECODE_TIMEOUT_MS);
     const chunks: Buffer[] = [];
     let log = '';
     ffmpeg.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
     ffmpeg.stderr.on('data', (chunk: Buffer) => {
       log += chunk.toString();
     });
-    ffmpeg.on('error', reject);
+    ffmpeg.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
     ffmpeg.on('close', (code) => {
+      clearTimeout(timer);
       if (code !== 0) {
         reject(new Error(`ffmpeg exited ${code}: ${log.slice(-1200)}`));
         return;
       }
       const size = /Stream .*Video: rawvideo.*?, (\d+)x(\d+)/.exec(log);
-      const times = [...log.matchAll(/pts_time:([\d.]+)/g)].map(
-        (m) => Number(m[1]) * 1000,
+      // -copyts keeps the file's own times: from its start, they are the clip's.
+      const start = Number(
+        /Duration: .*?, start: (-?[\d.]+)/.exec(log)?.[1] ?? 0,
       );
+      // Paired by showinfo's frame number, not by order of the lines.
+      const times: number[] = [];
+      for (const m of log.matchAll(/ n:\s*(\d+) .*?pts_time:(-?[\d.]+)/g)) {
+        times[Number(m[1])] = (Number(m[2]) - start) * 1000;
+      }
       if (!size) {
         reject(new Error('ffmpeg gave no frame size'));
         return;
@@ -171,7 +188,13 @@ export function readGreyFrames(
       const w = Number(size[1]);
       const h = Number(size[2]);
       const all = Buffer.concat(chunks);
-      const count = Math.min(times.length, Math.floor(all.length / (w * h)));
+      const count = Math.floor(all.length / (w * h));
+      if (times.length !== count || times.some((t) => t === undefined)) {
+        reject(
+          new Error(`ffmpeg gave ${count} frames but ${times.length} times`),
+        );
+        return;
+      }
       resolve({
         width: w,
         height: h,
@@ -184,15 +207,22 @@ export function readGreyFrames(
   });
 }
 
+/** One search at a time: both cameras upload together, and a Pi decodes slowly. */
+let queue: Promise<unknown> = Promise.resolve();
+
 /** Impact in a clip by the ball, searched near `nearMs` (the sound's estimate). */
-export async function findBallStrike(
+export function findBallStrike(
   path: string,
   nearMs: number,
 ): Promise<number | null> {
-  const frames = await readGreyFrames(
-    path,
-    Math.max(0, nearMs - BEFORE_MS),
-    nearMs + AFTER_MS,
-  );
-  return ballStrikeTime(frames, nearMs);
+  const run = queue.then(async () => {
+    const frames = await readGreyFrames(
+      path,
+      Math.max(0, nearMs - BEFORE_MS),
+      nearMs + AFTER_MS,
+    );
+    return ballStrikeTime(frames, nearMs);
+  });
+  queue = run.catch(() => undefined);
+  return run;
 }

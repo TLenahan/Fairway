@@ -1,4 +1,3 @@
-import { findBallStrike } from './capture/ball-strike';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
@@ -9,6 +8,7 @@ import { openNodeDatabase } from '@golf/data/node';
 import { ClipView, ClipViewSchema, Environment } from '@golf/types';
 
 import { announceHub } from './capture/announce';
+import { findBallStrike } from './capture/ball-strike';
 import { createClipStore } from './capture/clip-store';
 import { createHttpClipSeam } from './capture/client';
 import { createEyeMiniImages } from './capture/eye-mini/driver';
