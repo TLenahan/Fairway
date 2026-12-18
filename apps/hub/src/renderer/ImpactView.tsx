@@ -19,6 +19,7 @@ import { contactFrame, frameAt, frameLayout } from './frames';
 import { SwingSync } from './clip-sync';
 import { pictureRect, poseFrameAt, skeletonLines } from './pose-overlay';
 import { CaptureProps, VIEW_LABEL } from './ShotTable';
+import { SwingNumbers } from './SwingNumbers';
 import { useKeys } from './use-keys';
 
 /**
@@ -260,9 +261,11 @@ export function FrameViewer({
  * minute, then left alone (tracking failed or was skipped).
  */
 function useClipPose(clipId: string): SwingPose | null {
-  const [pose, setPose] = useState<SwingPose | null>(null);
+  // Kept with the clip it belongs to, so a new clip never shows the old pose.
+  const [loaded, setLoaded] = useState<{ clipId: string; pose: SwingPose } | null>(
+    null,
+  );
   useEffect(() => {
-    setPose(null);
     let disposed = false;
     let timer: number | undefined;
     let tries = 0;
@@ -277,7 +280,7 @@ function useClipPose(clipId: string): SwingPose | null {
         .then((body: unknown) => {
           if (disposed) return;
           const parsed = body === null ? null : SwingPoseSchema.safeParse(body);
-          if (parsed?.success) setPose(parsed.data);
+          if (parsed?.success) setLoaded({ clipId, pose: parsed.data });
           else retry();
         })
         .catch(retry);
@@ -288,7 +291,7 @@ function useClipPose(clipId: string): SwingPose | null {
       window.clearTimeout(timer);
     };
   }, [clipId]);
-  return pose;
+  return loaded?.clipId === clipId ? loaded.pose : null;
 }
 
 const POSE_RETRY_MS = 4000;
@@ -439,6 +442,7 @@ export function ClipPlayer({
         />
         {pose && video && showPose && <PoseOverlay pose={pose} video={video} />}
       </div>
+      {pose && <SwingNumbers clip={clip} pose={pose} />}
     </div>
   );
 }
