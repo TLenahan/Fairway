@@ -146,6 +146,16 @@ export interface PlannedVisitWire extends PlannedVisit {
   firstBall: number;
 }
 
+/**
+ * An off morning (§12): the screen says so, with the drop. Nothing else
+ * changes; it still counts in every rule.
+ */
+export interface OffMorningWire {
+  /** how far below the club's usual, mph */
+  dropMph: number;
+  measure: 'club' | 'ball';
+}
+
 /** One of the day's two wedge-game visits, as it would start now. */
 export interface WedgeSlotWire {
   slot: number;
@@ -216,6 +226,10 @@ export interface TrainingDayWire {
   /** balls the free visit may still take: it stops before the day goes over
       the limit, and planned visits are never cut; null with no limit */
   freeBallsLeft: number | null;
+  /** this morning's check sat well below its club's usual: an off morning */
+  offMorning: OffMorningWire | null;
+  /** off mornings over the last 10 practice days */
+  offMorningsInWindow: number;
   /** your usual visit length and visits a day, over the last 10 days */
   visitStats: VisitStats;
   /** work visits a day: 3, or 2 once you chose the shorter day */

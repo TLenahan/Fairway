@@ -1,7 +1,9 @@
 import {
   ballLimit,
+  CheckSpeeds,
   DayVisits,
   freeVisitBalls,
+  judgeOffMorning,
   offerTwoWorkVisits,
   planDay,
   PlanClubs,
@@ -23,6 +25,7 @@ import {
 } from '@golf/types';
 
 import {
+  OffMorningWire,
   PlannedVisitWire,
   TrainingDayWire,
   VisitStatus,
@@ -100,6 +103,17 @@ function visitReadings(
   return Array.from({ length: balls }, (_, i) => byBall.get(i + 1) ?? null);
 }
 
+/** One day's check of one club, its trips joined. */
+interface OffMorningCheck {
+  day: string;
+  /** visit 1: the morning check */
+  morning: boolean;
+  clubId: string;
+  speeds: CheckSpeeds;
+}
+
+const MPH_PER_MS = 2.236936;
+
 const ballsIn = (shots: readonly ShotRecord[]): number =>
   shots.filter((s) => !s.discarded).length;
 
@@ -117,6 +131,8 @@ export class TrainingDay {
   // balls on past days and each session's balls once it has ended don't change
   private readonly endedBalls = new Map<string, number>();
   private warmUpCache: { key: string; value: WarmUpWire[] } | null = null;
+  private offMorningCache: { key: string; checks: OffMorningCheck[] } | null =
+    null;
 
   constructor(
     private readonly data: DataStore,
@@ -290,6 +306,8 @@ export class TrainingDay {
       baselineDaysDone >= settings.baselineDays
         ? await this.warmUp(planned, clubs)
         : null;
+    // only days after the first baseline are judged
+    const offMornings = await this.offMornings(planned, settings);
 
     // a day ended yesterday is no reason to show tomorrow this morning
     const tomorrow =
@@ -316,6 +334,8 @@ export class TrainingDay {
       setupPhoto: plan.setupPhoto,
       nextFrom,
       visitStats: stats,
+      offMorning: offMornings.today,
+      offMorningsInWindow: offMornings.inWindow,
       workVisits: settings.workVisits,
       offerTwoWorkVisits:
         reviewDay &&
@@ -339,6 +359,77 @@ export class TrainingDay {
     };
     if (generation === this.generation) this.current = next;
     return next;
+  }
+
+  /**
+   * Off mornings (section 12, 18 December): after the first baseline, each
+   * day's morning check (visit 1) read against its club's previous 10
+   * checks. Today's, when it is off, and how many of the last 10 practice
+   * days were off. A check split over two trips counts as one.
+   */
+  private async offMornings(
+    planned: readonly Session[],
+    settings: TrainingSettings,
+  ): Promise<{ today: OffMorningWire | null; inWindow: number }> {
+    const checks = planned.filter(
+      (s) => s.visitKind === 'check' && s.focusClubId !== null,
+    );
+    const key = checks.map((s) => `${s.id}:${s.endedAt ?? ''}`).join();
+    if (this.offMorningCache?.key !== key) {
+      const loaded = await Promise.all(
+        checks.map((s) => this.data.listShots(s.id)),
+      );
+      // one check per day, visit and club, its trips joined
+      const byCheck = new Map<string, OffMorningCheck>();
+      checks.forEach((s, i) => {
+        const day = practiceDayOf(s.startedAt);
+        const k = `${day}|${s.visitIndex}|${s.focusClubId}`;
+        const shots = loaded[i].filter((x) => !x.discarded);
+        const found = byCheck.get(k);
+        const speeds: CheckSpeeds = {
+          club: [
+            ...(found?.speeds.club ?? []),
+            ...shots.map((x) => x.measured.club.speedMs),
+          ],
+          ball: [
+            ...(found?.speeds.ball ?? []),
+            ...shots.map((x) => x.measured.ball.speedMs),
+          ],
+        };
+        byCheck.set(k, {
+          day,
+          morning: s.visitIndex === 1,
+          clubId: s.focusClubId ?? '',
+          speeds,
+        });
+      });
+      this.offMorningCache = { key, checks: [...byCheck.values()] };
+    }
+    const all = this.offMorningCache.checks;
+    const days = [...new Set(planned.map((s) => practiceDayOf(s.startedAt)))]
+      .sort()
+      .slice(settings.baselineDays);
+    const judged = days.map((day) => {
+      const morning = all.find((c) => c.day === day && c.morning);
+      if (!morning) return null;
+      const before = all
+        .filter((c) => c.clubId === morning.clubId && c.day < day)
+        .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
+        .map((c) => c.speeds);
+      const read = judgeOffMorning(morning.speeds, before);
+      return read ? { day, ...read } : null;
+    });
+    const today = practiceDayOf(this.now());
+    const now = judged.find((j) => j?.day === today) ?? null;
+    return {
+      today:
+        now && now.off
+          ? { dropMph: now.dropMs * MPH_PER_MS, measure: now.measure }
+          : null,
+      inWindow: judged
+        .slice(-settings.visitStatsDays)
+        .filter((j) => j?.off === true).length,
+    };
   }
 
   /**

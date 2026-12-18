@@ -98,6 +98,15 @@ export function PlanBar({
         </span>
       </div>
 
+      {plan.offMorning && (
+        <div className="plan-row dim">
+          <span>
+            An off morning: {plan.offMorning.measure} speed{' '}
+            {Math.round(plan.offMorning.dropMph)} mph below your usual. It still
+            counts.
+          </span>
+        </div>
+      )}
       {plan.offerTwoWorkVisits && (
         <div className="plan-row">
           <span>

@@ -316,6 +316,50 @@ describe('the day plan in the hub (training design §1)', () => {
     db.close();
   });
 
+  it('marks an off morning after the first baseline, with the drop in mph, and counts them (§12)', async () => {
+    const { data, idOf, day, at, db } = await setup();
+    const iron = idOf('7 Iron');
+    const around = (c: number): number[] =>
+      Array.from({ length: 10 }, (_, b) => c + (b % 2 ? 0.5 : -0.5));
+    // the baseline and one more day: usual mornings around 40 m/s
+    for (let d = 0; d < 11; d += 1) {
+      await visit(
+        data,
+        at,
+        START + d * DAY,
+        'check',
+        1,
+        iron,
+        around(40 + (d % 2) * 0.1),
+      );
+    }
+    at(START + 10 * DAY + HOUR);
+    let plan = await day.refresh(null);
+    expect(plan.offMorning).toBeNull();
+    expect(plan.offMorningsInWindow).toBe(0);
+    // a morning 3 m/s slower
+    await visit(data, at, START + 11 * DAY, 'check', 1, iron, around(37));
+    plan = await day.refresh(null);
+    expect(plan.offMorning?.measure).toBe('club');
+    expect(plan.offMorning?.dropMph).toBeCloseTo(3.05 * 2.236936, 1);
+    expect(plan.offMorningsInWindow).toBe(1);
+    db.close();
+  });
+
+  it('judges no morning during the first baseline', async () => {
+    const { data, idOf, day, at, db } = await setup();
+    const iron = idOf('7 Iron');
+    const around = (c: number): number[] =>
+      Array.from({ length: 10 }, (_, b) => c + (b % 2 ? 0.5 : -0.5));
+    for (let d = 0; d < 9; d += 1) {
+      await visit(data, at, START + d * DAY, 'check', 1, iron, around(40));
+    }
+    await visit(data, at, START + 9 * DAY, 'check', 1, iron, around(35));
+    const plan = await day.refresh(null);
+    expect(plan.offMorning).toBeNull();
+    db.close();
+  });
+
   it("doesn't call this morning's plan tomorrow because yesterday was ended", async () => {
     const { data, idOf, day, at, db } = await setup();
     await visit(
