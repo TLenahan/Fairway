@@ -1,8 +1,12 @@
+import { useEffect, useRef } from 'react';
+
 import {
   ActiveVisitWire,
   PlannedVisitWire,
   TrainingDayWire,
 } from '../shared/protocol';
+import { HumLine } from './HumLine';
+import { HumPhrases, playOutcome } from './hum';
 
 const KIND: Record<PlannedVisitWire['kind'], string> = {
   check: 'check',
@@ -31,12 +35,16 @@ export function PlanBar({
   plan,
   visit,
   now,
+  phrases,
+  armed,
   onStart,
   onEndVisit,
 }: {
   plan: TrainingDayWire;
   visit: ActiveVisitWire | null;
   now: number;
+  phrases: HumPhrases;
+  armed: boolean;
   onStart(index: number): void;
   onEndVisit(): void;
 }): React.JSX.Element {
@@ -47,6 +55,15 @@ export function PlanBar({
   const early = plan.nextFrom !== null && now < plan.nextFrom;
   const overLimit =
     plan.ballLimit !== null && plan.ballsToday >= plan.ballLimit;
+
+  // the ladder's instant response to a wedge-game swing, once each
+  const verdict = visit?.ladderVerdict ?? null;
+  const heard = useRef<string | null>(verdict?.shotId ?? null);
+  useEffect(() => {
+    if (!verdict || verdict.shotId === heard.current) return;
+    heard.current = verdict.shotId;
+    playOutcome(verdict.outcome);
+  });
 
   return (
     <div className="plan-bar">
@@ -103,6 +120,28 @@ export function PlanBar({
           )}
           {!visit.nextIsTest && visit.cue && (
             <span className="cue">Hum: {visit.cue}</span>
+          )}
+          {visit.ladder && (
+            <span className="cue">
+              {visit.ladder.angleDeg !== null
+                ? `Lead wrist ${Math.round(visit.ladder.angleDeg)}° at the top`
+                : 'Swing for the carry'}
+            </span>
+          )}
+          {visit.ladder?.hum && (
+            <HumLine hum={visit.ladder.hum} phrases={phrases} armed={armed} />
+          )}
+          {verdict && (
+            <span className={`ladder-rep ${verdict.outcome}`}>
+              Last swing {Math.round(verdict.topAngleDeg)}°
+              {verdict.outcome === 'match'
+                ? ': on it'
+                : verdict.outcome === 'over'
+                  ? ': too far'
+                  : verdict.outcome === 'under'
+                    ? ': short'
+                    : ''}
+            </span>
           )}
           {(visit.next?.showAfter ?? current.showAfter) === 'visit' ? (
             <span className="dim">numbers after the visit</span>

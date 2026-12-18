@@ -82,6 +82,9 @@ describe('buildSnapshot', () => {
       focus: null,
       strokes: null,
       focusRefused: null,
+      ladderHelp: null,
+      ladderVerdict: null,
+      ladderWedges: false,
       environment: ENVIRONMENT,
     }).shots;
 
@@ -118,6 +121,9 @@ describe('buildSnapshot', () => {
       focus: null,
       strokes: null,
       focusRefused: null,
+      ladderHelp: null,
+      ladderVerdict: null,
+      ladderWedges: false,
       environment: ENVIRONMENT,
     });
     expect(count).toBeLessThan(MAX_SHOT_ROWS);

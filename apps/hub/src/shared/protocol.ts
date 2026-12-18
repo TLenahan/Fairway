@@ -21,6 +21,10 @@ import {
   Club,
   DayTag,
   DiscoveredDevice,
+  DrillOutcome,
+  DrillRepFeedback,
+  DrillRung,
+  DrillRungPlan,
   Environment,
   GuessDepth,
   GuessSide,
@@ -228,6 +232,41 @@ export interface ActiveVisitWire {
   next: VisitStepWire | null;
   /** a work visit's cue: balls after ball 1 are hit humming it */
   cue: string | null;
+  /** a wedge-game practice ball's swing from the wedge ladder */
+  ladder: LadderHelpWire | null;
+  /** how the last ball's swing matched its angle, when its numbers show */
+  ladderVerdict: LadderVerdictWire | null;
+}
+
+/** A rung's hum: backswing beats, then the impact beat, timed to your swing. */
+export interface HumWire {
+  rung: DrillRung;
+  beats: number;
+  backswingMs: number;
+  downswingMs: number;
+}
+
+/** The wedge ladder's swing for one ball's carry (§12). */
+export interface LadderHelpWire {
+  /** lead-wrist angle at the top; null until the wedge's fit is learned */
+  angleDeg: number | null;
+  toleranceDeg: number;
+  /** null when this target's option goes without it (the cue question) */
+  hum: HumWire | null;
+}
+
+export interface LadderVerdictWire {
+  shotId: string;
+  outcome: DrillOutcome;
+  topAngleDeg: number;
+  targetAngleDeg: number;
+}
+
+/** The ladder drill in the free visit: nine rungs, three wedges. */
+export interface DrillWire {
+  wedges: { clubId: string; clubName: string; rungs: DrillRungPlan[] }[];
+  active: { clubId: string; rung: DrillRung } | null;
+  lastRep: DrillRepFeedback | null;
 }
 
 /** A cue as the focus card shows it. */
@@ -393,6 +432,12 @@ export interface HubSnapshot {
   strokes: StrokesWire | null;
   /** why the last start-a-focus tap was refused; null when it wasn't */
   focusRefused: string | null;
+  /** null while the ladder drill is off */
+  drill: DrillWire | null;
+  /** the wrist sensor holds still at address, armed: the hum's go */
+  wristArmed: boolean;
+  /** the hub has the three wedges the ladder needs */
+  ladderWedges: boolean;
 }
 
 /** The wrist calibration as the UI shows it. */
@@ -445,7 +490,10 @@ export type HubCommand =
   | { cmd: 'openWristCalibration' }
   | { cmd: 'wristInPosition' }
   | { cmd: 'restartWristCalibration' }
-  | { cmd: 'closeWristCalibration' };
+  | { cmd: 'closeWristCalibration' }
+  | { cmd: 'startDrill' }
+  | { cmd: 'endDrill' }
+  | { cmd: 'selectDrillRung'; clubId: string; rung: DrillRung };
 
 export interface SnapshotMessage {
   type: 'snapshot';

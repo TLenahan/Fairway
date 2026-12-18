@@ -4,7 +4,10 @@ import { Club, Environment, visitStepFor, WristDevice } from '@golf/types';
 
 import {
   ActiveVisitWire,
+  DrillWire,
   HubSnapshot,
+  LadderHelpWire,
+  LadderVerdictWire,
   ShotRowDto,
   TrainingDayWire,
   FocusWire,
@@ -31,12 +34,17 @@ export interface SnapshotExtras {
   focus: FocusWire | null;
   strokes: StrokesWire | null;
   focusRefused: string | null;
+  ladderHelp: LadderHelpWire | null;
+  ladderVerdict: LadderVerdictWire | null;
+  ladderWedges: boolean;
 }
 
 /** The visit in progress: how far along, and what the next ball is. */
 export function activeVisitWire(
   state: FairwayState,
   clubs: readonly Club[],
+  ladder: LadderHelpWire | null = null,
+  ladderVerdict: LadderVerdictWire | null = null,
 ): ActiveVisitWire | null {
   const visit = state.activeVisit;
   if (!visit) return null;
@@ -59,6 +67,23 @@ export function activeVisitWire(
         }
       : null,
     cue: visit.cue?.text ?? null,
+    ladder,
+    ladderVerdict,
+  };
+}
+
+/** The ladder drill as the screen shows it. */
+export function drillWire(state: FairwayState): DrillWire | null {
+  const drill = state.drill;
+  if (!drill) return null;
+  return {
+    wedges: drill.plan.wedges.map((w) => ({
+      clubId: w.club.id,
+      clubName: w.club.name,
+      rungs: w.rungs,
+    })),
+    active: drill.active,
+    lastRep: drill.lastRep,
   };
 }
 
@@ -141,10 +166,18 @@ export function buildSnapshot(
     environment: extras.environment,
     wristCalibration: extras.wristCalibration,
     trainingDay: extras.trainingDay,
-    activeVisit: activeVisitWire(state, extras.clubs),
+    activeVisit: activeVisitWire(
+      state,
+      extras.clubs,
+      extras.ladderHelp,
+      extras.ladderVerdict,
+    ),
     wedgeGame: extras.wedgeGame,
     focus: extras.focus,
     strokes: extras.strokes,
     focusRefused: extras.focusRefused,
+    drill: drillWire(state),
+    wristArmed: state.wristHold?.armed ?? false,
+    ladderWedges: extras.ladderWedges,
   };
 }

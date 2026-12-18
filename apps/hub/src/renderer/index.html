@@ -195,6 +195,21 @@
       .plan-index { font-weight: 700; margin-right: 6px; }
       .plan-balls { margin-left: auto; font-size: 12px; }
       .test-ball { color: var(--warn); font-weight: 600; }
+      .hum { display: inline-flex; align-items: center; gap: 8px; }
+      .hum-words { display: inline-flex; gap: 6px; font-weight: 600; letter-spacing: 0.02em; }
+      .hum-words span { padding: 1px 5px; border-radius: 6px; transition: background 80ms; }
+      .hum-words span.lit { background: var(--accent); color: var(--bg); }
+      .ladder-head { display: flex; align-items: center; gap: 10px; }
+      .ladder-head h2 { flex: 1; }
+      .ladder-grid { border-collapse: separate; border-spacing: 6px; }
+      .ladder-grid th { text-align: left; font-weight: 600; padding-right: 8px; }
+      .ladder-grid button.rung { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 150px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 8px; color: inherit; font: inherit; cursor: pointer; }
+      .ladder-grid button.rung.chosen { border-color: var(--accent); }
+      .ladder-now { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+      .ladder-words { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+      .ladder-words input { background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 7px; color: inherit; padding: 5px 7px; font: inherit; }
+      .ladder-rep.match { color: var(--accent); }
+      .ladder-rep.over, .ladder-rep.under { color: var(--warn); }
       .guess-card { display: flex; align-items: center; gap: 10px; margin: 0 18px 10px; padding: 8px 12px; flex-wrap: wrap; }
       .warm-up td, .warm-up th { padding: 4px 8px 4px 0; text-align: left; }
       .bar-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--dim); font-weight: 600; }

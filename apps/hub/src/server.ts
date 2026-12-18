@@ -18,6 +18,7 @@ import {
   WedgeGameWire,
 } from './shared/protocol';
 import { FocusPick } from './focus-pick';
+import { Ladder } from './ladder';
 import { FocusWork } from './focus-work';
 import { buildSnapshot } from './snapshot';
 import { TrainingDay } from './training-day';
@@ -92,6 +93,7 @@ export async function startHubServer(
     (launch) => flightModel.simulate(launch, config.environment),
     () => pushSnapshots(),
   );
+  const ladder = new Ladder(services.data, clubs);
   let focusRefused: string | null = null;
   let wedgeWire: WedgeGameWire | null = null;
   let planGeneration = 0;
@@ -102,6 +104,7 @@ export async function startHubServer(
     const wedge = await wedgeGame.wire();
     await focusWork.refresh();
     await focusPick.refresh();
+    await ladder.refresh();
     await trainingDay.refresh(
       services.store.getState().dayEndedAt,
       wedge,
@@ -222,9 +225,10 @@ export async function startHubServer(
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
 
   const snapshotMessage = (): string => {
+    const state = services.store.getState();
     const message: SnapshotMessage = {
       type: 'snapshot',
-      snapshot: buildSnapshot(services.store.getState(), {
+      snapshot: buildSnapshot(state, {
         clubs,
         wristCandidates,
         environment: config.environment,
@@ -234,6 +238,9 @@ export async function startHubServer(
         focus: focusWork.wire(),
         strokes: focusPick.wire(),
         focusRefused,
+        ladderHelp: ladder.help(state.activeVisit, state.sessionShots),
+        ladderVerdict: ladder.verdict(state.sessionShots),
+        ladderWedges: ladder.hasWedges(),
       }),
     };
     return JSON.stringify(message);
@@ -280,6 +287,8 @@ export async function startHubServer(
         ) {
           return;
         }
+        // the ladder drill is the free visit's: another visit ends it
+        if (visit.kind !== 'free' && store.drill) store.endDrill();
         if (visit.kind === 'wedge-game') {
           const slot =
             (trainingDay.wire()?.visits ?? [])
@@ -415,6 +424,16 @@ export async function startHubServer(
         return wristCalibration?.inPosition();
       case 'restartWristCalibration':
         return wristCalibration?.restart();
+      case 'startDrill': {
+        // the ladder drill runs in the free visit, or with no visit at all
+        const visit = services.store.getState().activeVisit;
+        if (visit && visit.kind !== 'free') return;
+        return store.startDrill(ladder.wedges().map((w) => w.id));
+      }
+      case 'endDrill':
+        return store.endDrill();
+      case 'selectDrillRung':
+        return store.selectDrillRung(command.clubId, command.rung);
       case 'closeWristCalibration':
         return wristCalibration?.closeCapture();
     }

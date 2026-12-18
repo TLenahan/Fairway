@@ -13,6 +13,8 @@ import { clubColor, shotNumbers } from './clubs';
 import { HelpOverlay } from './HelpOverlay';
 import { ImpactView } from './ImpactView';
 import { InsightsView } from './InsightsView';
+import { loadPhrases } from './hum';
+import { LadderCard } from './LadderCard';
 import { LiveView } from './LiveView';
 import { PlanBar } from './PlanBar';
 import { loadRevealedAt, saveRevealedAt, splitHidden } from './reveal';
@@ -41,6 +43,8 @@ export function App(): React.JSX.Element {
 
   const [view, setView] = useState<View>('live');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // the hum's words: yours to change, kept in this browser
+  const [phrases, setPhrases] = useState(loadPhrases);
   const [picking, setPicking] = useState(false);
   const [help, setHelp] = useState(false);
   const [openFramesId, setOpenFramesId] = useState<string | null>(null);
@@ -285,6 +289,8 @@ export function App(): React.JSX.Element {
           plan={snapshot.trainingDay}
           visit={snapshot.activeVisit}
           now={now}
+          phrases={phrases}
+          armed={snapshot.wristArmed}
           onStart={(index) => send({ cmd: 'startVisit', index })}
           onEndVisit={() => send({ cmd: 'endSession' })}
         />
@@ -300,6 +306,19 @@ export function App(): React.JSX.Element {
           onClose={() => send({ cmd: 'closeExperiment' })}
         />
       )}
+
+      {view === 'live' &&
+        snapshot.ladderWedges &&
+        (snapshot.activeVisit === null ||
+          snapshot.activeVisit.kind === 'free') && (
+          <LadderCard
+            drill={snapshot.drill}
+            armed={snapshot.wristArmed}
+            phrases={phrases}
+            onPhrases={setPhrases}
+            send={send}
+          />
+        )}
 
       {view === 'live' && snapshot.focus && (
         <FocusCard
