@@ -27,6 +27,7 @@ export interface TrialData {
 
 export type TrialVerdict =
   | { status: 'running'; day: number }
+  /** `day` names the gate (10 or 20); a missing morning can fire it later */
   | { status: 'stopped'; day: 10 | 20; reason: string }
   | { status: 'extended'; reason: string }
   | { status: 'sent-back'; reason: string }
@@ -45,18 +46,23 @@ function variance(xs: readonly number[]): number {
  * A gate's window: the first `count` readings from practice day `from + 1`
  * on. A day with no reading pushes the window a day later, so a gate is
  * judged on as many mornings as A.3 assumed, a day or more late; until it has
- * them, it waits (null).
+ * them, it waits (null). `next` is the first day after the last reading
+ * used, where a later gate's window may start at the earliest, so two gates
+ * never share a morning.
  */
 function windowFrom(
   days: readonly (number | null)[],
   from: number,
   count: number,
-): number[] | null {
-  const readings = days
-    .slice(from)
-    .filter((x): x is number => x !== null)
-    .slice(0, count);
-  return readings.length === count ? readings : null;
+): { readings: number[]; next: number } | null {
+  const readings: number[] = [];
+  for (let i = from; i < days.length; i += 1) {
+    const x = days[i];
+    if (x === null) continue;
+    readings.push(x);
+    if (readings.length === count) return { readings, next: i + 1 };
+  }
+  return null;
 }
 
 /** Chance that less than 40% of the move is there over these mornings. */
@@ -87,19 +93,16 @@ export function judgeTrial(data: TrialData): TrialVerdict {
   const day = data.moveGains.length;
   const gate1 = windowFrom(data.moveGains, 5, 5);
   if (gate1 === null) return { status: 'running', day };
-  if (chanceUnder(data, gate1) >= 0.8) {
+  if (chanceUnder(data, gate1.readings) >= 0.8) {
     return {
       status: 'stopped',
       day: 10,
       reason: '80% sure less than 40% of the move is there on mornings 6 to 10',
     };
   }
-  const gate2Move = windowFrom(data.moveGains, 15, 5);
-  const gate2Miss = windowFrom(data.missReadings, 15, 5);
-  if (gate2Move === null || gate2Miss === null) {
-    return { status: 'running', day };
-  }
-  if (chanceUnder(data, gate2Move) > 0.5) {
+  const gate2Move = windowFrom(data.moveGains, Math.max(15, gate1.next), 5);
+  if (gate2Move === null) return { status: 'running', day };
+  if (chanceUnder(data, gate2Move.readings) > 0.5) {
     return {
       status: 'stopped',
       day: 20,
@@ -107,8 +110,14 @@ export function judgeTrial(data: TrialData): TrialVerdict {
         'more likely than not that less than 40% of the move is there on mornings 16 to 20',
     };
   }
-  if (chanceWorse(data, gate2Miss) <= 0.8) return { status: 'kept' };
-  const extension = windowFrom(data.missReadings, 20, 10);
+  const gate2Miss = windowFrom(data.missReadings, 15, 5);
+  if (gate2Miss === null) return { status: 'running', day };
+  if (chanceWorse(data, gate2Miss.readings) <= 0.8) return { status: 'kept' };
+  const extension = windowFrom(
+    data.missReadings,
+    Math.max(20, gate2Miss.next),
+    10,
+  );
   if (extension === null) {
     return {
       status: 'extended',
@@ -116,7 +125,7 @@ export function judgeTrial(data: TrialData): TrialVerdict {
         '80% sure your typical miss is worse than baseline on mornings 16 to 20',
     };
   }
-  if (chanceWorse(data, extension) > 0.8) {
+  if (chanceWorse(data, extension.readings) > 0.8) {
     return {
       status: 'sent-back',
       reason:

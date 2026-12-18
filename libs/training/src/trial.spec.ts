@@ -81,6 +81,32 @@ describe('big-change trial gates', () => {
     };
     expect(judgeTrial(data)).toEqual({ status: 'running', day: 20 });
   });
+  it('a delayed gate never shares a morning with the next one', () => {
+    // no miss reading on day 18: gate 2 uses days 16, 17, 19, 20, 21, so the
+    // extension starts at day 22 and needs 10 readings: running until day 31
+    const miss: (number | null)[] = [...noisy(17, 1), null, ...noisy(12, 1)];
+    const data: TrialData = {
+      ...base,
+      moveGains: noisy(30, 2),
+      missReadings: miss,
+    };
+    expect(judgeTrial(data).status).toBe('extended');
+    expect(
+      judgeTrial({
+        ...data,
+        moveGains: noisy(31, 2),
+        missReadings: [...miss, 1],
+      }).status,
+    ).toBe('sent-back');
+  });
+  it('the day-20 move stop does not wait for the miss readings', () => {
+    const data: TrialData = {
+      ...base,
+      moveGains: [...noisy(10, 2), ...noisy(10, 0.3)],
+      missReadings: [...noisy(15, 0), null, null, null, null, null],
+    };
+    expect(judgeTrial(data)).toMatchObject({ status: 'stopped', day: 20 });
+  });
   it('needs one slot per practice day for the move and the miss', () => {
     expect(() =>
       judgeTrial({
