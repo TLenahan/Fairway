@@ -89,6 +89,16 @@ describe('pose endpoints', () => {
     expect((await fetch(`${h.base}/api/clips/${clip.id}/pose`)).status).toBe(404);
   });
 
+  it('refuses frames out of time order', async () => {
+    const backwards = pose({
+      frames: [
+        { t: 2008, points: null },
+        { t: 2000, points: null },
+      ],
+    });
+    expect((await post(h.base, clip.id, backwards)).status).toBe(400);
+  });
+
   it('refuses frames past the end of the clip', async () => {
     const late = pose({ frames: [{ t: 7000, points: null }] });
     expect((await post(h.base, clip.id, late)).status).toBe(400);

@@ -150,7 +150,11 @@ export default function CameraScreen() {
         track: (uri, fromMs, toMs, maxFps) => camera.trackBody(uri, fromMs, toMs, maxFps),
         send: (clipId, pose) => sendPose(hub, clipId, pose),
         discard: (uri) => camera.deleteFile(uri),
-        onEvent: (event) => setLastPose(describePose(event)),
+        // A queue left over from an earlier run may still finish a swing;
+        // only the current one reports.
+        onEvent: (event) => {
+          if (poses.current === queue) setLastPose(describePose(event));
+        },
       });
       poses.current = queue;
       const loop = createCaptureLoop({

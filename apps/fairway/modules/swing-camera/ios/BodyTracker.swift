@@ -29,7 +29,10 @@ enum BodyTracker {
     guard let track = try await asset.loadTracks(withMediaType: .video).first else {
       throw BodyTrackingException("the clip has no video")
     }
-    let (transform, natural) = try await track.load(.preferredTransform, .naturalSize)
+    let (transform, natural, nominalFps) = try await track.load(
+      .preferredTransform, .naturalSize, .nominalFrameRate)
+    // What is actually sampled: a clip slower than maxFps gives every frame.
+    let fps = nominalFps > 0 ? min(maxFps, Double(nominalFps)) : maxFps
     let orientation = imageOrientation(transform)
     let upright = natural.applying(transform)
 
@@ -48,16 +51,25 @@ enum BodyTracker {
 
     // Half a millisecond of slack so a 120 fps sample off a 240 fps clip is
     // not skipped for landing a hair early.
-    let step = 1000 / maxFps - 0.5
+    let step = 1000 / fps - 0.5
     var lastMs = -Double.infinity
     var frames: [[String: Any]] = []
-    while let sample = output.copyNextSampleBuffer() {
-      let ms = CMSampleBufferGetPresentationTimeStamp(sample).seconds * 1000
-      guard ms.isFinite, ms - lastMs >= step, let pixels = CMSampleBufferGetImageBuffer(sample) else { continue }
-      lastMs = ms
-      let request = VNDetectHumanBodyPoseRequest()
-      try VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform([request])
-      frames.append(["t": max(0, ms), "points": points(request.results ?? []) ?? NSNull()])
+    var reading = true
+    while reading {
+      // A pool per frame: decoded frames and Vision's results are released as
+      // each frame is done, not held until the whole swing is.
+      try autoreleasepool {
+        guard let sample = output.copyNextSampleBuffer() else {
+          reading = false
+          return
+        }
+        let ms = CMSampleBufferGetPresentationTimeStamp(sample).seconds * 1000
+        guard ms.isFinite, ms - lastMs >= step, let pixels = CMSampleBufferGetImageBuffer(sample) else { return }
+        lastMs = ms
+        let request = VNDetectHumanBodyPoseRequest()
+        try VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform([request])
+        frames.append(["t": max(0, ms), "points": points(request.results ?? []) ?? NSNull()])
+      }
     }
     if reader.status == .failed {
       throw BodyTrackingException(reader.error?.localizedDescription ?? "reading stopped")
@@ -65,7 +77,7 @@ enum BodyTracker {
 
     return [
       "model": "apple-vision-body-2d",
-      "fps": maxFps,
+      "fps": fps,
       "width": abs(upright.width).rounded(),
       "height": abs(upright.height).rounded(),
       "analysisMs": (Date().timeIntervalSince(started) * 1000).rounded(),

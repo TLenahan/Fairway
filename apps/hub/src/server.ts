@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { createServer, Server } from 'node:http';
+import { createServer, IncomingMessage, Server } from 'node:http';
 import { join } from 'node:path';
 
 import { Environment, WristDevice } from '@golf/types';
@@ -17,6 +17,19 @@ import { buildSnapshot } from './snapshot';
  * full-state snapshots on every store change, and takes the phone camera's
  * clips.
  */
+/**
+ * Whether a WebSocket upgrade came from the hub's own page. No origin means
+ * not a browser (a test client, a script on this machine), which is allowed.
+ */
+export function sameOrigin(origin: string | undefined, host: string | undefined): boolean {
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 export interface HubServerConfig {
   services: HubServices;
   environment: Environment;
@@ -152,7 +165,16 @@ export async function startHubServer(
     })();
   });
 
-  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  // The hub opens to the local network for a phone camera, and this socket
+  // carries commands (start/end a session, connect the Mini). A browser sends
+  // the page's origin with the upgrade, so a page from anywhere else cannot
+  // drive the hub through a browser on the network.
+  const wss = new WebSocketServer({
+    server: httpServer,
+    path: '/ws',
+    verifyClient: (info: { origin: string; req: IncomingMessage }) =>
+      sameOrigin(info.origin, info.req.headers.host),
+  });
 
   const snapshotMessage = (): string => {
     const message: SnapshotMessage = {

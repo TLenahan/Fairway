@@ -51,7 +51,10 @@ async function handleUpload(
   }
   const body = await readBody(req);
   if (body === null) {
+    // Closed rather than drained: the rest of an oversized body is not read.
+    res.setHeader('connection', 'close');
     json(res, 413, { error: `Pose exceeds ${MAX_POSE_BODY_BYTES} bytes` });
+    req.destroy();
     return;
   }
   let raw: unknown;

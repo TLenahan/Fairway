@@ -245,8 +245,8 @@ function FrameViewer({
 
 /**
  * A clip's tracked pose, fetched once per clip. Null while there is none: the
- * phone posts it a few seconds after the clip, so it is asked for again until
- * it lands.
+ * phone posts it seconds after the clip, so it is asked for again for about a
+ * minute, then left alone (tracking failed or was skipped).
  */
 function useClipPose(clipId: string): SwingPose | null {
   const [pose, setPose] = useState<SwingPose | null>(null);
@@ -254,18 +254,21 @@ function useClipPose(clipId: string): SwingPose | null {
     setPose(null);
     let disposed = false;
     let timer: number | undefined;
+    let tries = 0;
+    const retry = (): void => {
+      tries += 1;
+      if (!disposed && tries < POSE_TRIES) timer = window.setTimeout(load, POSE_RETRY_MS);
+    };
     const load = (): void => {
-      fetch(`/api/clips/${clipId}/pose`)
+      fetch(`/api/clips/${encodeURIComponent(clipId)}/pose`)
         .then((response) => (response.ok ? response.json() : null))
         .then((body: unknown) => {
           if (disposed) return;
           const parsed = body === null ? null : SwingPoseSchema.safeParse(body);
           if (parsed?.success) setPose(parsed.data);
-          else timer = window.setTimeout(load, POSE_RETRY_MS);
+          else retry();
         })
-        .catch(() => {
-          if (!disposed) timer = window.setTimeout(load, POSE_RETRY_MS);
-        });
+        .catch(retry);
     };
     load();
     return () => {
@@ -277,6 +280,7 @@ function useClipPose(clipId: string): SwingPose | null {
 }
 
 const POSE_RETRY_MS = 4000;
+const POSE_TRIES = 15;
 
 /** Draws the tracked skeleton over the playing video, frame by frame. */
 function PoseOverlay({

@@ -77,6 +77,12 @@ export const SwingPoseSchema = z.object({
   height: z.number().positive(),
   /** how long tracking took on the phone, for judging whether it keeps up */
   analysisMs: z.number().min(0),
-  frames: z.array(PoseFrameSchema).max(MAX_POSE_FRAMES),
+  /** in time order, each later than the last: the overlay searches them */
+  frames: z
+    .array(PoseFrameSchema)
+    .max(MAX_POSE_FRAMES)
+    .refine((frames) => frames.every((f, i) => i === 0 || f.t > frames[i - 1].t), {
+      message: 'frames must run forward in time',
+    }),
 });
 export type SwingPose = z.infer<typeof SwingPoseSchema>;
