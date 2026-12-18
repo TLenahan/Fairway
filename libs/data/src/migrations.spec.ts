@@ -189,6 +189,45 @@ describe('migration harness', () => {
     db.close();
   });
 
+  it('v16 clears the warmup flags the old first-5-shots rule set', async () => {
+    const db = openTestDatabase();
+    for (const migration of MIGRATIONS.slice(0, 15)) {
+      await migration.up(db);
+    }
+    await db.execAsync('PRAGMA user_version = 15');
+    await db.runAsync(
+      `INSERT INTO clubs (id, name, category, sensor_mode, archived, created_at)
+       VALUES ('c1', 'GW', 'wedge', 'iron', 0, 1)`,
+    );
+    await db.runAsync(
+      `INSERT INTO sessions (id, started_at, altitude_m, created_at)
+       VALUES ('s1', 1, 1849, 1)`,
+    );
+    await db.runAsync(
+      `INSERT INTO shots (
+         id, session_id, club_id, shot_guid, captured_at, impact_timestamp,
+         discarded, handedness,
+         ball_speed_ms, launch_angle_deg, launch_direction_deg,
+         backspin_rpm, sidespin_rpm, rollspin_rpm,
+         assurance_spin, assurance_clubspeed, assurance_clubpath,
+         assurance_faceangle, assurance_attackangle, assurance_loftangle,
+         assurance_lieangle, assurance_faceimpact_lateral,
+         assurance_faceimpact_vertical,
+         raw_json, warmup
+       ) VALUES (
+         'x1', 's1', 'c1', 'g-1', 2, 3, 0, 'right',
+         26, 25, -2, 6900, 1400, 1000,
+         97, 95, 95, 0, 95, 0, 0, 0, 0, '{}', 1
+       )`,
+    );
+    await expect(runMigrations(db)).resolves.toBe(16);
+    const shot = await db.getFirstAsync<{ warmup: number }>(
+      "SELECT warmup FROM shots WHERE id = 'x1'",
+    );
+    expect(shot?.warmup).toBe(0);
+    db.close();
+  });
+
   it('v16 runs again cleanly after a crash part way through', async () => {
     const db = openTestDatabase();
     await runMigrations(db);

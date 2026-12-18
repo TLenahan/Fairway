@@ -424,6 +424,10 @@ export const MIGRATIONS: Migration[] = [
           await db.execAsync(`ALTER TABLE shots ADD COLUMN ${name} ${type};`);
         }
       }
+      // Every warmup flag so far came from the old rule that marked a
+      // session's first 5 shots (nothing tagged by hand): those shots count
+      // again (§10 rows 2 and 3, Tim 17 December).
+      await db.execAsync('UPDATE shots SET warmup = 0 WHERE warmup = 1;');
       await db.execAsync(`
         CREATE TABLE IF NOT EXISTS practice_days (
           day TEXT PRIMARY KEY,
