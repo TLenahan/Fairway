@@ -34,6 +34,9 @@ export interface Clip {
   /** phone clock (Unix ms) of the clip's first frame */
   startMs: number;
   durationMs: number;
+  /** display size, the way the device was held */
+  width: number;
+  height: number;
 }
 
 export interface ClipMeta {
@@ -62,7 +65,7 @@ export type CaptureEvent =
 
 export interface CaptureLoopDeps {
   view: ClipView;
-  format: { fps: number; width: number; height: number };
+  format: { fps: number };
   pending(): Promise<Pending>;
   saveWindow(startMs: number, endMs: number): Promise<Clip>;
   /** Sends the clip; resolves with the id the hub filed it under. */
@@ -145,8 +148,8 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
       clipId = await deps.upload(request, clip.uri, {
         durationMs: Math.round(clip.durationMs),
         fps: deps.format.fps,
-        width: deps.format.width,
-        height: deps.format.height,
+        width: clip.width,
+        height: clip.height,
         // the trigger, not the strike: the hub files it as coarse sync
         impactOffsetMs: Math.round(runUpMs),
       });

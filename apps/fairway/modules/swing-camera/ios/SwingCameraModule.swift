@@ -40,6 +40,8 @@ public class SwingCameraModule: Module {
         "uri": clip.url.absoluteString,
         "startMs": clip.startMs,
         "durationMs": clip.durationMs,
+        "width": clip.width,
+        "height": clip.height,
       ]
     }
 

@@ -1,7 +1,7 @@
 import { requireNativeModule, requireNativeView } from 'expo';
 import { Platform, ViewProps } from 'react-native';
 
-/** What the camera is filming at, as saved clips will be (portrait). */
+/** What the camera is filming at; the size is for the device held upright. */
 export interface FilmingFormat {
   fps: number;
   width: number;
@@ -15,6 +15,9 @@ export interface SavedClip {
   /** Unix ms of the clip's first frame — may be later than asked */
   startMs: number;
   durationMs: number;
+  /** display size, the way the device was held when it was saved */
+  width: number;
+  height: number;
 }
 
 export interface CameraHealth {

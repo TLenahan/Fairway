@@ -25,10 +25,11 @@ final class ClipExportException: GenericException<String>, @unchecked Sendable {
   override var reason: String { "The clip could not be saved: \(param)" }
 }
 
-/// What the camera is filming at, as it will appear in saved clips.
+/// What the camera is filming at. The size is for the device held upright;
+/// each saved clip carries its own, for the way the device was held then.
 struct FilmingFormat {
   let fps: Int
-  /// display size, after the portrait rotation
+  /// display size with the device upright
   let width: Int
   let height: Int
 }
@@ -39,6 +40,9 @@ struct SavedClip {
   /// wall-clock milliseconds (Unix epoch) of the clip's first frame
   let startMs: Double
   let durationMs: Double
+  /// display size, the way the device was held
+  let width: Int
+  let height: Int
 }
 
 /// The phone's swing camera: one back-camera session filming at the highest
@@ -86,8 +90,33 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
   private let directory = FileManager.default.temporaryDirectory
     .appendingPathComponent("swing-camera", isDirectory: true)
   private var exports: URL { directory.appendingPathComponent("exports", isDirectory: true) }
-  /// The phone sits upright on the tripod, and the app is portrait-only.
-  private let portrait = CGAffineTransform(rotationAngle: .pi / 2)
+  /// Which way up the device is held. The app's screen stays portrait, but
+  /// clips follow the device, so a phone or iPad turned on its side or upside
+  /// down still films the golfer upright. Read on `queue`.
+  private var rotation: AnyObject?
+  /// the sensor's own (landscape) size
+  private var sensorSize = CGSize(width: 1920, height: 1080)
+
+  /// Degrees the sensor's picture turns to be level: 0, 90, 180 or 270.
+  /// Upright (90) when iOS cannot tell, such as before iOS 17.
+  private func rotationAngle() -> CGFloat {
+    if #available(iOS 17.0, *), let coordinator = rotation as? AVCaptureDevice.RotationCoordinator {
+      let angle = coordinator.videoRotationAngleForHorizonLevelCapture
+      return [0, 90, 180, 270].contains(angle) ? angle : 90
+    }
+    return 90
+  }
+
+  /// The track transform that turns the sensor's picture by `angle`, kept
+  /// inside the positive quadrant so every player draws it in place.
+  private static func transform(_ angle: CGFloat, sensor: CGSize) -> CGAffineTransform {
+    switch angle {
+    case 0: return .identity
+    case 180: return CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: sensor.width, ty: sensor.height)
+    case 270: return CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: sensor.width)
+    default: return CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: sensor.height, ty: 0)
+    }
+  }
 
   /// Starts filming, or returns the running format. Throws when there is no
   /// camera (the simulator) or no access.
@@ -143,6 +172,11 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
     session.commitConfiguration()
 
     let dimensions = CMVideoFormatDescriptionGetDimensions(chosen.formatDescription)
+    let sensor = CGSize(width: Int(dimensions.width), height: Int(dimensions.height))
+    var coordinator: AnyObject?
+    if #available(iOS 17.0, *) {
+      coordinator = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
+    }
     var videoSettings =
       videoOutput.recommendedVideoSettings(forVideoCodecType: .hevc, assetWriterOutputFileType: .mp4)
       ?? [
@@ -171,7 +205,7 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
       directory: directory,
       videoSettings: videoSettings,
       audioSettings: audioSettings,
-      transform: portrait,
+      transform: Self.transform(90, sensor: sensor),
       fps: fps,
       segmentSeconds: segmentSeconds,
       keepSeconds: keepSeconds
@@ -182,6 +216,8 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
       self.interrupted = false
       self.sessionError = nil
       self.device = camera
+      self.rotation = coordinator
+      self.sensorSize = sensor
       self.clock = self.session.synchronizationClock ?? CMClockGetHostTimeClock()
       self.refreshWallOffset()
       ring.prime()
@@ -211,6 +247,7 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
       ring?.close()
       ring = nil
       device = nil
+      rotation = nil
     }
     try? FileManager.default.removeItem(at: directory)
     format = nil
@@ -327,7 +364,9 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
     guard let clipStart, cursor > .zero else {
       throw WindowNotRecordedException("no recorded frames in that window")
     }
-    videoTrack.preferredTransform = portrait
+    let (angle, sensor) = queue.sync { (rotationAngle(), sensorSize) }
+    videoTrack.preferredTransform = Self.transform(angle, sensor: sensor)
+    let sideways = angle == 0 || angle == 180
 
     let output = exports.appendingPathComponent("swing-\(UUID().uuidString).mp4")
     guard
@@ -343,7 +382,9 @@ final class SwingCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
     return SavedClip(
       url: output,
       startMs: (clipStart.seconds + offset) * 1000,
-      durationMs: cursor.seconds * 1000
+      durationMs: cursor.seconds * 1000,
+      width: Int(sideways ? sensor.width : sensor.height),
+      height: Int(sideways ? sensor.height : sensor.width)
     )
   }
 

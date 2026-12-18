@@ -38,7 +38,12 @@ interface Harness {
  */
 function setup(
   requests: CaptureRequest[],
-  opts: { phoneNow: number; clipStart?: (asked: number) => number; uploadFails?: boolean },
+  opts: {
+    phoneNow: number;
+    clipStart?: (asked: number) => number;
+    uploadFails?: boolean;
+    landscape?: boolean;
+  },
 ) {
   const h: Harness = {
     clock: { t: opts.phoneNow },
@@ -51,7 +56,7 @@ function setup(
   };
   const loop = createCaptureLoop({
     view: 'face_on',
-    format: { fps: 240, width: 1080, height: 1920 },
+    format: { fps: 240 },
     keepMs: 10_000,
     now: () => h.clock.t,
     sleep: async (ms) => {
@@ -62,7 +67,13 @@ function setup(
     saveWindow: async (start, end): Promise<Clip> => {
       h.saved.push([start, end]);
       const startMs = opts.clipStart ? opts.clipStart(start) : start;
-      return { uri: `file:///clip-${start}.mp4`, startMs, durationMs: end - startMs };
+      return {
+        uri: `file:///clip-${start}.mp4`,
+        startMs,
+        durationMs: end - startMs,
+        width: opts.landscape ? 1920 : 1080,
+        height: opts.landscape ? 1080 : 1920,
+      };
     },
     upload: async (r, uri, meta) => {
       if (opts.uploadFails) throw new Error('hub said 409');
@@ -93,6 +104,12 @@ describe('capture loop', () => {
       impactOffsetMs: 2_000,
     });
     expect(h.events).toEqual([{ kind: 'uploaded', shotId: 'shot-1', durationMs: 2_500 }]);
+  });
+
+  it("sends the clip's own size, so a device held sideways files a landscape clip", async () => {
+    const { h, loop } = setup([request()], { phoneNow: 98_500, landscape: true });
+    await loop.poll();
+    expect(h.uploads[0].meta).toMatchObject({ width: 1920, height: 1080 });
   });
 
   it('hands the uploaded clip on for tracking instead of deleting it', async () => {
