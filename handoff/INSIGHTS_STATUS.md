@@ -5,8 +5,7 @@ insights branches carry no unmerged work. Two sections describe work that is
 DESIGNED but NOT built, and say so in their headings: "Feedback during a
 session", and the Phase 3 entry under "Next build steps".
 Companion docs: [INSIGHTS_AUDIT.md](INSIGHTS_AUDIT.md)
-(Phase 0 audit + decisions), [GOPRO_CAPTURE.md](GOPRO_CAPTURE.md) (camera
-feasibility + bench plan), BUILD_SPEC / CONTRACTS (pre-Insights docs).
+(Phase 0 audit + decisions), BUILD_SPEC / CONTRACTS (pre-Insights docs).
 
 ## Phase scoreboard
 
@@ -14,8 +13,8 @@ feasibility + bench plan), BUILD_SPEC / CONTRACTS (pre-Insights docs).
 |---|---|
 | 0 — Audit + core extraction | **Done.** The `@golf/*` lib layer already was the extraction; audit + reuse matrix in INSIGHTS_AUDIT.md |
 | 1 — Mac hub MVP | **Code-complete.** Awaiting the first live-hardware run |
-| 2 — Capture clients + clips | **GoPro path complete end to end** — seam, driver, UI playback; awaiting a body. RN capture app not started (ring-buffer spike is its gate). **No batch mode (Tim).** |
-| 3 — Pose pipeline | **Not started — nothing pose-related exists in the repo.** No Python anywhere (no `pyproject.toml`, no `uv.lock`, no `.py`), no MediaPipe, no landmark extraction. Now the front of the queue: the GoPro makes clips and nothing reads one |
+| 2 — Capture clients + clips | **Phone camera built** (iPhone, compile-checked, not yet run on the phone) — seam, phone client, UI playback. GoPro dropped (Tim, 2026-12-18). **No batch mode (Tim).** |
+| 3 — Pose pipeline | **Not started — nothing pose-related exists in the repo.** No Python anywhere (no `pyproject.toml`, no `uv.lock`, no `.py`), no MediaPipe, no landmark extraction. Next once the phone camera makes clips: nothing reads one yet |
 | 4 — Analytics engine | **Done.** `@golf/insights`, 122 tests incl. planted-effect acceptance + negative control |
 | 5 — Insights UI / drills / LLM / MCP | **Done.** Coach narrative layer, findings feed, drill library + prescription loop, and the MCP server are all built and running |
 | 6 — Address station | Not started. Vibrate bench parked (harness recipe in memory; hardware unverified) |
@@ -152,11 +151,11 @@ can fix it instead of the client swallowing it.
 
 **Capture seam** (`apps/hub/src/capture`, schema v11 `clips`): the hub side of
 Phase 2 — where a swing clip comes from, where it lands, and how it gets back
-out. Two clients plug into it: the GoPro driver and the phone swing camera.
+out. One video client plugs into it: the phone swing camera. The EYE MINI
+image pull uses the same pending list for its impact frames.
 
-The load-bearing idea is that **capture is retrospective**. Both candidate
-sources hold a rolling pre-roll — the phone's ring buffer, the GoPro's
-Hindsight — and are triggered *after* the ball is struck, at monitor time T. So
+The load-bearing idea is that **capture is retrospective**. The phone holds a
+rolling pre-roll in its ring buffer and is triggered *after* the ball is struck, at monitor time T. So
 the hub already knows which shot it is asking about when it asks. A clip is
 therefore **assigned** to its shot, never joined to it: the hub mints a
 `CaptureRequest` naming the shot, the camera returns bytes quoting that id.
@@ -176,8 +175,8 @@ GET  /api/clips/<id>/file                            → Range-capable playback
 ```
 
 Polling rather than pushing because the hub cannot reliably reach a camera: a
-phone on the range moves between networks, and the GoPro is driven by a client
-inside the hub process. Both can ask; neither can be told. Requests are
+phone on the range moves between networks, and the EYE MINI image pull is a
+client inside the hub process. Both can ask; neither can be told. Requests are
 in-memory and single-use with a 120 s TTL — an unfulfilled ask is not history,
 and two files cannot both be the clip one request asked for.
 
@@ -196,21 +195,15 @@ Two invariants worth not breaking:
   risk worth taking on that.
 
 Cameras are configured, not assumed:
-`HUB_CAMERAS=phone:face_on,gopro:down_the_line@172.24.106.51`. Unset means no
+`HUB_CAMERAS=phone:down_the_line` (or `phone:face_on`, or both). Unset means no
 cameras and therefore no requests — a hub with nothing pointed at the bay should
-not spend every shot asking an empty room for a clip. The optional `@address` is
-what splits the two kinds of camera: a phone finds the hub itself, a GoPro can
-be told nothing, so the hub runs the client for it and that client needs to know
-which body to talk to. It rides on the camera entry rather than in a second
-variable so there is still exactly one list of what is pointed at the bay.
+not spend every shot asking an empty room for a clip.
 
 **Phone swing camera** (`apps/fairway`, Settings › Swing camera; Tim, 2026-12-17,
-iPhone 15 Pro Max on a tripod): the second camera client, and the first on
-another device. A native module (`modules/swing-camera`, iOS only) films 1080p
+iPhone 15 Pro Max on a tripod): the only video camera client. A native module (`modules/swing-camera`, iOS only) films 1080p
 at up to 240 fps into rolling 1 s segment files, keeps the last 10 s, and on
 request cuts and joins the window around a shot without re-encoding.
-`src/features/camera/capture-loop.ts` is the loop, with the GoPro driver's
-rules: 5 s of run-up before the trigger and 1.5 s after, a request too old for
+`src/features/camera/capture-loop.ts` is the loop: 5 s of run-up before the trigger and 1.5 s after, a request too old for
 the buffer is refused, and so is a clip with under 1.5 s of run-up. The phone
 places the trigger on its own clock from the `now` the pending list returns
 (offset measured at the round-trip midpoint each poll). The hub needs
@@ -224,50 +217,9 @@ Known limit: one shot at a time, so a shot during a slow upload can be too old
 for the buffer and is skipped. Android not run — no Android camera module;
 the screen says iPhone only.
 
-**GoPro driver** (`apps/hub/src/capture/gopro`, on the assumption the HERO 12
-does Hindsight at 1080p120 — Tim, 2026-07-30): the first camera client, running
-inside the hub. Per shot it locks the pre-roll with `shutter/start`, records
-3.5 s forward, stops, waits out the encode, pulls the save over USB, trims it
-and uploads it against the request that asked for it. `camera.ts` is the Open
-GoPro 2.0 HTTP transport, `trim.ts` the ffmpeg shell-out, `driver.ts` the loop;
-the camera and ffmpeg are the only things the tests fake.
-
-It talks to the seam over loopback HTTP even though the registry is an object
-away, so the contract has one shape rather than two — and so the driver could
-move to a box next to the camera without changing.
-
-Three things it will not do, all the same rule as the seam's own — a clip filed
-against the wrong swing is worse than a missing one:
-
-- **It refuses a request older than the pre-roll can reach back to.** Hindsight
-  is a window ending at the trigger, so a request answered ~8.5 s late (15 s
-  buffer, 5 s of run-up wanted, margin for the monitor's own lag) would save
-  what happened AFTER the swing and file it as the swing.
-- **It refuses a clip with under 1.5 s of measured run-up**, however the trim
-  came out — a clip with no backswing in it is not a swing clip.
-- **It does not trigger while Hindsight is down.** A save drops the buffer while
-  the camera writes it; until status 106 is back, triggering would hand back a
-  clip with no pre-roll at all.
-
-**Everything is measured from the END of the file**, which is the only instant
-in it the hub knows: the moment it said stop. The start is unknown twice over —
-the buffer may not have been full, and `-c copy` snaps the cut back to the
-previous keyframe, so the clip is some unknown amount longer at the front than
-the trim asked for. So the driver asks for a generous tail and then computes
-`impactOffsetMs = probedDuration - (stopTime - requestTime)`. Keyframe slop
-lands in the pre-roll where it belongs, and the offset is right without anyone
-knowing where the cut fell. The residual — the stop command's round trip, and
-the monitor's own latency before `requestedAt` — is exactly what keeps every
-clip `coarse` until the audio pass.
-
-Operational notes: **ffmpeg is a hard dependency** (`brew install ffmpeg`); the
-driver preflights it and refuses to start without it, because otherwise every
-capture would pull 200 MB over USB and have nothing to do with it. An
-unreachable camera is *not* fatal — the same watchdog that handles the ~15 min
-idle self-disarm covers a cable plugged in after the hub started, so there is
-one recovery path rather than three. Trimmed clips live under the data dir; the
-untrimmed originals stay on the camera's card (~120 MB a shot), so clear it
-between range trips.
+**No GoPro** (Tim, 2026-12-18): the GoPro driver, its bench tool and
+GOPRO_CAPTURE.md are deleted. The phone is the only video camera. The hub no
+longer needs ffmpeg; it only stores what the phone sends.
 
 **Impact frames** (`apps/hub/src/capture/eye-mini`, `impact-frames.ts`,
 schema v13 `impact_frames`): the EYE MINI's own stills, pulled after every
@@ -389,12 +341,9 @@ costs jest nothing and every derived timing is exactly reproducible.
    needs a Full Disk Access grant while the repo is under `~/Documents`; and
    the face channels, which the Mini has not yet read off the stickers.
 2. **API key** for the first real coach recap (path above).
-3. **HERO 12 bench** when it arrives: `brew install ffmpeg`, firmware update,
-   then `node tools/gopro-bench.mjs setup|clip|cycle|soak --ip <cam>` per
-   GOPRO_CAPTURE.md, then the hub itself with
-   `HUB_CAMERAS=gopro:down_the_line@<cam-ip>`. The driver is built on the
-   assumption item 1 passes (Tim); the bench now verifies that path rather than
-   deciding whether to write it. Buy the second body only on a clean pass.
+3. **Phone camera first run** on the iPhone: build it onto the phone, film a
+   few shots with `HUB_CAMERAS=phone:down_the_line`, and check the clips land
+   and play on the hub. The checklist is under "Phone swing camera" above.
 4. **Who owns `impactOffsetMs`** once the pose worker exists — Python writing
    it directly (and `setClipImpactOffset` gets deleted), or the hub keeping the
    column and Python writing only pose results. Recommendation and reasoning
@@ -463,9 +412,9 @@ this needs a cheaper live path or a debounce.
    `/api/insights`.
 2. **Phase 3: the pose worker** — Python (`uv`, MediaPipe) + §5.4 metrics,
    **no server** (see the decisions log). This is the front of the hardware
-   queue: the GoPro path produces clips, and nothing yet reads one. The
+   queue once the phone camera produces clips, since nothing yet reads one. The
    impact-audio pass that earns a clip `sync: 'fine'` belongs here too — every
-   GoPro clip is `coarse` by construction, and it is the only thing that can
+   phone clip is `coarse` by construction, and it is the only thing that can
    change that.
 
    **Reads off disk** (Tim, 2026-07-31): both the clip bytes and the work list
@@ -518,14 +467,6 @@ this needs a cheaper live path or a debounce.
    wrist-derived. Baselines, findings, tolerance bands and bias-vs-variance are
    all keyed on that type, so a pose metric added to the union picks up every
    downstream behaviour for free.
-3. **RN capture app** — ring-buffer spike first (chunked HEVC segments vs
-   native AVAssetWriter), live per-shot clips only, no batch. The spike is the
-   gate and needs a device; its outcome does not change the hub contract, only
-   what fulfils it. Nothing else waits on this — the GoPro is a complete
-   second view on its own.
-4. **Second GoPro body** for the two-view station, on a clean bench. The driver
-   is already per-view: two entries in `HUB_CAMERAS` with two addresses start
-   two of them, each answering only its own requests.
 
 ## Decisions log (with rationale, chronological)
 
@@ -556,13 +497,9 @@ this needs a cheaper live path or a debounce.
   camera for a *known* shot's pre-roll, so the only thing genuinely unknown at
   write time is where impact sits in the file. Clip bytes are not a `@golf/*`
   concern: the seam is hub-edge, same as the BLE, monitor and MCP transports.
-- **Assume the HERO 12 does Hindsight at 1080p120** (Tim, 2026-07-30) — the
-  driver was built on that assumption rather than waiting on the bench. The
-  frame rate is the only thing item 1 can kill; the loop is rate-agnostic.
-- **The GoPro driver measures from the end of the file, never the start**
-  (see above). Keyframe snapping and a part-full buffer both move the start and
-  neither moves the end, so anchoring there is what makes the impact offset
-  survive not knowing where the cut landed.
+- **No GoPro; the phone is the only video camera** (Tim, 2026-12-18). The
+  phone camera was already built and cuts its own clips, so the hub needs no
+  camera driver and no ffmpeg, which also keeps it light enough for a Pi.
 - **The pose worker is a CLI, not a service** (2026-07-31). FastAPI was the
   original plan and it is dropped. A server earns its place when something
   needs to call it and wait; nothing does — pose is retrospective, exactly like
@@ -577,9 +514,9 @@ this needs a cheaper live path or a debounce.
   runs (`--watch`, or started at session start).
 - **The pose worker reads off disk** (Tim, 2026-07-31) — clips and work list
   both, straight from the data dir and `hub.db` rather than over HTTP. Note
-  this is the opposite call from the GoPro driver, which goes over loopback
-  HTTP on purpose; the difference is that the driver is a stand-in for a device
-  that could be anywhere, and the worker never will be.
+  this is the opposite call from the EYE MINI image pull, which goes over
+  loopback HTTP on purpose so the seam keeps one shape; the worker is never a
+  stand-in for a device, so it has no reason to.
 - **Coach = Managed Agents** in `@golf/coach` + hub edge client; recaps
   reuse `AnalysisVerdict`/`analyses` so the phone renders them unchanged.
 - **MCP server is read-only and hand-framed** (see above). Tools live in
@@ -597,16 +534,8 @@ this needs a cheaper live path or a debounce.
 
 - Hub handedness is a constant (`right`) in `apps/hub/src/main.ts` —
   settings surface pending.
-- **Every GoPro number is unverified against a real body.** The pre-roll (5 s),
-  the forward hold (3.5 s) and the staleness margin (1.5 s) are reasoned, not
-  measured; the encode budget (30 s) and the buffer-refill assumption come from
-  GOPRO_CAPTURE.md's cadence math, which is thin at fast shot spacing. Bench
-  item 3 is what tunes them.
-- The camera's card is never cleared by the hub — it keeps the untrimmed
-  originals (~120 MB a shot). Clear it between range trips or Hindsight runs
-  out of room to save into.
 - **The UI cannot tell "still working" from "never coming".** A shot whose
-  capture the driver refused — request went stale, pre-roll too short — shows
+  capture the phone refused — request went stale, pre-roll too short — shows
   an empty Clip cell forever, identical to one still encoding. Harmless today;
   a lie the moment anything shows an "analyzing" state, so the terminal states
   (`capturing` / `analyzing` / `no clip — too late to catch it`) have to land

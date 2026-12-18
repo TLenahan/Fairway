@@ -19,8 +19,8 @@ import { handleImpactFramesRequest } from './impact-frames';
  * A camera's whole loop is the first two: poll for asks addressed to it, send
  * bytes back quoting the id. Polling rather than pushing because the hub does
  * not know what cameras exist or how to reach them — a phone on the range
- * moves between networks, and the GoPro is driven by a client inside this same
- * process. Both can ask; neither can reliably be told.
+ * moves between networks, and the EYE MINI image pull is a client inside this
+ * same process. Both can ask; neither can reliably be told.
  */
 
 export interface CaptureEndpointDeps {
@@ -30,9 +30,9 @@ export interface CaptureEndpointDeps {
 }
 
 /**
- * A ~9 s 1080p120 clip runs 60–110 MB (GOPRO_CAPTURE.md). The cap is an order
- * of magnitude clear of that: it exists to stop a stuck or lying client from
- * filling the disk, not to police clip length.
+ * A 6.5 s 1080p240 phone clip runs a few MB a second. The cap is far clear of
+ * that: it exists to stop a stuck or lying client from filling the disk, not
+ * to police clip length.
  */
 export const MAX_CLIP_BYTES = 256 * 1024 * 1024;
 
@@ -296,8 +296,8 @@ export async function handleCaptureRequest(
     // and view it is. Filtering here would mean the hub deciding which device
     // is "the" phone, which it has no way to know and no reason to guess.
     // `now` is the hub's clock, so a camera on another device can turn a
-    // request's `requestedAt` into its own time (the phone; the GoPro driver
-    // shares this process's clock and ignores it).
+    // request's `requestedAt` into its own time (the phone; the EYE MINI image
+    // pull shares this process's clock and ignores it).
     json(res, 200, { requests: deps.registry.pending(), now: Date.now() });
     return true;
   }

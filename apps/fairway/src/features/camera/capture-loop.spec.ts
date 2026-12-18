@@ -92,7 +92,9 @@ describe('capture loop', () => {
   });
 
   it('ignores requests for other cameras', async () => {
-    const { h, loop } = setup([request({ id: 'g', source: 'gopro' })], { phoneNow: 98_500 });
+    const { h, loop } = setup([request({ id: 'm', source: 'eye_mini', view: 'impact' })], {
+      phoneNow: 98_500,
+    });
     await loop.poll();
     expect(h.saved).toEqual([]);
     expect(h.events).toEqual([]);

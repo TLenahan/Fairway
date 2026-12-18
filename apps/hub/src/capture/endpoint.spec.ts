@@ -31,7 +31,7 @@ describe('capture endpoints', () => {
     const request = h.deps.registry.open({
       shotId: h.shot.id,
       sessionId: h.sessionId,
-      source: 'gopro',
+      source: 'phone',
       view: 'down_the_line',
     });
     const bytes = Buffer.from('fake-mp4-payload');
@@ -41,7 +41,7 @@ describe('capture endpoints', () => {
     const clip = (await res.json()) as Clip;
 
     expect(clip.shotId).toBe(h.shot.id);
-    expect(clip.source).toBe('gopro');
+    expect(clip.source).toBe('phone');
     expect(clip.view).toBe('down_the_line');
     expect(clip.bytes).toBe(bytes.length);
     // the trigger instant, not the upload's — the swing happened when the hub
@@ -137,7 +137,7 @@ describe('capture endpoints', () => {
     const dtl = h.deps.registry.open({
       shotId: h.shot.id,
       sessionId: h.sessionId,
-      source: 'gopro',
+      source: 'phone',
       view: 'down_the_line',
     });
     const faceOn = h.deps.registry.open({
@@ -189,7 +189,7 @@ describe('capture endpoints', () => {
     const request = h.deps.registry.open({
       shotId: h.shot.id,
       sessionId: h.sessionId,
-      source: 'gopro',
+      source: 'phone',
       view: 'down_the_line',
     });
     const bytes = Buffer.from('0123456789');
@@ -294,8 +294,9 @@ describe('parseRange', () => {
 });
 
 describe('MAX_CLIP_BYTES', () => {
-  it('clears a 1080p120 Hindsight save by an order of magnitude', () => {
-    // GOPRO_CAPTURE.md: a ~9 s 1080p120 clip runs 60–110 MB
+  it('clears a phone swing clip by a wide margin', () => {
+    // a 6.5 s 1080p240 phone clip runs a few MB a second; even 110 MB is far
+    // above what one should be
     expect(MAX_CLIP_BYTES).toBeGreaterThan(110 * 1024 * 1024);
   });
 });

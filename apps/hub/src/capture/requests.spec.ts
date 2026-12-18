@@ -23,14 +23,14 @@ describe('createCaptureRegistry', () => {
     const { registry } = build();
     const request = registry.open({
       ...ask,
-      source: 'gopro',
+      source: 'phone',
       view: 'down_the_line',
     });
     expect(request).toEqual({
       id: 'req-1',
       shotId: 'shot-1',
       sessionId: 'sess-1',
-      source: 'gopro',
+      source: 'phone',
       view: 'down_the_line',
       requestedAt: 1_000,
       expiresAt: 2_000,
@@ -62,7 +62,7 @@ describe('createCaptureRegistry', () => {
     const { registry, tick } = build();
     const request = registry.open({
       ...ask,
-      source: 'gopro',
+      source: 'phone',
       view: 'down_the_line',
     });
 
@@ -79,7 +79,7 @@ describe('createCaptureRegistry', () => {
     // the two-view station: one swing, two asks, two clips
     const dtl = registry.open({
       ...ask,
-      source: 'gopro',
+      source: 'phone',
       view: 'down_the_line',
     });
     tick(5);
@@ -96,7 +96,7 @@ describe('createCaptureRegistry', () => {
       registry.open({
         shotId: `shot-${i}`,
         sessionId: 'sess-1',
-        source: 'gopro',
+        source: 'phone',
         view: 'down_the_line',
       });
       tick(100);

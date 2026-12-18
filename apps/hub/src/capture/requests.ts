@@ -36,9 +36,8 @@ export interface CaptureRegistryOptions {
   now?(): number;
   newId?(): string;
   /**
-   * How long a camera has to deliver. The GoPro path budgets stop-at-T+3.5,
-   * encode, list-with-backoff and a USB pull at under 30 s end to end
-   * (GOPRO_CAPTURE.md), so two minutes is slack, not a deadline — its job is
+   * How long a camera has to deliver. The phone cuts and uploads within a few
+   * seconds of the shot, so two minutes is slack, not a deadline — its job is
    * to make sure a camera that silently died stops being waited on.
    */
   ttlMs?: number;

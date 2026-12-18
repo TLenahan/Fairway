@@ -6,9 +6,9 @@ import { z } from 'zod';
  * requests addressed to this phone and view, cut the window around the shot
  * out of the pre-roll, upload it quoting the request id.
  *
- * Same rule as the GoPro driver, for the same reason — a clip filed against
- * the wrong swing is worse than none: a request too old for the buffer to
- * reach back to is refused, and so is a clip with too little run-up.
+ * A clip filed against the wrong swing is worse than none, so a request too
+ * old for the buffer to reach back to is refused, and so is a clip with too
+ * little run-up.
  *
  * Times: the hub stamps `requestedAt` on its own clock. Each poll measures
  * the hub-minus-phone offset from the `now` it returns, and the trigger is
@@ -63,7 +63,7 @@ export interface CaptureLoopDeps {
   sleep?(ms: number): Promise<void>;
   /** how much video the buffer holds */
   keepMs: number;
-  /** run-up wanted before the trigger (matches the GoPro's 5 s) */
+  /** run-up wanted before the trigger */
   preRollMs?: number;
   /** follow-through kept after the trigger */
   postRollMs?: number;

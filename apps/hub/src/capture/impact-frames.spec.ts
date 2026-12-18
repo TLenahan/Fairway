@@ -95,7 +95,7 @@ describe('impact-frame endpoints', () => {
     const clipRequest = h.deps.registry.open({
       shotId: h.shot.id,
       sessionId: h.sessionId,
-      source: 'gopro',
+      source: 'phone',
       view: 'down_the_line',
     });
 

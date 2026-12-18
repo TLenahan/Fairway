@@ -1,9 +1,8 @@
 import { z } from 'zod';
 
 /* ─────────────────────────── swing clips (Phase 2 capture) ────────────────────
-   Capture is RETROSPECTIVE. Both candidate sources hold a rolling pre-roll —
-   the phone's ring buffer, the GoPro's Hindsight — and are triggered *after*
-   the ball is struck, at monitor time T. So the hub already knows which shot
+   Capture is RETROSPECTIVE. The phone holds a rolling pre-roll in its ring
+   buffer and is triggered *after* the ball is struck, at monitor time T. So the hub already knows which shot
    it is asking for when it asks.
 
    That is the difference from the wrist sensor. HackMotion streams on its own
@@ -17,8 +16,8 @@ import { z } from 'zod';
    — every pose metric Phase 3 derives from it would be attributed to a swing
    that did not produce it. */
 
-/** Where the bytes came from. Both are ring-buffer devices; see GOPRO_CAPTURE.md. */
-export const ClipSourceSchema = z.enum(['phone', 'gopro']);
+/** Where the bytes came from: the phone swing camera in the Fairway app. */
+export const ClipSourceSchema = z.enum(['phone']);
 export type ClipSource = z.infer<typeof ClipSourceSchema>;
 
 /** Camera placement. The two-view station runs both at once. */
@@ -26,12 +25,12 @@ export const ClipViewSchema = z.enum(['down_the_line', 'face_on']);
 export type ClipView = z.infer<typeof ClipViewSchema>;
 
 /**
- * Who the hub can ask for footage of a shot. The two video cameras, plus the
+ * Who the hub can ask for footage of a shot. The phone camera, plus the
  * EYE MINI itself, whose own high-speed cameras save a few dozen stills around
  * impact (BUILD_SPEC A.9). Wider than `ClipSource` on purpose: the Mini's
  * answer is a set of frames, not a clip, and is filed as `ImpactFrames`.
  */
-export const CaptureSourceSchema = z.enum(['phone', 'gopro', 'eye_mini']);
+export const CaptureSourceSchema = z.enum(['phone', 'eye_mini']);
 export type CaptureSource = z.infer<typeof CaptureSourceSchema>;
 
 /** Where the capture looks from. `impact` is the Mini's view of the strike. */

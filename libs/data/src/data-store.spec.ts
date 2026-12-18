@@ -827,7 +827,7 @@ describe('createDataStore', () => {
     const dtl = await store.insertClip(clipInput(first.id, session.id));
     const faceOn = await store.insertClip(
       clipInput(first.id, session.id, {
-        source: 'gopro',
+        source: 'phone',
         view: 'face_on',
         path: `${session.id}/clip-b.mp4`,
         capturedAt: 5_100,
