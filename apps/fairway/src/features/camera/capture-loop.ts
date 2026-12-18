@@ -44,6 +44,15 @@ export interface ClipMeta {
   impactOffsetMs: number;
 }
 
+/** A clip the hub filed. Its file now belongs to whoever takes it from here. */
+export interface UploadedClip {
+  clipId: string;
+  uri: string;
+  /** milliseconds from the clip's first frame to the trigger */
+  triggerMs: number;
+  durationMs: number;
+}
+
 export type CaptureEvent =
   | { kind: 'uploaded'; shotId: string; durationMs: number }
   | { kind: 'refused'; shotId: string; reason: string }
@@ -56,8 +65,11 @@ export interface CaptureLoopDeps {
   format: { fps: number; width: number; height: number };
   pending(): Promise<Pending>;
   saveWindow(startMs: number, endMs: number): Promise<Clip>;
-  upload(request: CaptureRequest, uri: string, meta: ClipMeta): Promise<void>;
+  /** Sends the clip; resolves with the id the hub filed it under. */
+  upload(request: CaptureRequest, uri: string, meta: ClipMeta): Promise<string>;
   discard(uri: string): void;
+  /** Takes the clip's file after a good upload, and must discard it when done. */
+  onUploaded(clip: UploadedClip): void;
   onEvent(event: CaptureEvent): void;
   now?(): number;
   sleep?(ms: number): Promise<void>;
@@ -125,8 +137,9 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
       });
       return;
     }
+    let clipId: string;
     try {
-      await deps.upload(request, clip.uri, {
+      clipId = await deps.upload(request, clip.uri, {
         durationMs: Math.round(clip.durationMs),
         fps: deps.format.fps,
         width: deps.format.width,
@@ -134,10 +147,14 @@ export function createCaptureLoop(deps: CaptureLoopDeps): CaptureLoop {
         // the trigger, not the strike: the hub files it as coarse sync
         impactOffsetMs: Math.round(runUpMs),
       });
-      deps.onEvent({ kind: 'uploaded', shotId: request.shotId, durationMs: clip.durationMs });
-    } finally {
+    } catch (err) {
       deps.discard(clip.uri);
+      throw err;
     }
+    deps.onEvent({ kind: 'uploaded', shotId: request.shotId, durationMs: clip.durationMs });
+    // Handed on rather than deleted: the body is tracked from this same file
+    // after the upload, so the next shot is never kept waiting on tracking.
+    deps.onUploaded({ clipId, uri: clip.uri, triggerMs: runUpMs, durationMs: clip.durationMs });
   };
 
   return {

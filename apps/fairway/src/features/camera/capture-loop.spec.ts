@@ -4,6 +4,7 @@ import {
   CaptureEvent,
   Clip,
   ClipMeta,
+  UploadedClip,
   createCaptureLoop,
   fetchPending,
   normalizeHubUrl,
@@ -26,6 +27,7 @@ interface Harness {
   saved: Array<[number, number]>;
   uploads: Array<{ request: CaptureRequest; uri: string; meta: ClipMeta }>;
   discarded: string[];
+  handedOn: UploadedClip[];
   events: CaptureEvent[];
   slept: number[];
 }
@@ -43,6 +45,7 @@ function setup(
     saved: [],
     uploads: [],
     discarded: [],
+    handedOn: [],
     events: [],
     slept: [],
   };
@@ -64,8 +67,10 @@ function setup(
     upload: async (r, uri, meta) => {
       if (opts.uploadFails) throw new Error('hub said 409');
       h.uploads.push({ request: r, uri, meta });
+      return `clip-${r.id}`;
     },
     discard: (uri) => h.discarded.push(uri),
+    onUploaded: (clip) => h.handedOn.push(clip),
     onEvent: (e) => h.events.push(e),
   });
   return { h, loop };
@@ -87,8 +92,16 @@ describe('capture loop', () => {
       height: 1920,
       impactOffsetMs: 5_000,
     });
-    expect(h.discarded).toEqual(['file:///clip-93000.mp4']);
     expect(h.events).toEqual([{ kind: 'uploaded', shotId: 'shot-1', durationMs: 6_500 }]);
+  });
+
+  it('hands the uploaded clip on for tracking instead of deleting it', async () => {
+    const { h, loop } = setup([request()], { phoneNow: 98_500 });
+    await loop.poll();
+    expect(h.discarded).toEqual([]);
+    expect(h.handedOn).toEqual([
+      { clipId: 'clip-req-1', uri: 'file:///clip-93000.mp4', triggerMs: 5_000, durationMs: 6_500 },
+    ]);
   });
 
   it('ignores requests for other cameras', async () => {
@@ -136,6 +149,7 @@ describe('capture loop', () => {
     });
     await loop.poll();
     expect(h.uploads).toEqual([]);
+    expect(h.handedOn).toEqual([]);
     expect(h.discarded).toEqual(['file:///clip-93000.mp4']);
     expect(h.events[0]).toMatchObject({ kind: 'refused', reason: 'only 1000 ms of run-up recorded' });
   });
@@ -151,6 +165,7 @@ describe('capture loop', () => {
     const { h, loop } = setup([request()], { phoneNow: 98_500, uploadFails: true });
     await loop.poll();
     expect(h.discarded).toEqual(['file:///clip-93000.mp4']);
+    expect(h.handedOn).toEqual([]);
     expect(h.events).toEqual([{ kind: 'failed', shotId: 'shot-1', reason: 'hub said 409' }]);
   });
 });

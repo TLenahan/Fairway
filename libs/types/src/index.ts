@@ -6,6 +6,7 @@ export * from './flight';
 export * from './device';
 export * from './wrist';
 export * from './clip';
+export * from './pose';
 export * from './drill';
 export * from './program';
 export * from './data';

@@ -57,6 +57,16 @@ public class SwingCameraModule: Module {
       return ["status": status, "body": String(data: data, encoding: .utf8) ?? ""]
     }
 
+    /// Tracks the body through [fromMs, toMs] of a saved clip (milliseconds
+    /// from its first frame), sampling at most maxFps. Runs at utility
+    /// priority so filming the next shot keeps the phone's attention.
+    AsyncFunction("trackBody") { (fileUri: String, fromMs: Double, toMs: Double, maxFps: Double) async throws -> [String: Any] in
+      guard let file = URL(string: fileUri) else { throw BodyTrackingException("bad file address") }
+      return try await Task.detached(priority: .utility) {
+        try await BodyTracker.track(file: file, fromMs: fromMs, toMs: toMs, maxFps: maxFps)
+      }.value
+    }
+
     /// Dropped frames, interruptions, errors and heat, for the screen.
     Function("health") { () -> [String: Any] in
       let health = SwingCamera.shared.health()

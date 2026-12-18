@@ -1,7 +1,8 @@
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { link, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, normalize, sep } from 'node:path';
 
-import { CaptureRequest } from '@golf/types';
+import { CaptureRequest, Clip } from '@golf/types';
 
 /**
  * Where clip bytes live. The database holds a path RELATIVE to this root so a
@@ -25,6 +26,14 @@ export interface ClipStore {
     request: CaptureRequest,
     frames: { name: string; bytes: Buffer }[],
   ): Promise<string>;
+  /**
+   * A clip's tracked pose, beside its video as `<clip>.pose.json`. Returns
+   * the absolute path, or null when the clip already has one: a pose is
+   * written once, like the clip it belongs to.
+   */
+  writePose(clip: Clip, bytes: Buffer): Promise<string | null>;
+  /** Where a clip's pose lives, whether or not it has one yet. */
+  posePath(clip: Clip): string;
   /** Relative path → absolute, refusing anything that escapes the root. */
   resolve(relativePath: string): string;
 }
@@ -50,8 +59,31 @@ export function createClipStore(clipsDir: string): ClipStore {
     return absolute;
   };
 
+  const posePath = (clip: Clip): string =>
+    resolve(clip.path.replace(/\.mp4$/, '') + '.pose.json');
+
   return {
     resolve,
+    posePath,
+
+    async writePose(clip, bytes) {
+      const absolute = posePath(clip);
+      await mkdir(dirname(absolute), { recursive: true });
+      // Written whole to a private name, then linked into place: the link
+      // fails if a pose is already there, so two uploads racing for one clip
+      // cannot both land, and a reader never sees half a file.
+      const partial = `${absolute}.${randomUUID()}.part`;
+      await writeFile(partial, bytes);
+      try {
+        await link(partial, absolute);
+        return absolute;
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'EEXIST') return null;
+        throw err;
+      } finally {
+        await rm(partial, { force: true });
+      }
+    },
 
     async write(request, bytes) {
       const relativePath = `${request.sessionId}/${request.id}.mp4`;

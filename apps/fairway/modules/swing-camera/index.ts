@@ -39,6 +39,11 @@ interface SwingCameraNative {
   stop(): Promise<void>;
   saveWindow(startMs: number, endMs: number): Promise<SavedClip>;
   upload(url: string, fileUri: string): Promise<UploadResult>;
+  /**
+   * Apple Vision body pose over [fromMs, toMs] of a saved clip, sampled at up
+   * to maxFps. Resolves with a SwingPose (@golf/types), unchecked.
+   */
+  trackBody(fileUri: string, fromMs: number, toMs: number, maxFps: number): Promise<unknown>;
   deleteFile(fileUri: string): void;
   health(): CameraHealth;
 }

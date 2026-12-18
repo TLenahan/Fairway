@@ -4,6 +4,7 @@ import { IncomingMessage, ServerResponse } from 'node:http';
 
 import { Clip, ClipSourceSchema, ClipViewSchema, DataStore } from '@golf/types';
 
+import { handlePoseRequest } from './pose';
 import { CaptureRegistry } from './requests';
 import { ClipStore } from './clip-store';
 import { handleImpactFramesRequest } from './impact-frames';
@@ -15,6 +16,7 @@ import { handleImpactFramesRequest } from './impact-frames';
  *   POST /api/clips?request=<id>&durationMs=&fps=&width=&height=[&impactOffsetMs=]
  *   GET  /api/clips?shotId=<id> | ?sessionId=<id>
  *   GET  /api/clips/<id>/file
+ *   POST/GET /api/clips/<id>/pose  (pose.ts)
  *
  * A camera's whole loop is the first two: poll for asks addressed to it, send
  * bytes back quoting the id. Polling rather than pushing because the hub does
@@ -291,6 +293,7 @@ export async function handleCaptureRequest(
   url: URL,
 ): Promise<boolean> {
   if (await handleImpactFramesRequest(deps, req, res, url)) return true;
+  if (await handlePoseRequest(deps, req, res, url)) return true;
   if (url.pathname === '/api/clips/pending' && req.method === 'GET') {
     // Every live ask, not just this camera's: a camera filters by the source
     // and view it is. Filtering here would mean the hub deciding which device

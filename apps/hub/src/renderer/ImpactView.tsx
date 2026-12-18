@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import type { Clip, Club, ImpactFrames } from '@golf/types';
+import { SwingPoseSchema } from '@golf/types';
+import type { Clip, Club, ImpactFrames, SwingPose } from '@golf/types';
 
 import { ShotRowDto } from '../shared/protocol';
 import { clubColor } from './clubs';
@@ -13,6 +14,7 @@ import {
   STRIKE_GUESS_LABEL,
 } from './format';
 import { frameAt, frameLayout } from './frames';
+import { pictureRect, poseFrameAt, skeletonLines } from './pose-overlay';
 import { CaptureProps, VIEW_LABEL } from './ShotTable';
 import { useKeys } from './use-keys';
 
@@ -241,6 +243,86 @@ function FrameViewer({
   );
 }
 
+/**
+ * A clip's tracked pose, fetched once per clip. Null while there is none: the
+ * phone posts it a few seconds after the clip, so it is asked for again until
+ * it lands.
+ */
+function useClipPose(clipId: string): SwingPose | null {
+  const [pose, setPose] = useState<SwingPose | null>(null);
+  useEffect(() => {
+    setPose(null);
+    let disposed = false;
+    let timer: number | undefined;
+    const load = (): void => {
+      fetch(`/api/clips/${clipId}/pose`)
+        .then((response) => (response.ok ? response.json() : null))
+        .then((body: unknown) => {
+          if (disposed) return;
+          const parsed = body === null ? null : SwingPoseSchema.safeParse(body);
+          if (parsed?.success) setPose(parsed.data);
+          else timer = window.setTimeout(load, POSE_RETRY_MS);
+        })
+        .catch(() => {
+          if (!disposed) timer = window.setTimeout(load, POSE_RETRY_MS);
+        });
+    };
+    load();
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+    };
+  }, [clipId]);
+  return pose;
+}
+
+const POSE_RETRY_MS = 4000;
+
+/** Draws the tracked skeleton over the playing video, frame by frame. */
+function PoseOverlay({
+  pose,
+  video,
+}: {
+  pose: SwingPose;
+  video: HTMLVideoElement;
+}): React.JSX.Element {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let raf = 0;
+    const draw = (): void => {
+      raf = window.requestAnimationFrame(draw);
+      const target = canvas.current;
+      const ctx = target?.getContext('2d');
+      if (!target || !ctx) return;
+      const ratio = window.devicePixelRatio || 1;
+      const width = video.clientWidth;
+      const height = video.clientHeight;
+      if (target.width !== Math.round(width * ratio)) target.width = Math.round(width * ratio);
+      if (target.height !== Math.round(height * ratio)) target.height = Math.round(height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      const frame = poseFrameAt(pose.frames, video.currentTime * 1000, pose.fps);
+      if (!frame) return;
+      const rect = pictureRect(
+        { width, height },
+        { width: video.videoWidth, height: video.videoHeight },
+      );
+      ctx.strokeStyle = '#3ddc84';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      for (const line of skeletonLines(frame, rect)) {
+        ctx.beginPath();
+        ctx.moveTo(...line.from);
+        ctx.lineTo(...line.to);
+        ctx.stroke();
+      }
+    };
+    draw();
+    return () => window.cancelAnimationFrame(raf);
+  }, [pose, video]);
+  return <canvas ref={canvas} className="pose-overlay" />;
+}
+
 function ClipPlayer({ clip }: { clip: Clip }): React.JSX.Element {
   // Open at impact, not at the top. The run-up is context; the strike is the
   // thing being looked at, and `#t=` is honoured by the video element.
@@ -248,6 +330,9 @@ function ClipPlayer({ clip }: { clip: Clip }): React.JSX.Element {
     clip.impactOffsetMs === null
       ? ''
       : `#t=${(clip.impactOffsetMs / 1000).toFixed(2)}`;
+  const pose = useClipPose(clip.id);
+  const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+  const [showPose, setShowPose] = useState(true);
   return (
     <div className="clip-player">
       <div className="row dim">
@@ -266,15 +351,31 @@ function ClipPlayer({ clip }: { clip: Clip }): React.JSX.Element {
             ? 'not located'
             : `${(clip.impactOffsetMs / 1000).toFixed(2)}s (${clip.sync})`}
         </span>
+        {pose ? (
+          <label className="pose-toggle">
+            <input
+              type="checkbox"
+              checked={showPose}
+              onChange={(event) => setShowPose(event.target.checked)}
+            />{' '}
+            body tracked · {pose.frames.length} frames
+          </label>
+        ) : (
+          <span>body not tracked yet</span>
+        )}
       </div>
       {/* Keyed on the clip so switching shots reloads the element rather than
           seeking the old one. Range requests are what make this scrub. */}
-      <video
-        key={clip.id}
-        src={`/api/clips/${clip.id}/file${start}`}
-        controls
-        preload="metadata"
-      />
+      <div className="clip-stage">
+        <video
+          key={clip.id}
+          ref={setVideo}
+          src={`/api/clips/${clip.id}/file${start}`}
+          controls
+          preload="metadata"
+        />
+        {pose && video && showPose && <PoseOverlay pose={pose} video={video} />}
+      </div>
     </div>
   );
 }

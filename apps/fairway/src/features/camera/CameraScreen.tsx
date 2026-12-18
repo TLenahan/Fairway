@@ -3,6 +3,7 @@ import { Button, Card, Pill, tw } from '@golf/ui';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
+import { z } from 'zod';
 
 import {
   CameraHealth,
@@ -19,6 +20,7 @@ import {
   normalizeHubUrl,
   uploadUrl,
 } from './capture-loop';
+import { PoseEvent, PoseQueue, createPoseQueue, sendPose } from './pose-queue';
 
 const KEEP_AWAKE_TAG = 'swing-camera';
 const POLL_MS = 300;
@@ -36,6 +38,20 @@ type Phase =
   | { kind: 'starting' }
   | { kind: 'filming'; format: FilmingFormat }
   | { kind: 'error'; message: string };
+
+/** The hub answers a filed clip with the clip; only its id is needed here. */
+const FiledClipSchema = z.object({ id: z.string() });
+
+const describePose = (event: PoseEvent): string => {
+  switch (event.kind) {
+    case 'tracked':
+      return `Tracked the swing: ${event.frames} frames in ${(event.analysisMs / 1000).toFixed(1)} s`;
+    case 'track-failed':
+      return `Swing tracking failed: ${event.reason}`;
+    case 'track-skipped':
+      return 'Skipped tracking a swing: shots came faster than tracking';
+  }
+};
 
 const describe = (event: CaptureEvent): string => {
   switch (event.kind) {
@@ -74,13 +90,17 @@ export default function CameraScreen() {
   const [lastEvent, setLastEvent] = useState<string | null>(null);
   const [viewHint, setViewHint] = useState<string | null>(null);
   const [health, setHealth] = useState<CameraHealth | null>(null);
+  const [lastPose, setLastPose] = useState<string | null>(null);
   const timers = useRef<Array<ReturnType<typeof setInterval>>>([]);
+  const poses = useRef<PoseQueue | null>(null);
   /** Cleared on unmount, so a start still in flight stops instead of filming on. */
   const mounted = useRef(true);
 
   const stop = async (): Promise<void> => {
     timers.current.forEach(clearInterval);
     timers.current = [];
+    poses.current?.stop();
+    poses.current = null;
     await SwingCamera?.stop();
     void deactivateKeepAwake(KEEP_AWAKE_TAG);
   };
@@ -126,6 +146,13 @@ export default function CameraScreen() {
         await stop();
         return;
       }
+      const queue = createPoseQueue({
+        track: (uri, fromMs, toMs, maxFps) => camera.trackBody(uri, fromMs, toMs, maxFps),
+        send: (clipId, pose) => sendPose(hub, clipId, pose),
+        discard: (uri) => camera.deleteFile(uri),
+        onEvent: (event) => setLastPose(describePose(event)),
+      });
+      poses.current = queue;
       const loop = createCaptureLoop({
         view,
         format,
@@ -137,8 +164,10 @@ export default function CameraScreen() {
           if (result.status < 200 || result.status >= 300) {
             throw new Error(`hub answered ${result.status}: ${result.body}`);
           }
+          return FiledClipSchema.parse(JSON.parse(result.body)).id;
         },
         discard: (uri) => camera.deleteFile(uri),
+        onUploaded: (clip) => queue.push(clip),
         onEvent: (event) => {
           if (event.kind === 'uploaded') setSent((n) => n + 1);
           if (event.kind === 'other-view') setViewHint(describe(event));
@@ -152,6 +181,7 @@ export default function CameraScreen() {
       setPhase({ kind: 'filming', format });
       setSent(0);
       setLastEvent(null);
+      setLastPose(null);
       setViewHint(null);
     } catch (err) {
       await stop();
@@ -212,6 +242,7 @@ export default function CameraScreen() {
           <Text style={tw`text-xs text-silver`}>{health.droppedFrames} frames dropped</Text>
         )}
         {lastEvent && <Text style={tw`text-xs text-silver`}>{lastEvent}</Text>}
+        {lastPose && <Text style={tw`text-xs text-silver`}>{lastPose}</Text>}
         {filming && viewHint && <Text style={tw`text-xs text-silver`}>{viewHint}</Text>}
         <Button
           label={filming ? 'Stop filming' : 'Start filming'}
