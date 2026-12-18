@@ -202,6 +202,9 @@ export function WallView({
           <button onClick={() => onSelect(null)}>Back to latest</button>
         )}
         <span className="spacer" />
+        <a href="/#label" target="_blank" rel="noreferrer">
+          Label the club
+        </a>
         {!standalone && (
           <a href="/#wall" target="_blank" rel="noreferrer">
             Open in its own window

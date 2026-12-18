@@ -9,6 +9,7 @@ import { ClipView, ClipViewSchema, Environment } from '@golf/types';
 
 import { announceHub } from './capture/announce';
 import { findBallStrike } from './capture/ball-strike';
+import { extractFrameWithFfmpeg } from './capture/labels';
 import { createClipStore } from './capture/clip-store';
 import { createHttpClipSeam } from './capture/client';
 import { createEyeMiniImages } from './capture/eye-mini/driver';
@@ -217,6 +218,10 @@ async function main(): Promise<void> {
       clips: clipStore,
       registry: captureRegistry,
       findImpact: findBallStrike,
+      labels: {
+        dir: join(dataDir, 'labels'),
+        extractFrame: extractFrameWithFfmpeg,
+      },
     },
     ...(cameras.length > 0 ? { cameraPort: CAMERA_PORT } : {}),
     ...(onPracticeDayEnd ? { onPracticeDayEnd } : {}),

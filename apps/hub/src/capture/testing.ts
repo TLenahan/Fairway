@@ -10,6 +10,7 @@ import { DataStore, Environment, MeasuredShot, ShotRecord } from '@golf/types';
 
 import { createClipStore } from './clip-store';
 import { CaptureEndpointDeps, handleCaptureRequest } from './endpoint';
+import { LabelDeps } from './labels';
 import { createCaptureRegistry } from './requests';
 
 /**
@@ -87,6 +88,8 @@ export interface CaptureHarnessOptions {
    */
   now?(): number;
   findImpact?: CaptureEndpointDeps['findImpact'];
+  /** Turns on club labelling, its frames made by this instead of ffmpeg. */
+  extractFrame?: LabelDeps['extractFrame'];
 }
 
 export async function buildCaptureHarness(
@@ -122,6 +125,14 @@ export async function buildCaptureHarness(
     clips: createClipStore(clipsDir),
     registry: createCaptureRegistry(options.now ? { now: options.now } : {}),
     ...(options.findImpact ? { findImpact: options.findImpact } : {}),
+    ...(options.extractFrame
+      ? {
+          labels: {
+            dir: join(root, 'labels'),
+            extractFrame: options.extractFrame,
+          },
+        }
+      : {}),
   };
 
   const server = createServer((req, res) => {

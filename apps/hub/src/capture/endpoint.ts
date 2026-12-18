@@ -8,6 +8,7 @@ import { handlePoseRequest, handlePoseUpload } from './pose';
 import { CaptureRegistry } from './requests';
 import { ClipStore } from './clip-store';
 import { handleImpactFramesRequest } from './impact-frames';
+import { LabelDeps, handleLabelRequest } from './labels';
 
 /**
  * The capture endpoints: cameras push clips in, the UI reads them back.
@@ -37,6 +38,8 @@ export interface CaptureEndpointDeps {
    * this lands, and keeps it if this finds nothing.
    */
   findImpact?(absolutePath: string, nearMs: number): Promise<number | null>;
+  /** Club labelling for training the club detector (labels.ts). */
+  labels?: LabelDeps;
 }
 
 /**
@@ -367,6 +370,16 @@ export async function handleCaptureRequest(
   url: URL,
 ): Promise<boolean> {
   if (await handleImpactFramesRequest(deps, req, res, url)) return true;
+  if (
+    deps.labels &&
+    (await handleLabelRequest(
+      { data: deps.data, clips: deps.clips, labels: deps.labels },
+      req,
+      res,
+      url,
+    ))
+  )
+    return true;
   if (await handlePoseRequest(deps, req, res, url)) return true;
   if (await handleCameraRequest(deps, req, res, url)) return true;
   if (url.pathname === '/api/clips/last-shot' && req.method === 'GET') {
