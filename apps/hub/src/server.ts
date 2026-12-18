@@ -89,7 +89,8 @@ export async function startHubServer(
   await trainingDay.refresh(services.store.getState().dayEndedAt);
   let planKey = '';
   const unwatchPlan = services.store.subscribe((state) => {
-    const key = `${state.session?.id ?? ''}|${state.dayEndedAt ?? ''}`;
+    // the ball count moves with every ball
+    const key = `${state.session?.id ?? ''}|${state.dayEndedAt ?? ''}|${state.sessionShots.length}`;
     if (key === planKey) return;
     planKey = key;
     refreshPlan();

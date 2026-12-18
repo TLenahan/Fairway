@@ -13,6 +13,9 @@ const DAY_TAGS: DayTag[] = ['normal', 'off'];
 
 const END_ARM_MS = 4000;
 
+const toF = (c: number): number => (c * 9) / 5 + 32;
+const toC = (f: number): number => ((f - 32) * 5) / 9;
+
 /**
  * The quieter settings, one thin strip: when numbers show, the ball in use
  * and its temperature, and whether today is a normal or an off day. The ball
@@ -37,6 +40,12 @@ export function DayBar({
   onEndDay(): void;
 }): React.JSX.Element {
   const ball = snapshot.ball;
+  const visitShowAfter =
+    snapshot.activeVisit && snapshot.activeVisit.kind !== 'free'
+      ? (snapshot.trainingDay?.visits.find(
+          (v) => v.index === snapshot.activeVisit?.index,
+        )?.showAfter ?? null)
+      : null;
   const [endArmed, setEndArmed] = useState(false);
   useEffect(() => {
     if (!endArmed) return;
@@ -46,18 +55,26 @@ export function DayBar({
   return (
     <div className="day-bar">
       <span className="bar-label">Numbers after</span>
-      <div className="segmented small">
-        {SHOW_AFTER.map(({ value, label }) => (
-          <button
-            key={value}
-            className={value === snapshot.showAfter ? 'active' : ''}
-            onClick={() => onShowAfter(value)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {hiddenCount > 0 && (
+      {visitShowAfter !== null ? (
+        // a planned visit sets its own: test balls never show early
+        <span className="dim">
+          {visitShowAfter === 'visit' ? 'the visit' : 'each ball'} (this
+          visit&rsquo;s rule)
+        </span>
+      ) : (
+        <div className="segmented small">
+          {SHOW_AFTER.map(({ value, label }) => (
+            <button
+              key={value}
+              className={value === snapshot.showAfter ? 'active' : ''}
+              onClick={() => onShowAfter(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {hiddenCount > 0 && visitShowAfter === null && (
         <button className="primary" onClick={onReveal}>
           Show {hiddenCount} hidden {hiddenCount === 1 ? 'ball' : 'balls'}
         </button>
@@ -70,20 +87,21 @@ export function DayBar({
         width="9em"
         onCommit={(text) => onBall({ ...ball, model: text.trim() || null })}
       />
+      {/* entered and shown in °F; stored in °C like every other number */}
       <CommitInput
-        value={ball.tempC === null ? '' : String(ball.tempC)}
-        placeholder="°C"
+        value={ball.tempC === null ? '' : String(Math.round(toF(ball.tempC)))}
+        placeholder="°F"
         width="4em"
         numeric
         onCommit={(text) => {
-          const t = Number(text);
+          const f = Number(text);
           onBall({
             ...ball,
-            tempC: text.trim() === '' || !Number.isFinite(t) ? null : t,
+            tempC: text.trim() === '' || !Number.isFinite(f) ? null : toC(f),
           });
         }}
       />
-      <span className="dim">°C</span>
+      <span className="dim">°F</span>
 
       <span className="bar-label">Today</span>
       <div className="segmented small">

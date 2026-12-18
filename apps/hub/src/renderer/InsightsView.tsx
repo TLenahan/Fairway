@@ -1,14 +1,21 @@
-import { HubInsightsPayload, RecapsPayload } from '../shared/protocol';
+import {
+  HubInsightsPayload,
+  RecapsPayload,
+  TrainingDayWire,
+} from '../shared/protocol';
 import { CoachPanel } from './CoachPanel';
 import { InsightsPanel } from './InsightsPanel';
+import { WarmUpCard } from './WarmUpCard';
 
 /** The between-sessions read: what the coach said, what the engine sees. */
 export function InsightsView({
   insights,
   recaps,
+  plan,
 }: {
   insights: HubInsightsPayload | null;
   recaps: RecapsPayload | null;
+  plan: TrainingDayWire | null;
 }): React.JSX.Element {
   return (
     <div className="insights-view">
@@ -20,6 +27,7 @@ export function InsightsView({
             Loading the coach&rsquo;s recap…
           </section>
         )}
+        <WarmUpCard plan={plan} />
       </div>
       <div className="column">
         {insights?.held ? (

@@ -6,11 +6,13 @@ import { CalibrateOverlay } from './CalibrateOverlay';
 import { ClubBar, INTENTS } from './ClubBar';
 import { ClubPicker } from './ClubPicker';
 import { DayBar } from './DayBar';
+import { GuessCard } from './GuessCard';
 import { clubColor, shotNumbers } from './clubs';
 import { HelpOverlay } from './HelpOverlay';
 import { ImpactView } from './ImpactView';
 import { InsightsView } from './InsightsView';
 import { LiveView } from './LiveView';
+import { PlanBar } from './PlanBar';
 import { loadRevealedAt, saveRevealedAt, splitHidden } from './reveal';
 import { SessionView } from './SessionView';
 import { CaptureProps } from './ShotTable';
@@ -54,6 +56,28 @@ export function App(): React.JSX.Element {
     saveRevealedAt(at);
     setRevealedAt(at);
   };
+
+  // A planned visit shows its numbers once it is over.
+  const visitIndex = snapshot?.activeVisit?.index ?? null;
+  const previousVisit = useRef(visitIndex);
+  useEffect(() => {
+    const before = previousVisit.current;
+    previousVisit.current = visitIndex;
+    if (before === null || visitIndex !== null) return;
+    const at = Date.now();
+    saveRevealedAt(at);
+    setRevealedAt(at);
+  }, [visitIndex]);
+
+  // Guess it: the newest ball, hidden or not, until guessed or skipped.
+  const [skippedGuess, setSkippedGuess] = useState<string | null>(null);
+  const newest = snapshot?.shots[0] ?? null;
+  const guessFor =
+    newest &&
+    newest.id !== skippedGuess &&
+    (newest.guessSide === null || newest.guessDepth === null)
+      ? newest
+      : null;
   const latestId = shots[0]?.id ?? null;
   const activeClubId = snapshot?.activeClubId ?? null;
 
@@ -250,6 +274,27 @@ export function App(): React.JSX.Element {
         onEndDay={() => send({ cmd: 'endPracticeDay' })}
       />
 
+      {snapshot.trainingDay && (
+        <PlanBar
+          plan={snapshot.trainingDay}
+          visit={snapshot.activeVisit}
+          now={now}
+          onStart={(index) => send({ cmd: 'startVisit', index })}
+          onEndVisit={() => send({ cmd: 'endSession' })}
+        />
+      )}
+
+      {view === 'live' && guessFor && (
+        <GuessCard
+          key={guessFor.id}
+          shot={guessFor}
+          onGuess={(side, depth) =>
+            send({ cmd: 'setShotGuess', shotId: guessFor.id, side, depth })
+          }
+          onSkip={() => setSkippedGuess(guessFor.id)}
+        />
+      )}
+
       <main className="main">
         {view === 'live' && (
           <LiveView
@@ -260,6 +305,7 @@ export function App(): React.JSX.Element {
             following={selectedId === null}
             ballReady={snapshot.ballReady}
             activeClub={activeClub}
+            hiddenCount={hidden.length}
             onSelect={setSelectedId}
           />
         )}
@@ -283,7 +329,11 @@ export function App(): React.JSX.Element {
           />
         )}
         {view === 'insights' && (
-          <InsightsView insights={insights} recaps={recaps} />
+          <InsightsView
+            insights={insights}
+            recaps={recaps}
+            plan={snapshot.trainingDay}
+          />
         )}
       </main>
 

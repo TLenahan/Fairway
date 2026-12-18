@@ -59,6 +59,7 @@ export function LiveView({
   following,
   ballReady,
   activeClub,
+  hiddenCount,
   onSelect,
 }: {
   shots: ShotRowDto[];
@@ -68,6 +69,8 @@ export function LiveView({
   following: boolean;
   ballReady: boolean;
   activeClub: Club | null;
+  /** balls hit whose numbers wait for the end of the visit */
+  hiddenCount: number;
   onSelect(shotId: string): void;
 }): React.JSX.Element {
   if (focus === null) {
@@ -75,7 +78,11 @@ export function LiveView({
       <div className="live-empty">
         <div className={`ready-orb${ballReady ? ' on' : ''}`} />
         <div className="live-empty-title">
-          {ballReady ? 'Ball ready — swing away' : 'Waiting for the first ball'}
+          {ballReady
+            ? 'Ball ready — swing away'
+            : hiddenCount > 0
+              ? `${hiddenCount} ${hiddenCount === 1 ? 'ball' : 'balls'} hit: numbers after the visit`
+              : 'Waiting for the first ball'}
         </div>
         <div className="dim">
           {activeClub

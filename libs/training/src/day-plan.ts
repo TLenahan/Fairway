@@ -22,7 +22,7 @@ export interface PlannedVisit {
   balls: number | null;
   /** ball numbers that are test balls: stock call, no cue, every one counts */
   testBalls: number[];
-  /** when the visit's numbers show */
+  /** when the visit's numbers show; a free visit follows the golfer's own setting */
   showAfter: 'ball' | 'visit';
   /** after this ball the golfer re-straps and recalibrates the wrist sensor */
   restrapAfterBall: number | null;

@@ -522,7 +522,11 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         intent: testBall ? 'stock' : activeIntent,
         callHeight: testBall ? 'stock' : activeCall.height,
         callTargetM: activeCall.targetM,
-        showAfter: activeVisit?.showAfter ?? showAfter,
+        // a free visit is anything you like, the golfer's own setting too
+        showAfter:
+          activeVisit && activeVisit.kind !== 'free'
+            ? activeVisit.showAfter
+            : showAfter,
         ballModel: ball.model,
         ballTempC: ball.tempC,
         visitBall,
