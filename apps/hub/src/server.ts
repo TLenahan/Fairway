@@ -265,7 +265,13 @@ export async function startHubServer(
               .filter((v) => v.kind === 'wedge-game')
               .findIndex((v) => v.index === visit.index) + 1;
           const game = await wedgeGame.startVisit(slot);
-          if (!game) return;
+          // a double tap: the first tap already started it
+          if (
+            !game ||
+            services.store.getState().activeVisit?.index === visit.index
+          ) {
+            return;
+          }
           return store.startVisit(
             config.environment,
             {

@@ -1479,6 +1479,36 @@ describe('createFairwayStore — planned visits (training design §1)', () => {
     expect(store.getState().activeCall).toEqual(own);
   });
 
+  it('a stepped visit started over another still hands back the golfer’s own call', async () => {
+    const { data, store } = build();
+    await withActiveIron(store);
+    const gap = await createWedge(data, '52° Wedge', 52);
+    const own = { height: 'low' as const, targetM: null };
+    store.getState().setActiveCall(own);
+    const visit = (index: number, targetM: number) => ({
+      kind: 'wedge-game' as const,
+      index,
+      balls: 4,
+      testBalls: [],
+      showAfter: 'visit' as const,
+      restrapAfterBall: null,
+      steps: [
+        {
+          fromBall: 1,
+          clubId: gap.id,
+          targetM,
+          showAfter: 'ball' as const,
+          wedgeTargetId: `t${index}`,
+        },
+      ],
+    });
+    await store.getState().startVisit(env, visit(4, 45), null);
+    await store.getState().startVisit(env, visit(5, 60), null);
+    expect(store.getState().activeCall.targetM).toBe(60);
+    await store.getState().endSession();
+    expect(store.getState().activeCall).toEqual(own);
+  });
+
   it('a ball hit with another club than the step’s is not hit at its target', async () => {
     const { monitor, data, store } = build();
     await withActiveIron(store);

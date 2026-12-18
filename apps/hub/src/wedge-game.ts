@@ -293,25 +293,27 @@ export class WedgeGame {
   /** Carries used on each wedge in the last few practice days: earlier
       targets, and any carry called with it outside the game. */
   private used(loaded: Loaded, today: string): UsedCarry[] {
-    const recent = new Set(
-      loaded.practiceDays
-        .filter((d) => d < today)
-        .slice(-this.settings.freshDays),
-    );
+    // everything since the 5th-latest practice day, visit or not: all of
+    // it while there are fewer
+    const last = loaded.practiceDays
+      .filter((d) => d < today)
+      .slice(-this.settings.freshDays);
+    const since = last.length < this.settings.freshDays ? '' : last[0];
+    const isRecent = (day: string): boolean => day >= since && day < today;
     const fromTargets = loaded.targets
-      .filter((t) => recent.has(t.day))
+      .filter((t) => isRecent(t.day))
       .map((t) => ({ clubId: t.clubId, carryM: t.carryM }));
     const fromCalls = loaded.shots.flatMap((s) =>
       !s.discarded &&
       s.wedgeTargetId === null &&
       s.callTargetM !== null &&
-      recent.has(practiceDayOf(s.capturedAt))
+      isRecent(practiceDayOf(s.capturedAt))
         ? [{ clubId: s.clubId, carryM: s.callTargetM }]
         : [],
     );
     // §12: distances practised in the ladder drill count as used too
     const fromLadder = loaded.reps.flatMap((r) =>
-      r.carryM !== null && recent.has(practiceDayOf(r.createdAt))
+      r.carryM !== null && isRecent(practiceDayOf(r.createdAt))
         ? [{ clubId: r.clubId, carryM: r.carryM }]
         : [],
     );

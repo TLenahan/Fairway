@@ -208,10 +208,10 @@ describe('the wedge game and its experiment (training design §5)', () => {
     const { data, idOf, game, at, now, db } = await setup();
     await fullSwings(data, at, now, idOf);
     await game.predict('A');
-    // yesterday's ladder reps every 4 yd from 20 yd up on all three wedges
-    // leave no carry 5 yd clear of them
+    // yesterday's ladder reps every 4 yd from 20 yd up on all three wedges,
+    // in a drill session with no visit, leave no carry 5 yd clear of them
+    // a plain drill session: no visit that day
     at(START - DAY);
-    await hit(data, at, now, []);
     for (const name of ['52° Wedge', '56° Wedge', '60° Wedge']) {
       for (let yd = 20; yd <= 100; yd += 4) {
         await data.insertDrillRep({

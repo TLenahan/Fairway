@@ -148,7 +148,8 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       visit: ActiveVisit,
       clubId: string | null,
     ) {
-      const callBefore = get().activeCall;
+      // over another stepped visit, the golfer's own call is the one it saved
+      const callBefore = callAfterVisit ?? get().activeCall;
       await get().startSession(env, {
         defaultIntent: 'stock',
         ...(clubId ? { focusClubId: clubId } : {}),
