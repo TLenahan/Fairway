@@ -733,6 +733,20 @@ describe('a short morning (§12: at least 7 readings of 10 or 11)', () => {
     expect(
       focusDays(focus, sessions, discarded)[0].work[0].firstBall,
     ).toBeNull();
+    // a check ended at 0 balls and started again: the redo is the morning
+    const redo = [session('check-0', t - 120_000, 'check', 1), ...sessions];
+    const redoShots = new Map(shots);
+    redoShots.set('check-0', []);
+    expect(focusDays(focus, redo, redoShots)[0].morning?.ballsHit).toBe(11);
+    // check balls hit after the work's first ball aren't the morning's
+    const after = new Map(shots);
+    after.set('check', [
+      ...(shots.get('check') ?? []),
+      shot('check', 11, 7, { capturedAt: t + 9_000_000 }),
+    ]);
+    expect(focusDays(focus, sessions, after)[0].morning?.values).toEqual(
+      focusDays(focus, sessions, shots)[0].morning?.values,
+    );
     // an empty work visit opened before the check: no morning that day
     const emptyFirst = [
       session('empty', t - 60_000, 'work', 2, 'hum-a'),
