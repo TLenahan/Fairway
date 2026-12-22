@@ -13,7 +13,6 @@ import {
   Club,
   ConnectionSlice,
   DataStore,
-  DayTag,
   DEFAULT_BALL_MODEL,
   DrillPlan,
   DrillRep,
@@ -36,6 +35,7 @@ import {
   WristService,
   WristShot,
   WristSlice,
+  visitBallsHit,
   visitStepFor,
 } from '@golf/types';
 import { createStore } from 'zustand/vanilla';
@@ -62,6 +62,11 @@ export interface FairwayStoreDeps {
   getDefaultEnvironment(): Environment;
   /** non-fatal pipeline errors (e.g. persist failure) — surface, don't swallow */
   onError(err: Error): void;
+  /**
+   * A trip to the mat starts with the first thing seen after this long with
+   * nothing seen (section 12, Visit length and count). Default 10 minutes.
+   */
+  tripGapMs?: number;
 }
 
 export type FairwayStore = ReturnType<typeof createFairwayStore>;
@@ -90,6 +95,25 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
   // connection handler below (same closure).
   let wristUserDisconnecting = false;
 
+  // Visit length and count (section 12, 18 December). A trip starts with the
+  // first thing the hub sees (the sensor connecting, a swing or a shot)
+  // after a quiet gap; a visit's clock starts there, or at the end of an
+  // earlier visit in the same trip.
+  const tripGapMs = deps.tripGapMs ?? 10 * 60_000;
+  let lastSeenAt: number | null = null;
+  let tripFrom: number | null = null;
+  let lastVisitEndAt: number | null = null;
+  // the last swing or shot: what keeps a visit open
+  let lastSwingOrShotAt: number | null = null;
+  // when the open session's last ball arrived
+  let lastBallAt: number | null = null;
+
+  /** When the visit starting now was first seen; null if nothing is yet. */
+  const visitFirstSeen = (now: number): number | null =>
+    lastSeenAt !== null && tripFrom !== null && now - lastSeenAt <= tripGapMs
+      ? Math.max(tripFrom, lastVisitEndAt ?? tripFrom)
+      : null;
+
   const store = createStore<FairwayState>()((set, get) => ({
     /* ── ConnectionSlice ── */
     connection: 'disconnected',
@@ -116,7 +140,6 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     activeCall: { height: 'stock', targetM: null },
     showAfter: 'ball',
     ball: { model: DEFAULT_BALL_MODEL, tempC: null },
-    dayTag: null,
     dayEndedAt: null,
     activeVisit: null,
     async startSession(env: Environment, opts: StartSessionOptions = {}) {
@@ -140,7 +163,13 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         visitIndex: opts.visit?.index ?? null,
         cueId: opts.visit?.cue?.id ?? null,
       });
-      const dayTag = await openPracticeDay(session.startedAt);
+      await openPracticeDay(session.startedAt);
+      lastBallAt = null;
+      const firstSeen = opts.visit ? visitFirstSeen(session.startedAt) : null;
+      if (firstSeen !== null) {
+        await data.setSessionFirstSeen(session.id, firstSeen);
+        session.firstSeenAt = firstSeen;
+      }
       set({
         session,
         sessionShots: [],
@@ -148,7 +177,6 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         // set with the session, so no ball can land between the two
         activeVisit: opts.visit ?? null,
         activeIntent: defaultIntent,
-        dayTag,
       });
     },
     async startVisit(
@@ -169,10 +197,12 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         : null;
       await applyStep(visit, 1);
     },
-    async endSession() {
+    async endSession(at?: number) {
       const current = get().session;
       if (!current) return;
-      await data.endSession(current.id);
+      const endedAt = at ?? Date.now();
+      await data.endSession(current.id, endedAt);
+      if (current.visitKind !== null) lastVisitEndAt = endedAt;
       // only a planned visit ends on a ball whose swing is still to come
       justEnded =
         current.visitKind !== null ? { id: current.id, at: Date.now() } : null;
@@ -192,6 +222,18 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
           lastShot: null,
         });
       }
+    },
+    async closeIdleVisit(now: number, idleMs: number) {
+      const session = get().session;
+      if (!session || session.visitKind === null) return false;
+      const last = Math.max(
+        session.firstSeenAt ?? session.startedAt,
+        lastSwingOrShotAt ?? 0,
+      );
+      if (now - last < idleMs) return false;
+      // over at its last ball; with none, when it was last seen
+      await get().endSession(lastBallAt ?? last);
+      return true;
     },
     async selectClub(clubId: string) {
       const club = await clubById(clubId);
@@ -236,10 +278,6 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
           s.id === shotId ? { ...s, guessSide: side, guessDepth: depth } : s,
         ),
       });
-    },
-    async setDayTag(tag: DayTag | null) {
-      await data.setPracticeDayTag(practiceDayOf(Date.now()), tag);
-      set({ dayTag: tag });
     },
     async endPracticeDay() {
       // The day a visit started on, so a visit that runs past midnight ends
@@ -286,7 +324,6 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
         break;
       }
       set({
-        dayTag: today?.dayTag ?? null,
         dayEndedAt: today?.endedAt ?? null,
         ball: { model: ballModel, tempC: null },
       });
@@ -423,21 +460,19 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
       environment: getDefaultEnvironment(),
       focusClubId: null,
     });
-    const dayTag = await openPracticeDay(session.startedAt);
-    set({ session, sessionShots: [], dayTag });
+    await openPracticeDay(session.startedAt);
+    set({ session, sessionShots: [] });
     return session;
   }
 
   /**
    * A session starting on a day re-opens that day if it was ended: the day's
-   * last visit is the last one hit, not the last one ended. Returns the
-   * day's tag.
+   * last visit is the last one hit, not the last one ended.
    */
-  async function openPracticeDay(at: number): Promise<DayTag | null> {
+  async function openPracticeDay(at: number): Promise<void> {
     const day = await data.getPracticeDay(practiceDayOf(at));
     if (day?.endedAt != null) await data.setPracticeDayEnded(day.day, null);
     set({ dayEndedAt: null });
-    return day?.dayTag ?? null;
   }
 
   async function ensureClub(): Promise<Club> {
@@ -555,13 +590,28 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     }
   }
 
+  /** Something seen on the mat: the sensor connecting, a swing or a shot. */
+  async function noteSeen(at: number, swingOrShot: boolean): Promise<void> {
+    if (lastSeenAt === null || at - lastSeenAt > tripGapMs) tripFrom = at;
+    lastSeenAt = at;
+    if (swingOrShot) lastSwingOrShotAt = at;
+    // a visit started before anything was seen starts its clock now
+    const session = get().session;
+    if (session && session.visitKind !== null && session.firstSeenAt === null) {
+      await data.setSessionFirstSeen(session.id, at);
+      set({ session: { ...session, firstSeenAt: at } });
+    }
+  }
+
   async function handleShot(measured: MeasuredShot): Promise<void> {
     // Monitor already dedups; this guards the store against replays across
     // reconnects within one session.
     if (get().sessionShots.some((s) => s.shotGuid === measured.shotGuid)) {
       return;
     }
+    await noteSeen(Date.now(), true);
     const session = await ensureSession();
+    lastBallAt = Date.now();
     // flush swings that beat the session into existence — the first ball's
     // own swing routinely does — dropping any beyond the join horizon
     const flushAt = Date.now();
@@ -586,7 +636,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     // In a planned visit: the ball's number, and a test ball's stock call
     // (training design §1: on test balls the call is always your stock shot).
     const visitBall = activeVisit
-      ? get().sessionShots.filter((s) => !s.discarded).length + 1
+      ? visitBallsHit(activeVisit, get().sessionShots) + 1
       : null;
     const step =
       activeVisit && visitBall !== null
@@ -735,6 +785,7 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
   }
 
   async function handleSwing(swing: WristShot): Promise<void> {
+    await noteSeen(Date.now(), true);
     // Log EVERY validated swing — including practice swings the join below
     // will never match (they'd otherwise age out of the buffer without a
     // trace). With no session yet, hold the swing for the shot handler to
@@ -789,6 +840,9 @@ export function createFairwayStore(deps: FairwayStoreDeps) {
     const died = wasConnected && dropped && !wristUserDisconnecting;
     if (wristConnection === 'connected' || wristConnection === 'disconnected') {
       wristUserDisconnecting = false;
+    }
+    if (wristConnection === 'connected' && !wasConnected) {
+      void noteSeen(Date.now(), false).catch((err: Error) => onError(err));
     }
     set(
       wristConnection === 'connected'

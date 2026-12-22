@@ -5,16 +5,25 @@ import {
   focusBaseline,
   Fly,
   launchesNow,
+  Lesson,
+  LessonDirection,
+  lessonTarget,
+  lessonWindow,
+  MissNumber,
   MISS_NUMBERS,
   missVariants,
   morningBallsOf,
   morningsOf,
   MOVES,
+  movesForMiss,
   MPH_PER_MS,
   orderMisses,
   priceMiss,
   RankedMiss,
   Rng,
+  SkillKind,
+  STRAP_ON_DAYS,
+  StrapOnVerdict,
   TRAINING_DEFAULTS,
   TrainingSettings,
   whatIfLaunches,
@@ -28,9 +37,12 @@ import {
   practiceDayOf,
   Session,
   ShotRecord,
+  TargetFrom,
 } from '@golf/types';
+import { mean } from '@golf/insights';
 
-import { StrokesWire } from './shared/protocol';
+import { LessonWaiting, StrokesWire } from './shared/protocol';
+import { STRAP_ON_FROM, strapOnState } from './strap-on';
 import { resolvePlanClubs } from './training-day';
 
 /** A cue is a few words you can hum (§3). */
@@ -38,16 +50,36 @@ export const CUE_MAX_CHARS = 40;
 /** Flights flown between yields to the event loop: about 50 ms of work. */
 const FLIGHTS_PER_SLICE = 10;
 
+/** A coach's lesson as entered, its amount in shown units. */
+export interface LessonInput {
+  /** YYYY-MM-DD */
+  date: string;
+  direction: LessonDirection;
+  amount: number | null;
+  rebuild: boolean;
+}
+
 export interface StartFocus {
   clubId: string;
-  /** the ranked miss it works on; null for one set by hand */
-  missId: string | null;
+  /** the ranked miss it works on, from the 7-iron or driver list */
+  missId: string;
   move: Move;
-  /** a coach-set target in shown units; null takes the good balls' */
-  target: number | null;
+  /** the coach's lesson behind it; null takes the good balls' target */
+  lesson: LessonInput | null;
   /** the two cues for the quick pick */
   cues: [string, string];
 }
+
+/** A lesson pick waiting for its 10 mornings after the lesson (§12). */
+interface PendingLesson {
+  input: StartFocus;
+  role: ClubBalls['role'];
+  number: MissNumber;
+  kind: SkillKind;
+}
+
+/** The lesson pick waiting for its mornings, kept by this name. */
+export const PENDING_LESSON = 'pendingLesson';
 
 /** The calendar day after a practice day, YYYY-MM-DD. */
 export function dayAfter(day: string): string {
@@ -74,6 +106,10 @@ export class FocusPick {
   /** the open focus; it may still be waiting for its first day */
   private focus: Focus | null = null;
   private key = '';
+  /** a lesson pick waiting, for what, and how many days more */
+  private pending: LessonWaiting | null = null;
+  /** the strap-on test: wrist moves wait for it to pass (§12) */
+  private strapOn: StrapOnVerdict = { status: 'running', counted: 0 };
   private computing: Promise<void> = Promise.resolve();
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -132,6 +168,7 @@ export class FocusPick {
     return this.serial(async () => {
       this.focus =
         (await this.data.listFocuses()).find((f) => f.endedAt === null) ?? null;
+      await this.startPending();
       // a focus at work: no ranking. One waiting for tomorrow keeps the
       // ranking it was chosen from, so its reasons stay as they were
       if (this.focus && this.waiting() && this.ranked) return;
@@ -141,6 +178,7 @@ export class FocusPick {
         return;
       }
       const { sessions, shots } = await this.visits();
+      this.strapOn = await this.strapOnOf(sessions, shots);
       this.daysPlayed = new Set(
         sessions.map((s) => practiceDayOf(s.startedAt)),
       ).size;
@@ -210,7 +248,12 @@ export class FocusPick {
     this.onChange();
   }
 
-  /** Start a focus from tomorrow, its baseline the club's last 10 mornings. */
+  /**
+   * Start a focus from tomorrow. Without a lesson its baseline is the club's
+   * last 10 mornings and its target the good balls'. A lesson's pick keeps
+   * its baseline to one side of the lesson, and waits when that needs
+   * mornings after it (§12, The first focus and the coach lesson).
+   */
   start(input: StartFocus): Promise<string | null> {
     return this.serial(async () => {
       if ((await this.data.listFocuses()).some((f) => f.endedAt === null))
@@ -223,49 +266,163 @@ export class FocusPick {
       const miss = this.ranked?.find(
         (m) => m.id === input.missId && m.clubId === input.clubId,
       );
-      if (input.target === null && !miss)
-        return 'Pick a miss from the ranking, or set the target with your coach.';
-      const offer = miss?.moves.find((m) => m.move === input.move);
-      const target =
-        input.target !== null
-          ? MOVES[input.move].raw(input.target)
-          : offer?.target;
-      if (target === undefined)
-        return 'Your balls don’t back that move: set its target with your coach.';
-      const { sessions, shots } = await this.visits();
-      const baseline = focusBaseline(
-        morningsOf(input.clubId, input.move, sessions, shots).map(
-          (m) => m.morning,
-        ),
-      );
-      if (!baseline)
-        return 'Not enough mornings with that number yet: 10 are needed.';
-      const focus = await this.data.createFocus({
-        clubId: input.clubId,
-        move: input.move,
-        miss: miss?.id ?? null,
-        target,
-        targetFrom: input.target !== null ? 'coach' : 'good-balls',
-        baselineMornings: baseline.mornings,
-        baselineBalls: baseline.balls,
-        baselineSpread: baseline.spread,
-        startedDay: dayAfter(practiceDayOf(this.now())),
+      if (!miss) return 'Pick a miss from the 7-iron or driver list.';
+      if (
+        input.lesson === null &&
+        !miss.moves.some((m) => m.move === input.move)
+      )
+        return 'Your balls don’t back that move: enter it from your coach’s lesson.';
+      if (
+        input.lesson !== null &&
+        (!/^\d{4}-\d{2}-\d{2}$/.test(input.lesson.date) ||
+          input.lesson.date > practiceDayOf(this.now()) ||
+          (input.lesson.amount !== null &&
+            !(Number.isFinite(input.lesson.amount) && input.lesson.amount > 0)))
+      )
+        return 'The lesson needs its date (not in the future) and, if the coach gave one, an amount above zero.';
+      return this.create({
+        input: { ...input, cues: [cues[0], cues[1]] },
+        role: miss.role,
+        number: miss.number,
+        kind: miss.kind,
       });
-      for (const text of cues)
-        await this.data.createCue({
-          focusId: focus.id,
-          text,
-          role: 'pick',
-          decidedOn: focus.startedDay,
-          reason: 'quick cue pick',
-        });
-      this.focus = focus;
-      return null;
     });
+  }
+
+  /** A waiting lesson pick starts once its mornings are in. */
+  private async startPending(): Promise<void> {
+    this.pending = null;
+    const kept = await this.data.getChoice(PENDING_LESSON);
+    if (!kept) return;
+    if (this.focus) {
+      await this.data.setChoice(PENDING_LESSON, '');
+      return;
+    }
+    const pick = JSON.parse(kept) as PendingLesson;
+    await this.create(pick);
+  }
+
+  private async strapOnOf(
+    sessions: readonly Session[],
+    shots: ReadonlyMap<string, ShotRecord[]>,
+  ): Promise<StrapOnVerdict> {
+    const state = await strapOnState(
+      sessions,
+      async (id) => shots.get(id) ?? [],
+      await this.data.getChoice(STRAP_ON_FROM),
+      practiceDayOf(this.now()),
+    );
+    return state.verdict;
+  }
+
+  private async create(pick: PendingLesson): Promise<string | null> {
+    const { input } = pick;
+    const { sessions, shots } = await this.visits();
+    const lesson = input.lesson;
+    // a wrist move waits for the strap-on test, and is out while it fails
+    if (input.move === 'leadWrist') {
+      this.strapOn = await this.strapOnOf(sessions, shots);
+      if (this.strapOn.status === 'failed')
+        return 'Your wrist reading jumps when the sensor goes back on, by a spread or more: a wrist move can’t be a focus yet.';
+      if (this.strapOn.status === 'running') {
+        if (!lesson)
+          return `A wrist move waits for the strap-on test: ${this.strapOn.counted} of ${STRAP_ON_DAYS} days so far.`;
+        await this.data.setChoice(PENDING_LESSON, JSON.stringify(pick));
+        this.pending = {
+          date: lesson.date,
+          needed: STRAP_ON_DAYS - this.strapOn.counted,
+          waitingFor: 'strap-on',
+        };
+        return null;
+      }
+    }
+    const all = morningsOf(input.clubId, input.move, sessions, shots);
+    const window = lesson
+      ? lessonWindow(all, lesson.date, true)
+      : { side: 'usual' as const, mornings: all };
+    if (window.side === 'wait') {
+      await this.data.setChoice(PENDING_LESSON, JSON.stringify(pick));
+      this.pending = {
+        date: lesson?.date ?? '',
+        needed: window.needed,
+        waitingFor: 'mornings',
+      };
+      return null;
+    }
+    const baseline = focusBaseline(
+      window.mornings.map((m) => m.morning),
+      // a lesson's mornings before it count with their real count, 5 to 9
+      lesson
+        ? Math.min(this.settings.baselineDays, window.mornings.length)
+        : this.settings.baselineDays,
+    );
+    if (!baseline)
+      return 'Not enough mornings with that number yet: 10 are needed.';
+    // the good balls of the stored baseline's own mornings
+    const days = new Set(window.mornings.map((m) => m.day));
+    const club: ClubBalls = {
+      clubId: input.clubId,
+      role: pick.role,
+      mornings: morningBallsOf(input.clubId, sessions, shots)
+        .filter((m) => days.has(m.day))
+        .map((m) => m.balls),
+    };
+    const good =
+      movesForMiss(club, pick.number, pick.kind).find(
+        (o) => o.move === input.move,
+      )?.target ?? null;
+    let target: number;
+    let targetFrom: TargetFrom;
+    if (lesson) {
+      const coach: Lesson = {
+        ...lesson,
+        amount:
+          lesson.amount === null ? null : MOVES[input.move].raw(lesson.amount),
+      };
+      const set = lessonTarget(
+        mean(baseline.mornings),
+        baseline.spread,
+        coach,
+        good,
+      );
+      target = set.target;
+      targetFrom = set.from;
+    } else {
+      if (good === null)
+        return 'Your balls don’t back that move: enter it from your coach’s lesson.';
+      target = good;
+      targetFrom = 'good-balls';
+    }
+    const focus = await this.data.createFocus({
+      clubId: input.clubId,
+      move: input.move,
+      miss: input.missId,
+      target,
+      targetFrom,
+      rebuild: lesson?.rebuild ?? false,
+      lessonDate: lesson?.date ?? null,
+      baselineMornings: baseline.mornings,
+      baselineBalls: baseline.balls,
+      baselineSpread: baseline.spread,
+      startedDay: dayAfter(practiceDayOf(this.now())),
+    });
+    for (const text of input.cues)
+      await this.data.createCue({
+        focusId: focus.id,
+        text,
+        role: 'pick',
+        decidedOn: focus.startedDay,
+        reason: 'quick cue pick',
+      });
+    if (lesson) await this.data.setChoice(PENDING_LESSON, '');
+    this.focus = focus;
+    return null;
   }
 
   wire(): StrokesWire | null {
     if (this.focus && !this.waiting()) return null;
+    const wristAllowed = (o: { move: Move }): boolean =>
+      o.move !== 'leadWrist' || this.strapOn.status === 'passed';
     const name = (id: string): string =>
       this.clubs.find((c) => c.id === id)?.name ?? '';
     const misses = (this.ranked ?? []).map((m) => {
@@ -284,7 +441,8 @@ export class FocusPick {
         share: m.share,
         value: m.value,
         balls: m.balls,
-        moves: m.moves.map((o) => {
+        // a wrist move is offered once the strap-on test passes
+        moves: m.moves.filter(wristAllowed).map((o) => {
           const mv = MOVES[o.move];
           return {
             move: o.move,
@@ -311,12 +469,17 @@ export class FocusPick {
             startedDay: this.focus.startedDay,
           }
         : null,
-      allMoves: (Object.keys(MOVES) as Move[]).map((move) => ({
-        move,
-        label: MOVES[move].label,
-        unit: MOVES[move].unit,
-      })),
+      allMoves: (Object.keys(MOVES) as Move[])
+        .filter(
+          (move) => move !== 'leadWrist' || this.strapOn.status !== 'failed',
+        )
+        .map((move) => ({
+          move,
+          label: MOVES[move].label,
+          unit: MOVES[move].unit,
+        })),
       cueMaxChars: CUE_MAX_CHARS,
+      lessonWaiting: this.pending,
     };
   }
 }

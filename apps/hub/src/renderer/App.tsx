@@ -338,7 +338,6 @@ export function App(): React.JSX.Element {
           hiddenCount={hidden.length}
           onShowAfter={(showAfter) => send({ cmd: 'setShowAfter', showAfter })}
           onBall={(ball) => send({ cmd: 'setBall', ball })}
-          onDayTag={(tag) => send({ cmd: 'setDayTag', tag })}
           onReveal={reveal}
           onEndDay={() => send({ cmd: 'endPracticeDay' })}
         />
@@ -353,6 +352,7 @@ export function App(): React.JSX.Element {
           armed={snapshot.wristArmed}
           onStart={(index) => send({ cmd: 'startVisit', index })}
           onEndVisit={() => send({ cmd: 'endSession' })}
+          onWorkVisits={(count) => send({ cmd: 'setWorkVisits', count })}
         />
       )}
 

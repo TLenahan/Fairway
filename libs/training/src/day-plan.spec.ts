@@ -1,4 +1,7 @@
 import {
+  freeVisitBalls,
+  offerTwoWorkVisits,
+  visitStats,
   ballLimit,
   isTestBall,
   planDay,
@@ -94,5 +97,84 @@ describe('practice day number', () => {
     expect(
       programDayOf('2026-12-19', ['2026-12-18', '2026-12-19', '2026-12-19']),
     ).toBe(2);
+  });
+});
+
+describe('the free visit under the steady ball count', () => {
+  it('stops the free visit before the day goes over the limit', () => {
+    expect(freeVisitBalls(41, 37, 0)).toBe(4);
+    expect(freeVisitBalls(41, 41, 0)).toBe(0);
+    expect(freeVisitBalls(41, 45, 0)).toBe(0);
+  });
+
+  it('never cuts a planned visit: their balls are held back first', () => {
+    // 20 hit, 17 still planned: the free visit gets only what is left over
+    expect(freeVisitBalls(41, 20, 17)).toBe(4);
+    // planned visits alone fill the limit: no free balls, and nothing cut
+    expect(freeVisitBalls(30, 20, 17)).toBe(0);
+  });
+
+  it('has no cap with no history', () => {
+    expect(freeVisitBalls(null, 50, 0)).toBeNull();
+  });
+});
+
+describe('visit length and count (§12, 18 December)', () => {
+  const MIN = 60_000;
+  const day = (planned: number, had: number, lengths: number[]) => ({
+    planned,
+    had,
+    lengthsMs: lengths.map((m) => m * MIN),
+  });
+
+  it('reads the usual visit length and the visits a day', () => {
+    const stats = visitStats([
+      day(6, 6, [8, 6, 7, 4, 4]),
+      day(6, 5, [9, 7, 6, 5, 5]),
+    ]);
+    expect(stats.usualMin).toBe(6);
+    expect(stats.perDay).toBe(5.5);
+    expect(stats.shortDays).toBe(1);
+    expect(visitStats([]).usualMin).toBeNull();
+  });
+
+  it('offers the day with two work visits only with a focus, when most of the last 10 days fell short', () => {
+    const short = Array.from({ length: 10 }, (_, i) =>
+      day(6, i < 6 ? 4 : 6, [6]),
+    );
+    const stats = visitStats(short);
+    expect(offerTwoWorkVisits(stats, true, 3)).toBe(true);
+    expect(offerTwoWorkVisits(stats, false, 3)).toBe(false);
+    // already on two work visits: nothing to offer
+    expect(offerTwoWorkVisits(stats, true, 2)).toBe(false);
+    // half short is not most
+    const half = visitStats(
+      Array.from({ length: 10 }, (_, i) => day(6, i < 5 ? 4 : 6, [6])),
+    );
+    expect(offerTwoWorkVisits(half, true, 3)).toBe(false);
+    // fewer than 10 days to read
+    expect(offerTwoWorkVisits(visitStats(short.slice(0, 9)), true, 3)).toBe(
+      false,
+    );
+  });
+});
+
+describe('the re-strap in the morning check (§12, Wrist sensor)', () => {
+  const clubs = { iron: 'i7', driver: 'dr', third: [] };
+  it('splits the morning check in the first baseline, and past it while the strap-on test runs', () => {
+    expect(planDay(3, clubs).visits[0].restrapAfterBall).toBe(5);
+    expect(planDay(12, clubs).visits[0].restrapAfterBall).toBeNull();
+    expect(
+      planDay(12, clubs, undefined, null, true).visits[0].restrapAfterBall,
+    ).toBe(5);
+  });
+
+  it('splits whichever club is the morning club once a focus runs', () => {
+    const focus = { clubId: 'dr', day: 4, otherClubId: 'i7' };
+    const plan = planDay(14, clubs, undefined, focus, true);
+    expect(plan.visits[0]).toMatchObject({ clubId: 'dr', restrapAfterBall: 5 });
+    expect(
+      planDay(14, clubs, undefined, focus, false).visits[0].restrapAfterBall,
+    ).toBeNull();
   });
 });

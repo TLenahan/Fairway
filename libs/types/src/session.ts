@@ -41,6 +41,13 @@ export const SessionSchema = z.object({
   cueId: z.string().nullable().default(null),
   /** The after-visit tap: what was in your head. Null = not answered. */
   cueInHead: CueInHeadSchema.nullable().default(null),
+  /**
+   * When the hub first saw the visit (section 12, Visit length and count):
+   * the sensor connecting, a practice swing or a shot, whichever came
+   * first. A visit lasts from here to its last ball or after-visit tap.
+   * Null until something is seen, and for sessions before v21.
+   */
+  firstSeenAt: z.number().nullable().default(null),
   createdAt: z.number(),
 });
 export type Session = z.infer<typeof SessionSchema>;

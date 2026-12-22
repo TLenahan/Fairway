@@ -160,7 +160,7 @@ describe('choosing a focus in the hub (§3, §12)', () => {
       clubId: s.iron.id,
       missId: 'startLine-average',
       move: 'path',
-      target: null,
+      lesson: null,
       cues: [' swing to right field ', 'hands low'],
     });
     expect(refused).toBeNull();
@@ -170,6 +170,8 @@ describe('choosing a focus in the hub (§3, §12)', () => {
       move: 'path',
       miss: 'startLine-average',
       targetFrom: 'good-balls',
+      rebuild: false,
+      lessonDate: null,
       startedDay: '2027-01-14',
     });
     expect(focus.baselineMornings).toHaveLength(10);
@@ -213,7 +215,7 @@ describe('choosing a focus in the hub (§3, §12)', () => {
       clubId: s.iron.id,
       missId: 'startLine-average',
       move: 'attack' as const,
-      target: null,
+      lesson: null,
       cues: ['a', 'b'] as [string, string],
     };
     expect(await s.pick.start(base)).toContain('coach');
@@ -224,17 +226,74 @@ describe('choosing a focus in the hub (§3, §12)', () => {
         cues: ['a', 'x'.repeat(41)],
       }),
     ).toContain('few words');
-    // a coach-set target: stored as yours, not your data's
-    expect(await s.pick.start({ ...base, target: -3 })).toBeNull();
+    // a coach's lesson: the target goes the coach's way from the mornings
+    // before the lesson (8 of them, with their real count)
+    expect(
+      await s.pick.start({
+        ...base,
+        lesson: { date: '2027-01-12', direction: -1, amount: 3, rebuild: true },
+      }),
+    ).toBeNull();
     const [focus] = await s.data.listFocuses();
     expect(focus).toMatchObject({
       move: 'attack',
-      target: -3,
       targetFrom: 'coach',
+      rebuild: true,
+      lessonDate: '2027-01-12',
     });
+    expect(focus.baselineMornings).toHaveLength(8);
+    const avg = focus.baselineMornings.reduce((a, b) => a + b, 0) / 8;
+    expect(focus.target).toBeCloseTo(avg - 3, 6);
+    // a rebuild runs as a big change
+    const work = new FocusWork(s.data, s.clubs, () => START + 10 * DAY);
+    await work.refresh();
+    expect(work.wire()?.bigChange).toBe(true);
+    expect(work.wire()?.targetFrom).toBe('coach');
     expect(await s.pick.start({ ...base, move: 'path' })).toContain(
       'already open',
     );
+    s.db.close();
+  });
+
+  it('with fewer than 5 mornings before the lesson, waits for 10 after it, then starts the next day (§12)', async () => {
+    const s = await setup();
+    await baseline(s);
+    await s.rank();
+    expect(
+      await s.pick.start({
+        clubId: s.iron.id,
+        missId: 'startLine-average',
+        move: 'path',
+        lesson: {
+          date: '2027-01-07',
+          direction: -1,
+          amount: null,
+          rebuild: false,
+        },
+        cues: ['a', 'b'],
+      }),
+    ).toBeNull();
+    expect(await s.data.listFocuses()).toHaveLength(0);
+    // 3 mornings before it; 6 after (8 to 13 January): 4 more to come
+    expect(s.pick.wire()?.lessonWaiting).toEqual({
+      date: '2027-01-07',
+      needed: 4,
+      waitingFor: 'mornings',
+    });
+    for (let d = 10; d < 14; d += 1) {
+      s.at(START + d * DAY);
+      await check(s.data, s.iron.id, 300 + d, START + d * DAY);
+    }
+    await s.rank();
+    const [focus] = await s.data.listFocuses();
+    expect(focus).toMatchObject({
+      move: 'path',
+      lessonDate: '2027-01-07',
+      startedDay: '2027-01-18',
+    });
+    // the 10 mornings after the lesson: none from before, none on its date
+    expect(focus.baselineMornings).toHaveLength(10);
+    expect(s.pick.wire()?.lessonWaiting ?? null).toBeNull();
     s.db.close();
   });
 
@@ -272,7 +331,7 @@ describe('choosing a focus in the hub (§3, §12)', () => {
         clubId: s.iron.id,
         missId: 'startLine-average',
         move: 'path',
-        target: null,
+        lesson: null,
         cues: ['a', 'b'],
       }),
     ).toContain('10 are needed');
@@ -310,15 +369,22 @@ describe('choosing a focus in the hub (§3, §12)', () => {
         clubId: driver?.id ?? '',
         missId: 'startLine-average',
         move: 'clubSpeed',
-        target: 100,
+        lesson: {
+          date: '2027-01-13',
+          direction: 1,
+          amount: 10,
+          rebuild: false,
+        },
         cues: ['smooth', 'tall finish'],
       }),
     ).toBeNull();
     const [focus] = await s.data.listFocuses();
     expect(focus.clubId).toBe(driver?.id);
     expect(focus.miss).toBe('startLine-average');
-    // 100 mph shown, stored in m/s
-    expect(focus.target).toBeCloseTo(44.704, 2);
+    // 10 mph faster, stored in m/s, from the 9 mornings before the lesson
+    expect(focus.baselineMornings).toHaveLength(9);
+    const avg = focus.baselineMornings.reduce((a, b) => a + b, 0) / 9;
+    expect(focus.target - avg).toBeCloseTo(4.4704, 3);
     s.db.close();
   });
 });

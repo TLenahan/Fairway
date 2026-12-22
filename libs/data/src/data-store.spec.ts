@@ -521,6 +521,8 @@ describe('createDataStore', () => {
       miss: 'startLine',
       target: 1,
       targetFrom: 'good-balls',
+      rebuild: false,
+      lessonDate: null,
       baselineMornings: [3, 2.9],
       baselineBalls: [10, 9],
       baselineSpread: 1.2,
@@ -608,31 +610,19 @@ describe('createDataStore', () => {
     expect(shot.wedgeTargetId).toBe(target.id);
   });
 
-  it('tags a practice day normal or off and ends it, each without touching the other', async () => {
+  it('ends a practice day and reopens it', async () => {
     const { store } = await build();
     expect(await store.getPracticeDay('2026-12-17')).toBeNull();
-    await store.setPracticeDayTag('2026-12-17', 'off');
-    expect(await store.getPracticeDay('2026-12-17')).toEqual({
-      day: '2026-12-17',
-      dayTag: 'off',
-      endedAt: null,
-    });
     await store.setPracticeDayEnded('2026-12-17', 5000);
-    await store.setPracticeDayTag('2026-12-17', 'normal');
     expect(await store.getPracticeDay('2026-12-17')).toEqual({
       day: '2026-12-17',
-      dayTag: 'normal',
       endedAt: 5000,
     });
-    await store.setPracticeDayTag('2026-12-17', null);
     await store.setPracticeDayEnded('2026-12-17', null);
     expect(await store.getPracticeDay('2026-12-17')).toEqual({
       day: '2026-12-17',
-      dayTag: null,
       endedAt: null,
     });
-    await store.setPracticeDayEnded('2026-12-18', 7000);
-    expect((await store.getPracticeDay('2026-12-18'))?.endedAt).toBe(7000);
   });
 
   it('soft-deletes via the discarded flag', async () => {

@@ -4,7 +4,6 @@ import { Club } from './club';
 import { DrillRep } from './drill';
 import {
   CallHeight,
-  DayTag,
   GuessDepth,
   GuessSide,
   ShotIntent,
@@ -18,10 +17,9 @@ import { Environment, Session } from './session';
 import { MeasuredShot, ShotRecord } from './shot';
 import { WristShot, WristSwingRecord } from './wrist';
 
-/** A practice day (local date) the golfer tagged or ended. */
+/** A practice day (local date) the golfer ended. */
 export interface PracticeDay {
   day: string;
-  dayTag: DayTag | null;
   endedAt: number | null;
 }
 
@@ -70,6 +68,7 @@ export interface DataStore {
       | 'visitIndex'
       | 'cueId'
       | 'cueInHead'
+      | 'firstSeenAt'
     > & {
       defaultIntent?: ShotIntent;
       focusClubId?: string | null;
@@ -82,6 +81,11 @@ export interface DataStore {
   setCueInHead(sessionId: string, answer: CueInHead): Promise<void>;
   /** `at` defaults to now */
   endSession(id: string, at?: number): Promise<Session>;
+  /** When the hub first saw the visit (section 12, Visit length and count). */
+  setSessionFirstSeen(id: string, at: number): Promise<void>;
+  /** A choice the golfer made, kept by name; null when never made. */
+  getChoice(key: string): Promise<string | null>;
+  setChoice(key: string, value: string): Promise<void>;
   /** The golfer changed clubs mid-session: the session is mixed from now on. */
   clearSessionFocus(id: string): Promise<Session>;
   /** Re-file a session's environment (re-flying its shots at the real altitude). */
@@ -109,8 +113,6 @@ export interface DataStore {
     side: GuessSide | null,
     depth: GuessDepth | null,
   ): Promise<void>;
-  /** Tag a practice day (YYYY-MM-DD) normal or off; null clears the tag. */
-  setPracticeDayTag(day: string, tag: DayTag | null): Promise<void>;
   /** Mark a practice day ended at `endedAt`; null reopens it. */
   setPracticeDayEnded(day: string, endedAt: number | null): Promise<void>;
   /** A practice day's record; null when nothing was ever set for it. */

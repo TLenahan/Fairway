@@ -570,6 +570,70 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 20,
+    async up(db) {
+      // No day tag (training design, 18 December): Fairway marks off
+      // mornings itself from the morning check's speed.
+      const columns = new Set(
+        (
+          await db.getAllAsync<{ name: string }>(
+            "SELECT name FROM pragma_table_info('practice_days')",
+          )
+        ).map((c) => c.name),
+      );
+      if (columns.has('day_tag')) {
+        await db.execAsync('ALTER TABLE practice_days DROP COLUMN day_tag;');
+      }
+    },
+  },
+  {
+    version: 21,
+    async up(db) {
+      // Visit length and count (training design §12, 18 December): when the
+      // hub first saw each visit, and the golfer's choices kept by name
+      // (the day with two work visits, the weekly tests' kinds).
+      const sessions = new Set(
+        (
+          await db.getAllAsync<{ name: string }>(
+            "SELECT name FROM pragma_table_info('sessions')",
+          )
+        ).map((c) => c.name),
+      );
+      if (!sessions.has('first_seen_at')) {
+        await db.execAsync(
+          'ALTER TABLE sessions ADD COLUMN first_seen_at INTEGER;',
+        );
+      }
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS choices (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+      `);
+    },
+  },
+  {
+    version: 22,
+    async up(db) {
+      // The first focus and the coach lesson (training design §12, 18
+      // December): a rebuild runs as a big change, and the lesson's date.
+      const focuses = new Set(
+        (
+          await db.getAllAsync<{ name: string }>(
+            "SELECT name FROM pragma_table_info('focuses')",
+          )
+        ).map((c) => c.name),
+      );
+      if (!focuses.has('rebuild'))
+        await db.execAsync(
+          'ALTER TABLE focuses ADD COLUMN rebuild INTEGER NOT NULL DEFAULT 0;',
+        );
+      if (!focuses.has('lesson_date'))
+        await db.execAsync('ALTER TABLE focuses ADD COLUMN lesson_date TEXT;');
+    },
+  },
 ];
 
 export async function runMigrations(db: SqlDatabase): Promise<number> {

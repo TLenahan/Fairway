@@ -195,8 +195,14 @@ export function morningBallsOf(
         (first !== null && first.capturedAt < checkFirst.capturedAt))
     )
       continue;
-    // check balls hit once the work has begun aren't the morning's
-    const balls = playable(shots.get(check.id) ?? []).filter(
+    // check balls hit once the work has begun aren't the morning's; a check
+    // carried on at a later trip is the same check (§12, Visit length)
+    const trips = checks.filter((s) => s.visitIndex === check.visitIndex);
+    const balls = playable(
+      trips
+        .flatMap((s) => shots.get(s.id) ?? [])
+        .sort((a, b) => a.capturedAt - b.capturedAt),
+    ).filter(
       (s) =>
         s.clubId === clubId &&
         (first === null || s.capturedAt < first.capturedAt),

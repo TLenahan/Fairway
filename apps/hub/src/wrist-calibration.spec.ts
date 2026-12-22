@@ -187,6 +187,7 @@ describe('clearCalibrationAfterEachVisit', () => {
     visitIndex: null,
     cueId: null,
     cueInHead: null,
+    firstSeenAt: null,
     createdAt: 1,
   };
   function fakeStore(): SessionSource & {

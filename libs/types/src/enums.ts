@@ -51,10 +51,6 @@ export type GuessDepth = z.infer<typeof GuessDepthSchema>;
 export const ShowAfterSchema = z.enum(['ball', 'visit']);
 export type ShowAfter = z.infer<typeof ShowAfterSchema>;
 
-/* A practice day the golfer tagged (§10 row 10). No reasons asked. */
-export const DayTagSchema = z.enum(['normal', 'off']);
-export type DayTag = z.infer<typeof DayTagSchema>;
-
 /** A planned visit of the practice day (training design §1). */
 export const VisitKindSchema = z.enum(['check', 'work', 'wedge-game', 'free']);
 export type VisitKind = z.infer<typeof VisitKindSchema>;

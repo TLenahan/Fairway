@@ -5,7 +5,6 @@ import {
   ImpactFrames,
   Club,
   DataStore,
-  DayTagSchema,
   DrillRep,
   CueRoleSchema,
   Experiment,
@@ -169,6 +168,7 @@ export function createDataStore(
         visitIndex: input.visitIndex ?? null,
         cueId: input.cueId ?? null,
         cueInHead: null,
+        firstSeenAt: null,
         id: newId(),
         createdAt: now(),
         endedAt: null,
@@ -206,6 +206,30 @@ export function createDataStore(
       );
       if (!row) throw new Error(`Unknown session: ${id}`);
       return mapSessionRow(row);
+    },
+
+    async setSessionFirstSeen(id, at) {
+      await db.runAsync('UPDATE sessions SET first_seen_at = ? WHERE id = ?', [
+        at,
+        id,
+      ]);
+    },
+
+    async getChoice(key) {
+      const row = await db.getFirstAsync<{ value: string }>(
+        'SELECT value FROM choices WHERE key = ?',
+        [key],
+      );
+      return row?.value ?? null;
+    },
+
+    async setChoice(key, value) {
+      await db.runAsync(
+        `INSERT INTO choices (key, value, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value,
+           updated_at = excluded.updated_at`,
+        [key, value, now()],
+      );
     },
 
     async clearSessionFocus(id) {
@@ -433,15 +457,6 @@ export function createDataStore(
       );
     },
 
-    async setPracticeDayTag(day, tag) {
-      await db.runAsync(
-        `INSERT INTO practice_days (day, day_tag, updated_at) VALUES (?, ?, ?)
-         ON CONFLICT(day) DO UPDATE SET day_tag = excluded.day_tag,
-           updated_at = excluded.updated_at`,
-        [day, tag, now()],
-      );
-    },
-
     async setPracticeDayEnded(day, endedAt) {
       await db.runAsync(
         `INSERT INTO practice_days (day, ended_at, updated_at) VALUES (?, ?, ?)
@@ -454,15 +469,11 @@ export function createDataStore(
     async getPracticeDay(day) {
       const row = await db.getFirstAsync<{
         day: string;
-        day_tag: string | null;
         ended_at: number | null;
-      }>('SELECT day, day_tag, ended_at FROM practice_days WHERE day = ?', [
-        day,
-      ]);
+      }>('SELECT day, ended_at FROM practice_days WHERE day = ?', [day]);
       if (!row) return null;
       return {
         day: row.day,
-        dayTag: row.day_tag ? DayTagSchema.parse(row.day_tag) : null,
         endedAt: row.ended_at,
       };
     },
@@ -560,8 +571,8 @@ export function createDataStore(
       await db.runAsync(
         `INSERT INTO focuses (id, club_id, move, miss, target, target_from,
            baseline_mornings, baseline_balls, baseline_spread, started_day,
-           created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           created_at, rebuild, lesson_date)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           focus.id,
           focus.clubId,
@@ -574,6 +585,8 @@ export function createDataStore(
           focus.baselineSpread,
           focus.startedDay,
           focus.createdAt,
+          focus.rebuild ? 1 : 0,
+          focus.lessonDate,
         ],
       );
       return focus;
@@ -594,6 +607,8 @@ export function createDataStore(
         ended_at: number | null;
         end_reason: string | null;
         created_at: number;
+        rebuild: number;
+        lesson_date: string | null;
       }>('SELECT * FROM focuses ORDER BY created_at ASC');
       return rows.map((r) => ({
         id: r.id,
@@ -602,6 +617,8 @@ export function createDataStore(
         miss: r.miss,
         target: r.target,
         targetFrom: TargetFromSchema.parse(r.target_from),
+        rebuild: r.rebuild === 1,
+        lessonDate: r.lesson_date,
         baselineMornings: numbers(r.baseline_mornings),
         baselineBalls: numbers(r.baseline_balls),
         baselineSpread: r.baseline_spread,

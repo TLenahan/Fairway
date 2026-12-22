@@ -9,7 +9,9 @@ import type {
   DayPhase,
   FocusNeed,
   PlannedVisit,
+  StrapOnVerdict,
   Verdict,
+  VisitStats,
 } from '@golf/training';
 import type { CalibrationProgress } from '@golf/wrist';
 import {
@@ -19,7 +21,6 @@ import {
   CallHeight,
   CueInHead,
   Club,
-  DayTag,
   DiscoveredDevice,
   DrillOutcome,
   DrillRepFeedback,
@@ -33,6 +34,7 @@ import {
   Session,
   ShotIntent,
   ShowAfter,
+  TargetFrom,
   WristDevice,
 } from '@golf/types';
 
@@ -142,6 +144,18 @@ export interface PlannedVisitWire extends PlannedVisit {
   status: VisitStatus;
   /** why it can't start yet; null when it can */
   note: string | null;
+  /** the ball it starts at: a check left unfinished carries on (§12) */
+  firstBall: number;
+}
+
+/**
+ * An off morning (§12): the screen says so, with the drop. Nothing else
+ * changes; it still counts in every rule.
+ */
+export interface OffMorningWire {
+  /** how far below the club's usual, mph */
+  dropMph: number;
+  measure: 'club' | 'ball';
 }
 
 /** One of the day's two wedge-game visits, as it would start now. */
@@ -211,6 +225,21 @@ export interface TrainingDayWire {
   /** steady ball count: today's limit, null with no history */
   ballLimit: number | null;
   ballsToday: number;
+  /** balls the free visit may still take: it stops before the day goes over
+      the limit, and planned visits are never cut; null with no limit */
+  freeBallsLeft: number | null;
+  /** this morning's check sat well below its club's usual: an off morning */
+  offMorning: OffMorningWire | null;
+  /** off mornings over the last 10 practice days */
+  offMorningsInWindow: number;
+  /** the wrist sensor's strap-on test (§12, Wrist sensor) */
+  strapOn: StrapOnVerdict;
+  /** your usual visit length and visits a day, over the last 10 days */
+  visitStats: VisitStats;
+  /** work visits a day: 3, or 2 once you chose the shorter day */
+  workVisits: number;
+  /** the review offers the day with two work visits (§12) */
+  offerTwoWorkVisits: boolean;
   /** tomorrow's plan, shown once today is ended */
   tomorrow: { day: number; visits: PlannedVisitWire[] } | null;
   /** from the end of the baseline on; null before */
@@ -324,6 +353,26 @@ export interface StrokesWire {
   /** every move a coach can set a target for */
   allMoves: { move: Move; label: string; unit: string }[];
   cueMaxChars: number;
+  /** a lesson pick waiting (§12) */
+  lessonWaiting: LessonWaiting | null;
+}
+
+/** What a lesson's first focus waits for, and how many days more. */
+export interface LessonWaiting {
+  date: string;
+  needed: number;
+  /** 10 mornings after the lesson, or the wrist sensor's strap-on test */
+  waitingFor: 'mornings' | 'strap-on';
+}
+
+/** A coach's lesson as entered (§12): its amount in shown units. */
+export interface LessonWire {
+  /** YYYY-MM-DD */
+  date: string;
+  /** which way the coach wants the move's number to go */
+  direction: 1 | -1;
+  amount: number | null;
+  rebuild: boolean;
 }
 
 /** The focus at work: its move, its cue and the proof steps (§2, §5, §12). */
@@ -340,8 +389,10 @@ export interface FocusWire {
   startedDay: string;
   /** chosen today: it starts on `startedDay` */
   waiting: boolean;
-  /** the target was set with a coach, not backed by the good balls */
-  targetFromCoach: boolean;
+  /** what set the target: your good balls, or the coach's lesson */
+  targetFrom: TargetFrom;
+  /** a rebuild, or two spreads or more: it runs as a big change (§4) */
+  bigChange: boolean;
   /** the focus's own practice day today */
   day: number;
   cues: CueWire[];
@@ -410,7 +461,6 @@ export interface HubSnapshot {
   activeCall: ActiveCall;
   showAfter: ShowAfter;
   ball: BallInUse;
-  dayTag: DayTag | null;
   dayEndedAt: number | null;
   clubs: Club[];
   shots: ShotRowDto[];
@@ -463,16 +513,19 @@ export type HubCommand =
   | {
       cmd: 'startFocus';
       clubId: string;
-      missId: string | null;
+      missId: string;
       move: Move;
-      /** a coach-set target, shown units; null takes the good balls' */
-      target: number | null;
+      /** the coach's lesson behind it; null takes the good balls' target */
+      lesson: LessonWire | null;
       cues: [string, string];
     }
   | { cmd: 'endPracticeDay' }
   | { cmd: 'selectClub'; clubId: string }
   | { cmd: 'setActiveIntent'; intent: ShotIntent }
   | { cmd: 'setActiveCall'; call: ActiveCall }
+  | { cmd: 'setWorkVisits'; count: 2 | 3 }
+  /** you changed how the sensor goes on: measure the strap-on again */
+  | { cmd: 'measureStrapOnAgain' }
   | { cmd: 'setShowAfter'; showAfter: ShowAfter }
   | { cmd: 'setBall'; ball: BallInUse }
   | {
@@ -481,7 +534,6 @@ export type HubCommand =
       side: GuessSide | null;
       depth: GuessDepth | null;
     }
-  | { cmd: 'setDayTag'; tag: DayTag | null }
   | { cmd: 'startWristScan' }
   | { cmd: 'stopWristScan' }
   | { cmd: 'connectWrist'; deviceId: string }

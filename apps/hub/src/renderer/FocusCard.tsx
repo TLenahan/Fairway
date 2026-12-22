@@ -1,12 +1,20 @@
 import { useState } from 'react';
 
-import type { CueInHead } from '@golf/types';
+import type { CueInHead, TargetFrom } from '@golf/types';
 
 import { FocusWire } from '../shared/protocol';
 
 const pct = (x: number): number => Math.round(x * 100);
 
 const one = (x: number): string => (Math.round(x * 10) / 10).toFixed(1);
+
+/** What set the target, said on the card (§12). */
+const TARGET_FROM: Record<TargetFrom, string> = {
+  'good-balls': ', where it sits on your good balls',
+  coach: ', your coach’s amount: your call, not your data',
+  rebuild: ', two spreads for your coach’s rebuild: your call, not your data',
+  'half-spread': ', half a spread your coach’s way: your call, not your data',
+};
 
 const IN_HEAD: { value: CueInHead; label: string }[] = [
   { value: 'other', label: 'Something else' },
@@ -141,11 +149,9 @@ export function FocusCard({
         From {one(focus.baseline)}
         {u} to {one(focus.target)}
         {u}
-        {focus.targetFromCoach
-          ? ', a target you set with your coach: your call, not your data'
-          : ', where it sits on your good balls'}
-        . Your spread is {one(focus.spread)}
-        {u}, so that is {one(focus.agreed)} spreads.
+        {TARGET_FROM[focus.targetFrom]}. Your spread is {one(focus.spread)}
+        {u}, so that is {one(focus.agreed)} spreads
+        {focus.bigChange ? ': it runs as a big change.' : '.'}
         {focus.waiting
           ? ` Starts tomorrow: the cue pick runs on its first two days.`
           : ` Day ${focus.day}.`}

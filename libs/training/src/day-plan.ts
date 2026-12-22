@@ -54,6 +54,10 @@ export interface TrainingSettings {
   wedgeGameTestBalls: number;
   /** minimum gap between visits, minutes */
   visitGapMin: number;
+  /** a visit closes after this long with no swing or shot, minutes */
+  visitIdleMin: number;
+  /** practice days the visit length and count are read over */
+  visitStatsDays: number;
   /** a day may go this much over the largest day of the last 4 weeks */
   ballCountMargin: number;
   /** days looked back for the steady ball count */
@@ -78,6 +82,8 @@ export const TRAINING_DEFAULTS: TrainingSettings = {
   wedgeGameBalls: 6,
   wedgeGameTestBalls: 2,
   visitGapMin: 30,
+  visitIdleMin: 10,
+  visitStatsDays: 10,
   ballCountMargin: 0.1,
   ballCountLookbackDays: 28,
   mainClubs: ['7 Iron', 'Driver'],
@@ -120,6 +126,12 @@ export function planDay(
   clubs: PlanClubs,
   settings: TrainingSettings = TRAINING_DEFAULTS,
   focus: PlanFocus | null = null,
+  /**
+   * The morning check is hit as two halves with a re-strap between them
+   * until 10 days count for the strap-on test, past the first baseline if
+   * need be, whichever club is the morning club (§12, Wrist sensor).
+   */
+  restrapMorning: boolean = day <= settings.baselineDays,
 ): DayPlan {
   const phase: DayPhase =
     day <= settings.baselineDays ? 'baseline' : focus ? 'focus' : 'plain';
@@ -140,8 +152,10 @@ export function planDay(
     restrapAfterBall: restrap,
   });
 
+  const half = Math.floor(settings.checkBalls / 2);
+  const restrap = restrapMorning ? half : null;
   if (phase === 'focus' && focus) {
-    add(check(focus.clubId, settings.checkBalls, null));
+    add(check(focus.clubId, settings.checkBalls, restrap));
     const otherDay =
       focus.otherClubId !== null && isOtherClubDay(focus.day, settings);
     for (let w = 1; w <= settings.workVisits; w += 1) {
@@ -160,14 +174,7 @@ export function planDay(
       });
     }
   } else if (clubs.iron !== null) {
-    const half = Math.floor(settings.checkBalls / 2);
-    add(
-      check(
-        clubs.iron,
-        settings.checkBalls,
-        phase === 'baseline' ? half : null,
-      ),
-    );
+    add(check(clubs.iron, settings.checkBalls, restrap));
   }
   if (phase !== 'focus') {
     if (clubs.driver !== null)
@@ -199,9 +206,9 @@ export function planDay(
 }
 
 /**
- * Steady ball count (section 12): no day goes more than 10% over the
- * largest day of the last 4 weeks, rounded up to a whole ball. Null with no
- * history to go on.
+ * Steady ball count (section 12): the largest day the free visit may take
+ * the day to, 10% over the largest day of the last 4 weeks, rounded up to a
+ * whole ball. Null with no history to go on.
  */
 export function ballLimit(
   recentDayBalls: readonly number[],
@@ -211,6 +218,22 @@ export function ballLimit(
   const largest = Math.max(...recentDayBalls);
   if (largest === 0) return null;
   return Math.ceil(largest * (1 + settings.ballCountMargin) - 1e-9);
+}
+
+/**
+ * Balls the free visit may still take (section 12, 18 December): it stops
+ * before the day goes over the limit, and planned visits are never cut, so
+ * the balls they still need are held back for them. Null with no limit.
+ */
+export function freeVisitBalls(
+  limit: number | null,
+  /** balls hit today in every visit, the free visit's included */
+  ballsToday: number,
+  /** balls the day's unfinished planned visits still need */
+  plannedLeft: number,
+): number | null {
+  if (limit === null) return null;
+  return Math.max(0, limit - ballsToday - plannedLeft);
 }
 
 /**
@@ -229,3 +252,68 @@ export function programDayOf(
 /** A visit's ball `ball` (1-based) is a test ball. */
 export const isTestBall = (visit: PlannedVisit, ball: number): boolean =>
   visit.testBalls.includes(ball);
+
+/** One past practice day's visits, for the visit length and count. */
+export interface DayVisits {
+  /** planned visits the day had, the free visit left out */
+  planned: number;
+  /** planned visits started with at least one ball */
+  had: number;
+  /** each visit's length in ms, first seen to last ball or tap */
+  lengthsMs: readonly number[];
+}
+
+export interface VisitStats {
+  /** median visit length, minutes; null with no timed visit */
+  usualMin: number | null;
+  /** average visits a day over the days read */
+  perDay: number | null;
+  /** days read that had fewer visits than planned */
+  shortDays: number;
+  days: number;
+}
+
+const median = (xs: readonly number[]): number | null => {
+  if (xs.length === 0) return null;
+  const sorted = [...xs].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+
+/**
+ * Your usual visit length and visits per day (section 12, Visit length and
+ * count), over the practice days given (the last 10, newest last).
+ */
+export function visitStats(days: readonly DayVisits[]): VisitStats {
+  const lengths = days.flatMap((d) => d.lengthsMs);
+  const usual = median(lengths);
+  return {
+    usualMin: usual === null ? null : usual / 60_000,
+    perDay:
+      days.length === 0
+        ? null
+        : days.reduce((n, d) => n + d.had, 0) / days.length,
+    shortDays: days.filter((d) => d.had < d.planned).length,
+    days: days.length,
+  };
+}
+
+/**
+ * From the first focus on, when most of the last 10 practice days had fewer
+ * visits than planned, the review offers the day with two work visits
+ * (section 12; section 1, "Fewer, if you need it"). Only on a day already
+ * running three, and only once 10 practice days are there to read.
+ */
+export function offerTwoWorkVisits(
+  stats: VisitStats,
+  hasFocus: boolean,
+  workVisits: number,
+  settings: TrainingSettings = TRAINING_DEFAULTS,
+): boolean {
+  return (
+    hasFocus &&
+    workVisits > 2 &&
+    stats.days >= settings.visitStatsDays &&
+    stats.shortDays * 2 > stats.days
+  );
+}
