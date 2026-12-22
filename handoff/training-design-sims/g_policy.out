@@ -1,0 +1,29 @@
+
+30 practice days: perfect knowledge saves 0.65 of 4.17 strokes lost
+  fixed order, 20 days each                             43%   switches 0.0
+  a different skill every day                           79%   switches 0.0
+  always the biggest weakness                           55%   switches 0.2
+  strokes x usual speed for that kind of skill          86%   switches 2.7
+  strokes x usual speed, updated with his own data      86%   switches 2.6
+  strokes x his own data only (no usual speeds)         80%
+
+60 practice days: perfect knowledge saves 0.81 of 4.17 strokes lost
+  fixed order, 20 days each                             58%   switches 0.0
+  a different skill every day                           84%   switches 0.0
+  always the biggest weakness                           52%   switches 0.3
+  strokes x usual speed for that kind of skill          88%   switches 5.3
+  strokes x usual speed, updated with his own data      90%   switches 5.0
+  strokes x his own data only (no usual speeds)         89%
+
+120 practice days: perfect knowledge saves 0.95 of 4.17 strokes lost
+  fixed order, 20 days each                             87%   switches 0.0
+  a different skill every day                           88%   switches 0.0
+  always the biggest weakness                           48%   switches 0.4
+  strokes x usual speed for that kind of skill          90%   switches 10.4
+  strokes x usual speed, updated with his own data      92%   switches 9.3
+  strokes x his own data only (no usual speeds)         93%
+
+switching margin (60 days): 1.0: 91% (5.6 switches)  1.25: 90% (5.0 switches)  1.5: 89% (4.4 switches)  2.0: 87% (3.4 switches)
+review every (60 days): 5 days: 91% of a perfect picker on the same timetable, saves 0.746  10 days: 90% of a perfect picker on the same timetable, saves 0.729  15 days: 90% of a perfect picker on the same timetable, saves 0.710  20 days: 89% of a perfect picker on the same timetable, saves 0.680
+strokes misjudged by (60 days): 15%: 89%  30%: 88%  60%: 85%  100%: 77%
+parked skills fade faster (60 days, x5 fade): fixed: 54%  rotate: 77%  biggest: 52%  prior-index: 75%  index: 77%

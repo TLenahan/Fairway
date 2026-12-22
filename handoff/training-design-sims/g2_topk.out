@@ -1,0 +1,19 @@
+15 practice days, changes do not disturb each other              1 at once  81%  2 at once  88%  3 at once  88%
+30 practice days, changes do not disturb each other              1 at once  86%  2 at once  90%  3 at once  90%
+60 practice days, changes do not disturb each other              1 at once  90%  2 at once  92%  3 at once  92%
+120 practice days, changes do not disturb each other             1 at once  92%  2 at once  93%  3 at once  94%
+60 days, 10% of practice wasted when mixed                       1 at once  90%  2 at once  89%  3 at once  89%
+60 days, 20% of practice wasted when mixed                       1 at once  90%  2 at once  84%  3 at once  84%
+60 days, 30% of practice wasted when mixed                       1 at once  90%  2 at once  80%  3 at once  79%
+60 days, mixing makes each ball worth 20% more                   1 at once  90%  2 at once  99%  3 at once  99%
+time to proof (spread, weekly looks) when practice is split:
+   30% tighter, halfway in 12 days of full practice split over 1: proven by day 20/30/40/60:   8% /  30% /  48% /  71%
+   30% tighter, halfway in 12 days of full practice split over 2: proven by day 20/30/40/60:   0% /   4% /  15% /  45%
+   30% tighter, halfway in 12 days of full practice split over 3: proven by day 20/30/40/60:   0% /   1% /   5% /  23%
+   40% tighter, halfway in 6                        split over 1: proven by day 20/30/40/60:  48% /  82% /  92% /  97%
+   40% tighter, halfway in 6                        split over 2: proven by day 20/30/40/60:   5% /  37% /  72% /  95%
+   40% tighter, halfway in 6                        split over 3: proven by day 20/30/40/60:   1% /  12% /  40% /  83%
+time to pass step 3 (average, 2 sd agreed, halfway in 3 days of full practice, wobble .6) when split:
+   split over 1: passed by day 5/10/15/20/25/30:   8% /  69% /  93% /  98% /  99% / 100%
+   split over 2: passed by day 5/10/15/20/25/30:   1% /  23% /  62% /  86% /  95% /  98%
+   split over 3: passed by day 5/10/15/20/25/30:   0% /   7% /  31% /  62% /  82% /  92%

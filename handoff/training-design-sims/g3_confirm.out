@@ -1,0 +1,20 @@
+
+60 practice days
+  plain, margin 1.25                                                  90% of perfect   switches 5.0
+  plain, margin 2.0                                                   87% of perfect   switches 3.5
+  leads twice, margin 1.25                                            85% of perfect   switches 2.7
+  leads twice, margin 1.25, one review if nearly finished (<5%)       89% of perfect   switches 4.1
+  leads twice, margin 1.25, one review if nearly finished (<10%)      90% of perfect   switches 5.0
+  leads twice, margin 1.0                                             85% of perfect   switches 2.9
+  strokes misjudged by 30%: plain 90%, leads twice (one review if nearly finished) 89%
+  strokes misjudged by 60%: plain 86%, leads twice (one review if nearly finished) 85%
+
+120 practice days
+  plain, margin 1.25                                                  92% of perfect   switches 9.4
+  plain, margin 2.0                                                   90% of perfect   switches 6.3
+  leads twice, margin 1.25                                            89% of perfect   switches 5.0
+  leads twice, margin 1.25, one review if nearly finished (<5%)       91% of perfect   switches 7.9
+  leads twice, margin 1.25, one review if nearly finished (<10%)      92% of perfect   switches 9.4
+  leads twice, margin 1.0                                             90% of perfect   switches 5.4
+  strokes misjudged by 30%: plain 92%, leads twice (one review if nearly finished) 91%
+  strokes misjudged by 60%: plain 91%, leads twice (one review if nearly finished) 90%

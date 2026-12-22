@@ -1,0 +1,111 @@
+A) STEP 3, adopted rule: weekly look at the last W mornings against the 10 baseline mornings; pass = 90% sure at least half the agreed change is there.
+   W = 5 for a change of two spreads or more, W = 10 for a smaller one. % passed by day 10/15/20/30/40/60. 6 morning balls
+   wobble 0.3, change 2 spreads (last  5 mornings), all kept, halfway in 3 days :  88% /  99% / 100% / 100% / 100% / 100%
+   wobble 0.3, change 2 spreads (last  5 mornings), all kept, halfway in 8 days :   9% /  53% /  87% / 100% / 100% / 100%
+   wobble 0.3, change 2 spreads (last  5 mornings), half kept                   :   3% /   9% /  16% /  27% /  36% /  47%
+   wobble 0.3, change 2 spreads (last  5 mornings), a quarter kept              :   0% /   0% /   0% /   0% /   1% /   1%
+   wobble 0.3, change 2 spreads (last  5 mornings), nothing                     :   0% /   0% /   0% /   0% /   0% /   0%
+   wobble 0.3, change 1 spreads (last 10 mornings), all kept, halfway in 3 days :  28% /  70% /  85% /  95% /  97% /  99%
+   wobble 0.3, change 1 spreads (last 10 mornings), all kept, halfway in 8 days :   3% /  19% /  43% /  77% /  91% /  98%
+   wobble 0.3, change 1 spreads (last 10 mornings), half kept                   :   2% /   7% /  12% /  21% /  27% /  36%
+   wobble 0.3, change 1 spreads (last 10 mornings), a quarter kept              :   0% /   1% /   1% /   2% /   3% /   5%
+   wobble 0.3, change 1 spreads (last 10 mornings), nothing                     :   0% /   0% /   0% /   0% /   0% /   0%
+   wobble 0.6, change 2 spreads (last  5 mornings), all kept, halfway in 3 days :  69% /  93% /  98% / 100% / 100% / 100%
+   wobble 0.6, change 2 spreads (last  5 mornings), all kept, halfway in 8 days :  10% /  39% /  70% /  95% /  99% / 100%
+   wobble 0.6, change 2 spreads (last  5 mornings), half kept                   :   4% /  11% /  18% /  28% /  37% /  48%
+   wobble 0.6, change 2 spreads (last  5 mornings), a quarter kept              :   0% /   1% /   1% /   2% /   3% /   4%
+   wobble 0.6, change 2 spreads (last  5 mornings), nothing                     :   0% /   0% /   0% /   0% /   0% /   0%
+   wobble 0.6, change 1 spreads (last 10 mornings), all kept, halfway in 3 days :  22% /  52% /  67% /  82% /  89% /  94%
+   wobble 0.6, change 1 spreads (last 10 mornings), all kept, halfway in 8 days :   4% /  17% /  34% /  62% /  77% /  90%
+   wobble 0.6, change 1 spreads (last 10 mornings), half kept                   :   3% /   8% /  13% /  21% /  27% /  35%
+   wobble 0.6, change 1 spreads (last 10 mornings), a quarter kept              :   1% /   2% /   3% /   5% /   7% /  10%
+   wobble 0.6, change 1 spreads (last 10 mornings), nothing                     :   0% /   0% /   1% /   1% /   1% /   2%
+   wobble 1.0, change 2 spreads (last  5 mornings), all kept, halfway in 3 days :  50% /  76% /  87% /  96% /  98% /  99%
+   wobble 1.0, change 2 spreads (last  5 mornings), all kept, halfway in 8 days :  10% /  30% /  53% /  82% /  93% /  98%
+   wobble 1.0, change 2 spreads (last  5 mornings), half kept                   :   7% /  13% /  19% /  30% /  37% /  48%
+   wobble 1.0, change 2 spreads (last  5 mornings), a quarter kept              :   1% /   3% /   4% /   6% /   8% /  11%
+   wobble 1.0, change 2 spreads (last  5 mornings), nothing                     :   0% /   0% /   0% /   1% /   1% /   1%
+   wobble 1.0, change 1 spreads (last 10 mornings), all kept, halfway in 3 days :  17% /  36% /  50% /  66% /  74% /  83%
+   wobble 1.0, change 1 spreads (last 10 mornings), all kept, halfway in 8 days :   6% /  15% /  27% /  48% /  62% /  77%
+   wobble 1.0, change 1 spreads (last 10 mornings), half kept                   :   5% /   9% /  14% /  22% /  28% /  36%
+   wobble 1.0, change 1 spreads (last 10 mornings), a quarter kept              :   2% /   4% /   6% /   9% /  12% /  17%
+   wobble 1.0, change 1 spreads (last 10 mornings), nothing                     :   1% /   2% /   2% /   3% /   4% /   6%
+
+B) MORE MORNING BALLS: an 10-ball check plus ball 1 of the first work visit = 11 uncued balls before practice, against the usual 6
+   average, wobble 0.6, all kept, halfway in 3 days. % passed step 3 by day 10/15/20/30/40/60
+     change 2 spreads:  6 balls  70% /  93% /  98% / 100% / 100% / 100%    11 balls  74% /  95% /  99% / 100% / 100% / 100%
+     change 1 spreads:  6 balls  22% /  52% /  68% /  83% /  89% /  94%    11 balls  22% /  54% /  70% /  85% /  91% /  95%
+   pattern, "90% sure at least 10% tighter", weekly looks, day wobble .12/.12. % called by day 10/20/30/40/60
+     nothing changed                   :  6 balls   0% /   0% /   1% /   1% /   2%    11 balls   0% /   0% /   1% /   1% /   2%
+     20% tighter, halfway in 22 days   :  6 balls   0% /   2% /   6% /  11% /  23%    11 balls   0% /   2% /   8% /  15% /  31%
+     30% tighter, halfway in 22 days   :  6 balls   0% /   3% /  14% /  27% /  52%    11 balls   0% /   5% /  20% /  40% /  71%
+     40% tighter, halfway in 22 days   :  6 balls   0% /   7% /  29% /  54% /  84%    11 balls   0% /  12% /  46% /  74% /  97%
+     40% tighter, halfway in 6 days    :  6 balls   2% /  47% /  81% /  92% /  98%    11 balls   7% /  75% /  95% /  99% / 100%
+
+C) SECOND-TASK TEST against a shot he has owned for years. Once a week: 5 balls of the changed shot and 5 of an owned shot with another club, all with the task.
+   Each is compared with its own plain balls that week (changed: 30 morning balls; owned: two 5-ball checks). Tests are pooled and judged at 4, 8 and 12 weeks.
+   pass = 90% sure the changed shot loses less than half the change more than the owned shot does; flag = 95% sure it loses more than the owned shot; else "can't tell yet"
+   columns: passed/flagged (%) by week 4, by week 8, by week 12. wobble 0.6
+     change 2 spreads, loses   0% of it under the task:   64/  5    86/  7    91/  8
+     change 2 spreads, loses  25% of it under the task:   32/ 20    50/ 35    57/ 42
+     change 2 spreads, loses  50% of it under the task:   10/ 50    15/ 76    17/ 83
+     change 2 spreads, loses 100% of it under the task:    0/ 95     0/100     0/100
+     change 1 spreads, loses   0% of it under the task:   32/  5    51/  8    64/ 10
+     change 1 spreads, loses  25% of it under the task:   19/ 11    31/ 19    39/ 25
+     change 1 spreads, loses  50% of it under the task:   10/ 20    15/ 37    18/ 49
+     change 1 spreads, loses 100% of it under the task:    2/ 49     2/ 78     2/ 90
+   wobble 1.0, change 2 spreads: nothing lost  44/  5    67/  8    79/ 10 | half lost  10/ 30    15/ 52    18/ 66 | all lost   1/ 72     1/ 94     1/ 98
+   why the owned shot is needed: if the task costs him 0.5 spreads on EVERY shot and the change loses nothing extra (change 2 spreads):
+     judged against his own plain balls only:  48/ 34    60/ 40    60/ 40      judged against the owned shot:  64/  5    86/  8    91/  9
+   spread-type skill: the changed shot's misses are w times as wide under the task as the owned shot's are. flagged (95% sure wider than the owned shot) by week 4 / 8 / 12
+     1.00 times as wide:   5% /   8% /  10%
+     1.25 times as wide:  17% /  30% /  41%
+     1.50 times as wide:  35% /  60% /  75%
+     2.00 times as wide:  69% /  93% /  98%
+
+D) BIG-CHANGE TRIAL with three gates. The move should shift 2 spreads. Shots start `dip` worse and recover. 10 baseline days.
+   gate 1, day 10: stop if 80% sure under 40% of the move is there (days 6-10).  gate 2, day 20: stop if more likely than not under 40% is there (days 16-20).
+   gate 3: if 80% sure the shots are worse on days 16-20, run 10 more days; go back if still 80% sure worse on days 21-30 (10 mornings). Otherwise keep.
+   columns: % stopped at day 10 / stopped at day 20 / sent back at day 30 / kept   (and % that needed the extra 10 days)
+   move halfway in 3 days, shots recover halfway in 6 days
+     move happens, shots end 25% tighter      0 /   0 /   0 / 100  ( 3)
+     move happens, shots end the same         0 /   0 /  11 /  89  (27)
+     move happens, shots end 20% wider        0 /   0 /  43 /  57  (58)
+     move happens, shots end 35% wider        0 /   0 /  70 /  30  (77)
+     move does not happen                    88 /  12 /   0 /   0  ( 0)
+     a third of the move happens             39 /  33 /   3 /  26  ( 8)
+   move halfway in 8 days, shots recover halfway in 6 days
+     move happens, shots end 25% tighter      9 /   2 /   0 /  89  ( 2)
+     move happens, shots end the same         9 /   2 /  10 /  79  (24)
+     move happens, shots end 20% wider        9 /   2 /  38 /  51  (52)
+     move happens, shots end 35% wider        9 /   2 /  62 /  27  (69)
+     move does not happen                    88 /  11 /   0 /   0  ( 0)
+     a third of the move happens             62 /  23 /   1 /  13  ( 4)
+   move halfway in 3 days, shots recover halfway in 18 days
+     move happens, shots end 25% tighter      0 /   0 /   6 /  93  (25)
+     move happens, shots end the same         0 /   0 /  33 /  67  (52)
+     move happens, shots end 20% wider        0 /   0 /  58 /  42  (70)
+     move happens, shots end 35% wider        0 /   0 /  73 /  26  (80)
+     move does not happen                    88 /  11 /   0 /   0  ( 0)
+     a third of the move happens             38 /  33 /  10 /  19  (15)
+   move halfway in 8 days, shots recover halfway in 18 days
+     move happens, shots end 25% tighter      9 /   2 /   6 /  83  (22)
+     move happens, shots end the same         9 /   2 /  29 /  60  (47)
+     move happens, shots end 20% wider        9 /   2 /  52 /  37  (62)
+     move happens, shots end 35% wider        9 /   2 /  65 /  24  (71)
+     move does not happen                    88 /  11 /   0 /   0  ( 0)
+     a third of the move happens             61 /  24 /   5 /  10  ( 8)
+   noisier move number (wobble 1.0), default speeds
+     move happens, shots end 25% tighter      1 /   2 /   0 /  97  ( 3)
+     move happens, shots end the same         1 /   2 /  11 /  86  (26)
+     move happens, shots end 20% wider        1 /   2 /  42 /  54  (56)
+     move happens, shots end 35% wider        1 /   2 /  68 /  29  (75)
+     move does not happen                    70 /  26 /   2 /   3  ( 3)
+     a third of the move happens             32 /  35 /   4 /  30  ( 9)
+   deeper dip (first days 60% worse), default speeds:   0 /   0 /   0 / 100  ( 3)   | shots end 25% tighter
+
+E) QUICK CUE PICK: two candidate cues on alternate work visits for 2 days, 12 cued balls each. The cue whose balls average closer to the target wins if 80% sure; else his choice.
+   one cue really gets 0 spreads closer: picks the better cue  20%, the worse one  20%, leaves it to him  60%
+   one cue really gets 0.5 spreads closer: picks the better cue  54%, the worse one   4%, leaves it to him  43%
+   one cue really gets 1.0 spreads closer: picks the better cue  85%, the worse one   0%, leaves it to him  15%
+   one cue really gets 1.5 spreads closer: picks the better cue  98%, the worse one   0%, leaves it to him   2%

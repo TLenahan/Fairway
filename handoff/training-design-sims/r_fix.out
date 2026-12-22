@@ -1,0 +1,137 @@
+1) STEP 1, new rule: at least 12 of the 24 cued balls are past halfway to the target. 2 days x 3 visits x 4 balls. Rows: how much of the change is really there with the cue
+   change 2 spreads, wobble 0.3: all / three quarters / half / a quarter / none of it there: 100% /  96% /  57% /   8% /   0%
+   change 2 spreads, wobble 0.6: all / three quarters / half / a quarter / none of it there:  99% /  90% /  55% /  16% /   2%
+   change 2 spreads, wobble 1.0: all / three quarters / half / a quarter / none of it there:  95% /  81% /  55% /  25% /   7%
+   change 1 spreads, wobble 0.3: all / three quarters / half / a quarter / none of it there:  96% /  84% /  57% /  26% /   8%
+   change 1 spreads, wobble 0.6: all / three quarters / half / a quarter / none of it there:  90% /  76% /  55% /  33% /  15%
+   change 1 spreads, wobble 1.0: all / three quarters / half / a quarter / none of it there:  81% /  69% /  54% /  39% /  25%
+   old rule for comparison (12 of 24 inside target +-1 spread), change 1 spread, wobble .6: all / half / none:  88% /  77% /  44%
+
+2) STEP 2: mean of 10 uncued first balls (2 a day for 5 days, each in a different visit) is at least halfway to the target
+   change 2 spreads, wobble 0.3: all / three quarters / half / a quarter / none there: 100% /  93% /  50% /   7% /   0%
+   change 2 spreads, wobble 0.6: all / three quarters / half / a quarter / none there:  99% /  90% /  50% /  10% /   1%
+   change 2 spreads, wobble 1.0: all / three quarters / half / a quarter / none there:  98% /  84% /  50% /  16% /   2%
+   change 1 spreads, wobble 0.3: all / three quarters / half / a quarter / none there:  93% /  77% /  50% /  23% /   7%
+   change 1 spreads, wobble 0.6: all / three quarters / half / a quarter / none there:  90% /  74% /  50% /  26% /  10%
+   change 1 spreads, wobble 1.0: all / three quarters / half / a quarter / none there:  84% /  69% /  50% /  31% /  16%
+
+3) STEP 3 while the change is being learned, weekly looks. Pass = 90% sure at least half the agreed change is there. % passed by day 10/15/20/30/40/60
+  rule: last 5 mornings
+     wobble 0.6, change 2 spreads, all kept, halfway in 3 days   :  70% /  93% /  98% / 100% / 100% / 100%
+     wobble 0.6, change 2 spreads, all kept, halfway in 8 days   :  10% /  40% /  70% /  95% /  99% / 100%
+     wobble 0.6, change 2 spreads, half kept, halfway in 3 days  :   4% /  11% /  18% /  29% /  37% /  49%
+     wobble 0.6, change 2 spreads, a quarter kept                :   0% /   1% /   1% /   2% /   3% /   4%
+     wobble 0.6, change 2 spreads, nothing                       :   0% /   0% /   0% /   0% /   0% /   0%
+     wobble 0.6, change 1 spreads, all kept, halfway in 3 days   :  37% /  60% /  73% /  87% /  92% /  96%
+     wobble 0.6, change 1 spreads, all kept, halfway in 8 days   :  12% /  28% /  45% /  71% /  84% /  93%
+     wobble 0.6, change 1 spreads, half kept, halfway in 3 days  :   8% /  15% /  21% /  31% /  39% /  49%
+     wobble 0.6, change 1 spreads, a quarter kept                :   3% /   5% /   7% /  10% /  14% /  19%
+     wobble 0.6, change 1 spreads, nothing                       :   1% /   1% /   1% /   2% /   3% /   4%
+  rule: last 10 mornings
+     wobble 0.6, change 2 spreads, all kept, halfway in 3 days   :  39% /  90% /  97% / 100% / 100% / 100%
+     wobble 0.6, change 2 spreads, all kept, halfway in 8 days   :   2% /  24% /  60% /  93% /  99% / 100%
+     wobble 0.6, change 2 spreads, half kept, halfway in 3 days  :   1% /   6% /  11% /  20% /  26% /  34%
+     wobble 0.6, change 2 spreads, a quarter kept                :   0% /   0% /   0% /   1% /   1% /   1%
+     wobble 0.6, change 2 spreads, nothing                       :   0% /   0% /   0% /   0% /   0% /   0%
+     wobble 0.6, change 1 spreads, all kept, halfway in 3 days   :  23% /  52% /  67% /  82% /  89% /  94%
+     wobble 0.6, change 1 spreads, all kept, halfway in 8 days   :   5% /  17% /  34% /  62% /  77% /  90%
+     wobble 0.6, change 1 spreads, half kept, halfway in 3 days  :   4% /   9% /  14% /  23% /  28% /  37%
+     wobble 0.6, change 1 spreads, a quarter kept                :   2% /   3% /   4% /   6% /   7% /  10%
+     wobble 0.6, change 1 spreads, nothing                       :   1% /   1% /   1% /   1% /   1% /   2%
+  rule: last 5 mornings, passed at two looks running
+     wobble 0.6, change 2 spreads, all kept, halfway in 3 days   :   7% /  62% /  83% /  95% /  98% /  99%
+     wobble 0.6, change 2 spreads, all kept, halfway in 8 days   :   0% /   6% /  27% /  72% /  90% /  98%
+     wobble 0.6, change 2 spreads, half kept, halfway in 3 days  :   0% /   1% /   3% /   6% /   8% /  12%
+     wobble 0.6, change 2 spreads, a quarter kept                :   0% /   0% /   0% /   0% /   0% /   0%
+     wobble 0.6, change 2 spreads, nothing                       :   0% /   0% /   0% /   0% /   0% /   0%
+     wobble 0.6, change 1 spreads, all kept, halfway in 3 days   :   5% /  22% /  36% /  53% /  64% /  76%
+     wobble 0.6, change 1 spreads, all kept, halfway in 8 days   :   1% /   4% /  12% /  32% /  48% /  66%
+     wobble 0.6, change 1 spreads, half kept, halfway in 3 days  :   1% /   2% /   3% /   6% /   9% /  13%
+     wobble 0.6, change 1 spreads, a quarter kept                :   0% /   0% /   1% /   1% /   1% /   2%
+     wobble 0.6, change 1 spreads, nothing                       :   0% /   0% /   0% /   0% /   0% /   0%
+  rule: shortest window that gives a full change a 90% chance, else 15
+     wobble 0.6, change 2 spreads, all kept, halfway in 3 days   :  69% /  93% /  98% / 100% / 100% / 100%
+     wobble 0.6, change 2 spreads, all kept, halfway in 8 days   :  10% /  39% /  70% /  95% /  99% / 100%
+     wobble 0.6, change 2 spreads, half kept, halfway in 3 days  :   4% /  11% /  18% /  29% /  36% /  47%
+     wobble 0.6, change 2 spreads, a quarter kept                :   0% /   1% /   1% /   2% /   3% /   4%
+     wobble 0.6, change 2 spreads, nothing                       :   0% /   0% /   0% /   0% /   0% /   0%
+     wobble 0.6, change 1 spreads, all kept, halfway in 3 days   :   0% /  34% /  59% /  78% /  85% /  91%
+     wobble 0.6, change 1 spreads, all kept, halfway in 8 days   :   0% /   8% /  24% /  54% /  72% /  87%
+     wobble 0.6, change 1 spreads, half kept, halfway in 3 days  :   0% /   4% /   9% /  16% /  21% /  29%
+     wobble 0.6, change 1 spreads, a quarter kept                :   0% /   1% /   2% /   3% /   4% /   6%
+     wobble 0.6, change 1 spreads, nothing                       :   0% /   0% /   0% /   0% /   0% /   1%
+  wobble 0.3 and 1.0, rule "last 5 mornings", all kept, halfway in 3 days / nothing:
+     wobble 0.3, change 2 spreads: kept  88% /  99% / 100% / 100% / 100% / 100%   nothing   0% /   0% /   0% /   0% /   0% /   0%
+     wobble 0.3, change 1 spreads: kept  51% /  78% /  89% /  96% /  98% /  99%   nothing   0% /   0% /   0% /   1% /   1% /   1%
+     wobble 1.0, change 2 spreads: kept  50% /  76% /  88% /  96% /  98% /  99%   nothing   0% /   0% /   0% /   1% /   1% /   1%
+     wobble 1.0, change 1 spreads: kept  30% /  47% /  59% /  73% /  81% /  88%   nothing   3% /   4% /   5% /   8% /   9% /  13%
+
+4) PATTERN rows at the usual speed. "improved" = 90% sure at least 10% tighter, weekly looks. By day 10/20/30/40/60
+   30% tighter, halfway in 12 days (check)   :   0% /   8% /  29% /  48% /  72%
+   20% tighter, halfway in 22 days           :   0% /   2% /   6% /  11% /  23%
+   30% tighter, halfway in 22 days           :   0% /   3% /  14% /  27% /  53%
+   40% tighter, halfway in 22 days           :   0% /   8% /  29% /  54% /  85%
+   40% tighter, halfway in 12 days           :   0% /  20% /  59% /  81% /  95%
+
+5) SLIP CHECK, false alarms when nothing slipped, with the second look a week later and without it
+   spread, day wobble .17   nothing slipped, called within 4 / 20 weeks: two looks 2% / 9%   one look 6% / 21%
+   spread, day wobble .28   nothing slipped, called within 4 / 20 weeks: two looks 2% / 11%   one look 7% / 24%
+   average, wobble .3       nothing slipped, called within 4 / 20 weeks: two looks 0% / 1%   one look 3% / 13%
+   average, wobble .6       nothing slipped, called within 4 / 20 weeks: two looks 1% / 3%   one look 8% / 23%
+   average, wobble 1.0      nothing slipped, called within 4 / 20 weeks: two looks 1% / 6%   one look 13% / 35%
+   average on a club checked twice a week (5 balls each time): last 4 checks against the 10 mornings at parking; 90% sure back by more than 0.3 spreads, and again a week later. Called within 4 / 8 / 20 weeks
+      wobble 0.6: back by nothing       :   1% /   3% /   8%
+      wobble 0.6: back by half a spread :  16% /  34% /  59%
+      wobble 0.6: back by one spread    :  60% /  87% /  98%
+      wobble 0.6: back by two spreads   : 100% / 100% / 100%
+
+6) SECOND-TASK TEST. 5 balls once a week with the task, against that week's 30 plain morning balls. Tests are pooled and judged at 4 weeks and again at 8.
+   pass = 90% sure less than half the change is lost; flag = 95% sure there is a drop; otherwise "can't tell yet". Columns: pass at 4 wk / flag at 4 wk || passed by 8 wk / flagged by 8 wk
+  5 balls once a week
+     change 2 spreads, wobble 0.6, loses   0% under the task:  88% /   5% ||  95% /   5%
+     change 2 spreads, wobble 0.6, loses  25% under the task:  48% /  34% ||  60% /  40%
+     change 2 spreads, wobble 0.6, loses  50% under the task:  10% /  80% ||  12% /  88%
+     change 2 spreads, wobble 0.6, loses 100% under the task:   0% / 100% ||   0% / 100%
+     change 1 spreads, wobble 0.6, loses   0% under the task:  48% /   5% ||  72% /   8%
+     change 1 spreads, wobble 0.6, loses  25% under the task:  25% /  15% ||  41% /  27%
+     change 1 spreads, wobble 0.6, loses  50% under the task:  10% /  34% ||  15% /  58%
+     change 1 spreads, wobble 0.6, loses 100% under the task:   1% /  79% ||   1% /  97%
+     change 2 spreads, wobble 1.0, loses   0% under the task:  66% /   5% ||  87% /   8%
+     change 2 spreads, wobble 1.0, loses  25% under the task:  33% /  21% ||  51% /  36%
+     change 2 spreads, wobble 1.0, loses  50% under the task:  10% /  51% ||  15% /  77%
+     change 2 spreads, wobble 1.0, loses 100% under the task:   0% /  96% ||   0% / 100%
+     change 1 spreads, wobble 1.0, loses   0% under the task:  33% /   5% ||  53% /   8%
+     change 1 spreads, wobble 1.0, loses  25% under the task:  19% /  11% ||  31% /  19%
+     change 1 spreads, wobble 1.0, loses  50% under the task:  10% /  21% ||  16% /  37%
+     change 1 spreads, wobble 1.0, loses 100% under the task:   2% /  52% ||   2% /  80%
+  option: 1 ball at the end of each morning check (5 a week), compared with that visit's 5 plain balls
+     change 2 spreads, wobble 0.6, loses   0% under the task: 100% /   0% || 100% /   0%
+     change 2 spreads, wobble 0.6, loses  25% under the task:  78% /  22% ||  78% /  22%
+     change 2 spreads, wobble 0.6, loses  50% under the task:  10% /  90% ||  10% /  90%
+     change 2 spreads, wobble 0.6, loses 100% under the task:   0% / 100% ||   0% / 100%
+     change 1 spreads, wobble 0.6, loses   0% under the task:  78% /   5% ||  93% /   7%
+     change 1 spreads, wobble 0.6, loses  25% under the task:  40% /  26% ||  57% /  42%
+     change 1 spreads, wobble 0.6, loses  50% under the task:  10% /  65% ||  14% /  86%
+     change 1 spreads, wobble 0.6, loses 100% under the task:   0% /  99% ||   0% / 100%
+   if a drop were called at ANY weekly look (95% sure), false alarms over 4 / 8 weeks, nothing lost: 12% / 16%
+
+7) BIG-CHANGE TRIAL at other speeds. Move should shift 2 spreads. Shots start 35% worse.  % stopped at day 10 / sent back / kept
+  rule: day 10: stop if more likely than not under 40% of the move is there. day 20: back if 80% sure worse
+    move halfway in 3 days, shots recover halfway in 6 days: 25% tighter   1 /   3 /  96 | same   1 /  26 /  72 | 35% wider   1 /  76 /  22 | no move  98 /   1 /   1 | a third of the move  71 /   8 /  21
+    move halfway in 5 days, shots recover halfway in 6 days: 25% tighter   9 /   3 /  88 | same   9 /  24 /  66 | 35% wider   9 /  70 /  21 | no move  98 /   1 /   1 | a third of the move  80 /   5 /  15
+    move halfway in 8 days, shots recover halfway in 6 days: 25% tighter  32 /   2 /  67 | same  31 /  19 /  50 | 35% wider  31 /  53 /  16 | no move  98 /   1 /   1 | a third of the move  87 /   3 /   9
+    move halfway in 3 days, shots recover halfway in 12 days: 25% tighter   2 /  12 /  87 | same   1 /  42 /  57 | 35% wider   2 /  78 /  21 | no move  98 /   1 /   1 | a third of the move  70 /  12 /  17
+    move halfway in 3 days, shots recover halfway in 18 days: 25% tighter   1 /  24 /  74 | same   1 /  52 /  47 | 35% wider   2 /  79 /  19 | no move  98 /   1 /   1 | a third of the move  70 /  16 /  14
+    move halfway in 8 days, shots recover halfway in 18 days: 25% tighter  31 /  17 /  52 | same  32 /  36 /  32 | 35% wider  31 /  56 /  13 | no move  98 /   1 /   1 | a third of the move  87 /   7 /   6
+  rule: day 10: stop only if 80% sure under 40% of the move is there. day 20: if 80% sure worse, 10 more days, then back if still 80% sure worse
+    move halfway in 3 days, shots recover halfway in 6 days: 25% tighter   0 /   0 / 100 | same   0 /  10 /  90 | 35% wider   0 /  62 /  38 | no move  88 /   5 /   7 | a third of the move  38 /   6 /  56
+    move halfway in 5 days, shots recover halfway in 6 days: 25% tighter   1 /   0 /  98 | same   1 /   9 /  89 | 35% wider   2 /  62 /  37 | no move  88 /   5 /   7 | a third of the move  50 /   5 /  45
+    move halfway in 8 days, shots recover halfway in 6 days: 25% tighter   9 /   0 /  91 | same   9 /   9 /  82 | 35% wider   9 /  57 /  34 | no move  88 /   5 /   7 | a third of the move  61 /   4 /  35
+    move halfway in 3 days, shots recover halfway in 12 days: 25% tighter   0 /   1 /  98 | same   0 /  18 /  82 | 35% wider   0 /  65 /  35 | no move  88 /   5 /   7 | a third of the move  38 /  11 /  50
+    move halfway in 3 days, shots recover halfway in 18 days: 25% tighter   0 /   5 /  95 | same   0 /  27 /  72 | 35% wider   0 /  66 /  34 | no move  88 /   5 /   7 | a third of the move  39 /  17 /  45
+    move halfway in 8 days, shots recover halfway in 18 days: 25% tighter   9 /   4 /  86 | same   9 /  24 /  66 | 35% wider   9 /  60 /  31 | no move  88 /   5 /   7 | a third of the move  62 /  10 /  28
+  new rule, wobble 1.0 on the move, default speeds: 25% tighter   1 /   0 /  99 | same   1 /  10 /  89 | 35% wider   1 /  62 /  37 | no move  70 /  12 /  18 | a third of the move  31 /   7 /  62
+
+8) SHARE OF THE AVAILABLE GAIN expected in the next 10 practice days, before any of his own data
+   avg: at the middle guess alone (5 days) 75%   averaged over the whole starting guess 67%   (20 days: 82%)
+   spread: at the middle guess alone (22 days) 27%   averaged over the whole starting guess 33%   (20 days: 51%)
