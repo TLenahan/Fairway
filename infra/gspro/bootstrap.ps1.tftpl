@@ -1,0 +1,265 @@
+<powershell>
+# GSPro VM bootstrap — EC2 user data, run on EVERY boot (<persist>true</persist>).
+# Every step is idempotent: first boots install things, later boots only check
+# and refresh. Logs: C:\Golf\logs\bootstrap-*.log. Rendered by Terraform —
+# values below come from infra/gspro variables; no secrets are in this file
+# (the Tailscale key is read from SSM Parameter Store at run time).
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+$Root = 'C:\Golf'
+$TailscaleHostname = '${tailscale_hostname}'
+$TailscaleKeyParam = '${tailscale_auth_key_parameter}'
+$Region = '${region}'
+$MaxSessionHours = ${max_session_hours}
+$IdleAlarmName = '${idle_alarm_name}'
+$IdleRearmMinutes = ${idle_rearm_minutes}
+$Tailscale = 'C:\Program Files\Tailscale\tailscale.exe'
+$script:NeedReboot = $false
+
+foreach ($dir in 'installers', 'logs', 'scripts', 'GSPro') {
+  New-Item -ItemType Directory -Force -Path (Join-Path $Root $dir) | Out-Null
+}
+Start-Transcript -Path (Join-Path $Root "logs\bootstrap-$(Get-Date -Format yyyyMMdd-HHmmss).log")
+
+# Windows PowerShell 5.1 turns a native command's stderr into error records,
+# which are terminating under 'Stop' (EC2Launch redirects the host's stderr).
+# Every CLI goes through this: output (stderr merged, or dropped with
+# -DropStderr when stdout must stay parseable) comes back as plain strings and
+# $LASTEXITCODE is left for the caller.
+function Invoke-Native([string]$File, [string[]]$Arguments, [switch]$DropStderr) {
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    if ($DropStderr) { & $File @Arguments 2>$null | ForEach-Object { "$_" } }
+    else { & $File @Arguments 2>&1 | ForEach-Object { "$_" } }
+  } finally { $ErrorActionPreference = $previous }
+}
+
+# One failing step must not stop the rest (a Tailscale hiccup is no reason to
+# skip the firewall rule).
+function Invoke-Step([string]$Name, [scriptblock]$Body) {
+  Write-Output "== $Name"
+  try { & $Body } catch { Write-Output "!! $Name failed: $($_.Exception.Message)" }
+}
+
+# ── 1. Max session backstop: Windows shutdown = EC2 stop ─────────────────────
+Invoke-Step 'session timer' {
+  if ($MaxSessionHours -gt 0) {
+    Invoke-Native 'shutdown.exe' @('/a') | Out-Null
+    Invoke-Native 'shutdown.exe' @('/s', '/t', "$($MaxSessionHours * 3600)", '/c', "GSPro VM stops after $MaxSessionHours h. Cancel: shutdown /a") | Out-Null
+    Write-Output "VM will shut down (stop) in $MaxSessionHours h"
+  }
+}
+
+# ── 1b. Re-arm the idle auto-stop alarm once its window is all post-boot ─────
+# See infra/gspro/autostop.tf. One-shot task, replaced on every boot.
+Invoke-Step 'idle alarm re-arm' {
+  $taskName = 'GSPro idle alarm re-arm'
+  Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+  # Logs success or failure to C:\Golf\logs\alarm-rearm.log (braces doubled for -f).
+  $log = Join-Path $Root 'logs\alarm-rearm.log'
+  $command = @'
+try {{ Set-CWAlarmState -AlarmName '{0}' -StateValue OK -StateReason 'post-boot re-arm' -Region '{1}' -ErrorAction Stop; Add-Content -Path '{2}' -Value ('re-armed ' + (Get-Date -Format o)) }} catch {{ Add-Content -Path '{2}' -Value ('FAILED ' + (Get-Date -Format o) + ' ' + $_.Exception.Message) }}
+'@ -f $IdleAlarmName, $Region, $log
+  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -Command `"$command`""
+  $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes($IdleRearmMinutes)
+  $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+  Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal | Out-Null
+  Write-Output "alarm $IdleAlarmName re-arms in $IdleRearmMinutes min"
+}
+
+# ── 2. AWS NVIDIA gaming driver (not GRID) ────────────────────────────────────
+# Per https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/nvidia-gaming-driver.html
+function Get-NvidiaDriverVersion {
+  $gpu = Get-CimInstance Win32_VideoController |
+    Where-Object { $_.Name -like '*NVIDIA*' -and $_.DriverVersion } |
+    Select-Object -First 1
+  if (-not $gpu) { return $null }
+  # Windows reports e.g. 32.0.15.9159 → NVIDIA 591.59 (last five digits)
+  $parts = $gpu.DriverVersion.Split('.')
+  $digits = $parts[2] + $parts[3].PadLeft(4, '0') # 32.0.16.5 → 600.05
+  $digits = $digits.Substring($digits.Length - 5)
+  return [version]('{0}.{1}' -f $digits.Substring(0, 3), $digits.Substring(3))
+}
+
+Invoke-Step 'nvidia gaming driver' {
+  if (-not (Get-NvidiaDriverVersion)) {
+    # Bounded: a driver that never registers must not reboot the VM forever.
+    $attemptsFile = Join-Path $Root 'installers\nvidia-attempts.txt'
+    $attempts = if (Test-Path $attemptsFile) { [int](Get-Content $attemptsFile) } else { 0 }
+    if ($attempts -ge 2) {
+      throw "driver still missing after $attempts install attempts — install it by hand (GSPRO_CLOUD.md → Troubleshooting); delete $attemptsFile to retry"
+    }
+    Set-Content -Path $attemptsFile -Value ($attempts + 1)
+    $dest = Join-Path $Root 'installers\nvidia'
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    $objects = Get-S3Object -BucketName 'nvidia-gaming' -KeyPrefix 'windows/latest' -Region us-east-1
+    foreach ($object in $objects) {
+      if ($object.Size -gt 0) {
+        Copy-S3Object -BucketName 'nvidia-gaming' -Key $object.Key -Region us-east-1 `
+          -LocalFile (Join-Path $dest $object.Key) | Out-Null
+      }
+    }
+    Get-ChildItem $dest -Recurse -Filter *.zip | ForEach-Object {
+      Expand-Archive -Path $_.FullName -DestinationPath (Join-Path $_.DirectoryName $_.BaseName) -Force
+    }
+    $installer = Get-ChildItem $dest -Recurse -Filter *.exe |
+      Where-Object { $_.Name -match 'server2022|win11|win10' } |
+      Sort-Object Name -Descending | Select-Object -First 1
+    if (-not $installer) { throw "no Windows installer found under $dest" }
+    Write-Output "installing $($installer.Name)"
+    $proc = Start-Process -FilePath $installer.FullName -ArgumentList '-s', '-noreboot', '-noeula', '-clean' -Wait -PassThru
+    Write-Output "installer exit code $($proc.ExitCode)"
+    # 0 = done, 1 / 3010 = done, reboot required; anything else failed
+    if ($proc.ExitCode -notin 0, 1, 3010) { throw "driver installer failed ($($proc.ExitCode))" }
+    $script:NeedReboot = $true
+    return # registry + certificate on the next boot, once the driver is loaded
+  }
+
+  $version = Get-NvidiaDriverVersion
+  Write-Output "driver $version"
+  # Installed: a later reinstall (or a VM rebuilt from an AMI) gets fresh attempts.
+  Remove-Item (Join-Path $Root 'installers\nvidia-attempts.txt') -ErrorAction SilentlyContinue
+
+  $key = if ($version -ge [version]'527.27') {
+    'HKLM:\SYSTEM\CurrentControlSet\Services\nvlddmkm\Global'
+  } else {
+    'HKLM:\SOFTWARE\NVIDIA Corporation\Global'
+  }
+  if (-not (Test-Path $key)) { New-Item -Path $key | Out-Null } # no -Force: it would wipe an existing key
+  $current = (Get-ItemProperty -Path $key -Name vGamingMarketplace -ErrorAction SilentlyContinue).vGamingMarketplace
+  if ($current -ne 2) {
+    New-ItemProperty -Path $key -Name vGamingMarketplace -PropertyType DWord -Value 2 -Force | Out-Null
+    $script:NeedReboot = $true
+  }
+
+  $certName = if ($version -ge [version]'591.59') {
+    'GridSwCert_2026_03_02.cert'
+  } elseif ($version -ge [version]'576.80') {
+    # Write-Host, not Write-Output: output here would become part of $certName
+    if ($version -gt [version]'581.80') { Write-Host 'driver is between documented ranges; using the 2025 certificate — check AWS docs' }
+    'GridSwCertWindows_2025_07_01.cert'
+  } elseif ($version -ge [version]'460.39') {
+    'GridSwCertWindows_2024_02_22.cert'
+  } else {
+    throw "driver $version predates the documented certificates"
+  }
+  $certPath = Join-Path $env:PUBLIC 'Documents\GridSwCert.txt'
+  $download = Join-Path $Root 'installers\GridSwCert.txt'
+  Invoke-WebRequest -UseBasicParsing -Uri "https://nvidia-gaming.s3.amazonaws.com/GridSwCert-Archive/$certName" -OutFile $download
+  $same = (Test-Path $certPath) -and
+    ((Get-FileHash $certPath).Hash -eq (Get-FileHash $download).Hash)
+  if (-not $same) {
+    Copy-Item $download $certPath -Force
+    $script:NeedReboot = $true
+  }
+
+  $smi = Get-ChildItem 'C:\Windows\System32\DriverStore\FileRepository' -Recurse -Filter nvidia-smi.exe -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+  if ($smi) {
+    Invoke-Native $smi.FullName @('-q') | Select-String -Pattern 'Product Name|License Status' | ForEach-Object { Write-Output $_.Line.Trim() }
+  }
+}
+
+# ── 3. Audio: off by default on Windows Server; Parsec needs it ──────────────
+Invoke-Step 'windows audio' {
+  Set-Service -Name Audiosrv -StartupType Automatic
+  Start-Service -Name Audiosrv
+}
+
+# ── 4. Tailscale (unattended: runs at boot with nobody logged in) ────────────
+Invoke-Step 'tailscale' {
+  if (-not (Test-Path $Tailscale)) {
+    $msi = Join-Path $Root 'installers\tailscale.msi'
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi' -OutFile $msi
+    Start-Process msiexec.exe -Wait -ArgumentList '/i', "`"$msi`"", '/quiet', '/norestart', 'TS_UNATTENDEDMODE=always', 'TS_NOLAUNCH=true'
+  }
+  Set-Service -Name Tailscale -StartupType Automatic
+  Start-Service -Name Tailscale
+  # Wait for a settled state, not the transient NoState/Starting.
+  $state = $null
+  foreach ($i in 1..30) {
+    try {
+      $state = (Invoke-Native $Tailscale @('status', '--json') -DropStderr | Out-String | ConvertFrom-Json).BackendState
+    } catch { $state = $null }
+    if ($state -in 'Running', 'NeedsLogin', 'Stopped') { break }
+    Start-Sleep -Seconds 2
+  }
+  Write-Output "tailscale state: $state"
+  if ($state -ne 'Running') {
+    # Key via a file, never on a command line other processes can read.
+    $keyFile = Join-Path $env:TEMP "ts-$([guid]::NewGuid()).key"
+    try {
+      $authKey = (Get-SSMParameter -Name $TailscaleKeyParam -WithDecryption $true -Region $Region).Value
+      [IO.File]::WriteAllText($keyFile, $authKey)
+      Remove-Variable authKey
+      Invoke-Native $Tailscale @('up', "--auth-key=file:$keyFile", "--hostname=$TailscaleHostname", '--unattended', '--timeout=120s')
+      Write-Output "tailscale up exit code $LASTEXITCODE"
+    } finally {
+      Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
+    }
+  }
+}
+
+# ── 5. Firewall: GSPro Open Connect (TCP 921) only on the Tailscale adapter ───
+Invoke-Step 'firewall' {
+  $name = 'GSPro Open Connect (Tailscale only)'
+  if (-not (Get-NetAdapter -Name 'Tailscale' -ErrorAction SilentlyContinue)) {
+    throw 'Tailscale adapter not present yet; will retry next boot'
+  }
+  if (-not (Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue)) {
+    New-NetFirewallRule -DisplayName $name -Direction Inbound -Protocol TCP -LocalPort 921 `
+      -InterfaceAlias 'Tailscale' -Profile Any -Action Allow | Out-Null
+    Write-Output "created rule: $name"
+  }
+}
+
+# ── 6. Port proxy (only if GSPConnect binds 127.0.0.1 — GSPRO_CLOUD.md step 4) ─
+# Enable with:  New-Item C:\Golf\portproxy.enabled   then reboot (or rerun).
+Invoke-Step 'portproxy' {
+  $existing = Invoke-Native 'netsh.exe' @('interface', 'portproxy', 'show', 'v4tov4') |
+    Select-String -Pattern '^\s*(\S+)\s+921\s' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+  foreach ($address in $existing) {
+    Invoke-Native 'netsh.exe' @('interface', 'portproxy', 'delete', 'v4tov4', "listenaddress=$address", 'listenport=921') | Out-Null
+  }
+  if (Test-Path (Join-Path $Root 'portproxy.enabled')) {
+    $ip = "$(Invoke-Native $Tailscale @('ip', '-4') -DropStderr | Select-Object -First 1)".Trim()
+    if (-not $ip) { throw 'no Tailscale IPv4 yet; will retry next boot' }
+    Invoke-Native 'netsh.exe' @('interface', 'portproxy', 'add', 'v4tov4', "listenaddress=$ip", 'listenport=921', 'connectaddress=127.0.0.1', 'connectport=921') | Out-Null
+    Write-Output "portproxy $($ip):921 -> 127.0.0.1:921"
+  }
+}
+
+# ── 7. Parsec host, shared (service) install so it is up at boot ─────────────
+Invoke-Step 'parsec' {
+  if (-not (Test-Path 'C:\Program Files\Parsec\parsecd.exe')) {
+    $exe = Join-Path $Root 'installers\parsec-windows.exe'
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://builds.parsec.app/package/parsec-windows.exe' -OutFile $exe
+    Start-Process -FilePath $exe -ArgumentList '/silent', '/shared' -Wait
+  }
+  $service = Get-Service -Name 'Parsec' -ErrorAction SilentlyContinue
+  if ($service) {
+    Set-Service -Name 'Parsec' -StartupType Automatic
+    if ($service.Status -ne 'Running') { Start-Service -Name 'Parsec' }
+  }
+}
+
+# ── 8. Desktop helper: end an RDP session without locking Parsec out ────────
+Invoke-Step 'helpers' {
+  $cmd = @'
+@echo off
+rem Hands this RDP session back to the console so Parsec can see the desktop.
+for /f "skip=1 tokens=3" %%s in ('query user %USERNAME%') do (
+  %windir%\System32\tscon.exe %%s /dest:console
+)
+'@
+  Set-Content -Path (Join-Path $env:PUBLIC 'Desktop\RDP to console.cmd') -Value $cmd -Encoding ASCII
+}
+
+Stop-Transcript
+# EC2Launch v2: exit 3010 = reboot, then run user data again. Restart-Computer
+# inside user data can leave EC2Launch mid-run and loop or skip the reboot.
+if ($script:NeedReboot) { exit 3010 }
+</powershell>
+<persist>true</persist>

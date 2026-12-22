@@ -1,0 +1,19 @@
+# Copy to terraform.tfvars (gitignored) and fill in.
+budget_email = "you@example.com"
+
+# Key pair for the Windows Administrator password (handoff/GSPRO_CLOUD.md, step 2–3).
+# Set it before the first apply: adding it later would replace the VM.
+key_name = "gspro"
+
+# First-time setup only — your public IP (curl -s https://checkip.amazonaws.com).
+# Remove (or set null) and re-apply once Tailscale + Parsec work.
+# rdp_cidr = "203.0.113.7/32"
+
+# Keep the VM from auto-stopping while you install GSPro over RDP.
+# auto_stop_enabled = false
+
+# aws_profile        = "personal"
+# instance_type      = "g5.xlarge"
+# availability_zone  = "us-west-2-den-1a"   # Denver Local Zone (opt in first)
+# root_volume_type   = "gp2"                # required in the Denver Local Zone
+# monthly_budget_usd = 30

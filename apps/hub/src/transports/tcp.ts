@@ -47,6 +47,8 @@ export function createNodeTcpFactory(): TcpFactory {
         });
         socket.once('connect', () => {
           socket.setTimeout(0);
+          // notice a peer that vanished without a FIN (stopped VM) between writes
+          socket.setKeepAlive(true, 5000);
           socket.removeAllListeners('error');
           resolve(wrap(socket));
         });

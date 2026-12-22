@@ -194,6 +194,9 @@ export class EyeMiniMonitor implements MonitorService {
       }
 
       this.reconnectDelayMs = this.reconnectInitialMs;
+      // A fresh link knows nothing about the ball: the first poll announces
+      // whatever is on the tee, even if it was already there before a drop.
+      this.lastBallExists = false;
       this.setState('connected');
       this.startPolling();
     } catch (err) {

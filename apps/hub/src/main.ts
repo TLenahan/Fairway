@@ -19,6 +19,8 @@ import {
 } from './capture/eye-mini/image-server';
 import { createCaptureRegistry } from './capture/requests';
 import { runPracticeDayRecap } from './coach/recap-runner';
+import { createGsproRelay, loadGsproSettings } from './gspro/config';
+import { attachRelayToMonitor } from './gspro/relay';
 import { createRecapTracker } from './recap-endpoint';
 import { startHubServer } from './server';
 import { createHubServices } from './services';
@@ -111,6 +113,22 @@ async function main(): Promise<void> {
     void monitor.connect(device.ip);
   });
   monitor.on('connection', (state) => console.log(`[mini] ${state}`));
+
+  // GSPro Open Connect relay (handoff/GSPRO_CLOUD.md): raw measured shots
+  // straight from the monitor — never Fairway's flight — to the GSPro VM.
+  const gsproSettings = loadGsproSettings(process.env, dataDir);
+  const gspro = gsproSettings
+    ? createGsproRelay(gsproSettings, {
+        tcp: createNodeTcpFactory(),
+        statusDir: dataDir,
+      })
+    : null;
+  if (gspro) {
+    attachRelayToMonitor(gspro, monitor);
+    gspro.start();
+  } else {
+    console.log('[gspro] disabled — set GSPRO_HOST or run `golf init`');
+  }
   wrist?.on('connection', (state) => console.log(`[wrist] ${state}`));
 
   // Capture (Phase 2). The phone keeps a rolling buffer, so the ask goes out
@@ -249,6 +267,7 @@ async function main(): Promise<void> {
     console.log('\n[hub] shutting down');
     stopAnnounce?.();
     miniImages.stop();
+    gspro?.stop();
     monitor.disconnect();
     wrist?.disconnect();
     process.exit(0);
